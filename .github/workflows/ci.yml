@@ -71,6 +71,7 @@ jobs:
           export GECKODRIVER="$RUNNER_TEMP/geckodriver"
           FIREFOX_BINARY=$(npx --yes @puppeteer/browsers install firefox@stable --path "$RUNNER_TEMP/browsers" | tail -1 | cut -d' ' -f2-)
           export FIREFOX_BINARY
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-order.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-debug.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-controls.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip

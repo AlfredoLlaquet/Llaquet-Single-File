@@ -18,24 +18,26 @@ You’ll find **Llaquetian Get Single File** in Firefox’s **Extensions** menu.
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.47.0.3 fixes a debug pause caused by a missing browser tab icon.** The extension now uses an icon listed by the open conversation. If none is available, it finishes saving the conversation without a tab icon.
+**Version 1.47.0.4 fixes a problem that could leave messages out of a saved conversation.** When ChatGPT grouped several prompts under one turn, earlier versions could save just one of them. Sometimes the only sign was a warning about message order. In other cases there was no warning. To replace an affected archive, open the original conversation in ChatGPT and save it again with this version.
 
 If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your computer for profiles that previously used Google Drive or Dropbox. Other destinations and capture settings stay as you configured them. Custom filenames may change because SingleFile handles spaces, encoded addresses and empty template values differently.
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.3.zip?raw=true
+[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.4.zip?raw=true
 
 ## Save a conversation
 
 Press **Ctrl+Alt+E** (**Control+Option+E** on a Mac) to save the current tab or a group of selected tabs. In each tab, the shortcut saves the highlighted content. When nothing is highlighted, it saves the whole page, including the full conversation on a supported ChatGPT page.
 
 1. Open a conversation or its shared link in desktop Firefox. For a complete copy of the latest reply, give ChatGPT time to finish writing it. You can start anywhere in the conversation.
-2. Click **Llaquetian Get Single File** and keep the tab in front. **Scrolling to chat start** means it is going back through the chat. At the top, **Waiting for earlier messages to load** explains why the chat can sit still for several seconds. The panel counts messages as the extension collects them from top to bottom. **Preparing the HTML file** means collection has finished. A chat with hundreds of messages can take a few minutes.
+2. Click **Llaquetian Get Single File** and keep the tab in front. **Scrolling to chat start** means it is going back through the chat. At the top, **Waiting for earlier messages to load** explains why the chat can sit still for several seconds. The panel counts messages as the extension collects them from top to bottom. **Checking message order again** means the extension is revisiting part of the chat to see which message came first. **Preparing the HTML file** means collection has finished. A chat with hundreds of messages can take a few minutes.
 3. During collection, use **Pause** to stop scrolling, **Resume** to continue from there, or **Cancel** to abandon the save. The extension restores your reading position when collection ends.
 4. Open the saved HTML file from Firefox's **Downloads**. Use **Ctrl+F** to find text anywhere in the saved conversation, or **Command+F** on a Mac. The file also opens when you are offline.
 
 If a message stays empty, ChatGPT is still writing, or the extension detects a gap, it continues with what it can read. The panel reports delays and warnings as they happen. When there are warnings, you can review **Capture notes** after the save and dismiss the panel. The saved file ends with notes about problems that affect that copy. If the chat never shows any readable messages, the extension reports that it could not create an archive. To try for a fuller copy, let the conversation finish loading and save it again.
+
+A note about message order can mean two things. Firefox may never have shown enough neighboring messages together to establish their order, or ChatGPT may have shown the same messages in different orders as the page scrolled. The note tells you which happened. The extension keeps the messages it read and uses their positions to resolve any remaining uncertainty.
 
 ## What goes into the file
 
@@ -90,8 +92,8 @@ The conversation's progress panel is independent of SingleFile's ordinary log an
 
 1. The content script finds the active conversation and its scrollable container. It recognizes the current ordered transcript list, paired prompt-and-reply units in the ChatGPT timeline, and older numbered conversation turns. Firefox can report negative scroll positions in a reverse-direction timeline.
 2. The collector copies the starting window, records the reading position, scrolls to the oldest rendered history, and gives older batches time to appear. It advances in overlapping steps, stopping to bring incoming replies and graphics into view. It tracks the areas already examined within each reply, including replies taller than the viewport.
-3. It copies a message into a separate document while the live elements still exist. A mutation observer detects text and media arriving later. Stable identifiers and turn numbers take precedence. For a row without an ID, the collector uses its position and identified neighbors. Equal prompt text alone never merges two rows. A completed message replaces its earlier provisional copy. If the visual copy fails, the collector can keep a readable plain-text version and add a note.
-4. It checks numbered continuity, the observed order and the messages visible before scrolling. If overlapping windows leave the order ambiguous, it uses displayed positions and adds a note. If a message stays empty, it retries and moves past it. It keeps readable parts of busy messages and reports gaps. If the scroll stalls, the tab becomes hidden or an in-page navigation replaces the conversation, it can finish with the messages already collected from the original chat. Canceling discards the in-progress save. The collector disconnects its observer and returns the tab to its reading position when possible.
+3. It copies a message into a separate document while the live elements still exist. A mutation observer detects text and media arriving later. The collector matches individual message identifiers first, then the keys that ChatGPT assigns to searchable sections of the page. A turn can contain several messages from the same speaker. The collector gives each row in the same view a distinct place, even if the labels and text are identical. When an identifier is missing, the collector checks the row’s position and its identified neighbors. A completed message replaces its earlier provisional copy. If the visual copy fails, the collector can keep a readable plain-text version and add a note.
+4. It checks for missing turn numbers, compares the order of neighboring messages across views and checks the messages visible before scrolling. It revisits disputed sections before reporting an unresolved gap or conflicting order. If a message stays empty, it retries and moves past it. It keeps readable parts of busy messages and reports gaps. If the scroll stalls, the tab becomes hidden or an in-page navigation replaces the conversation, it can finish with the messages already collected from the original chat. Canceling discards the in-progress save. The collector disconnects its observer and returns the tab to its reading position when possible.
 5. SingleFile embeds the assembled document's resources and applies the active filename and download settings. The default output is plain HTML. It opens without ChatGPT running.
 
 An unnumbered starting edge must remain stable for 8.5 seconds to allow older history to arrive. At a numbered start, 0.4 seconds is sufficient. An empty viewport gets 1.8 seconds to refill during scrolling. Message-readiness and stalled-scroll checks generally allow 15 seconds. After confirming one empty turn among readable messages, the collector allows 4.5 seconds for subsequent empty turns. A turn explicitly marked busy still gets 15 seconds. A settled end generally gets 8.5 seconds, or one second when capture started at the bottom or the page fits the viewport. The one-hour safeguard measures active time since the last new message or forward progress. Time spent collecting a slow graphic is excluded from the separate 15-second stalled-scroll check. ChatGPT does not always publish a total count or end-of-history marker. A batch that arrives after the edge has appeared stable can therefore escape detection.
@@ -124,7 +126,7 @@ Firefox downloads pages to your computer by default. You can choose a different 
 
 ### Build, verification, and maintenance
 
-Fork version **1.47.0.3** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.3`. Firefox loads the checked-in runtime from `lib/`.
+Fork version **1.47.0.4** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.4`. Firefox loads the checked-in runtime from `lib/`.
 
 This distribution is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build of this fork. [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -134,7 +136,7 @@ The GitHub project ZIP includes the built extension inside a top-level folder. A
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.3.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.4.zip?raw=true).
 
 For a development build, use Node.js 26 with npm, Bash, and the `zip` command. Run the following in the repository root.
 
@@ -151,12 +153,21 @@ The build uses the dependency lockfile and Rollup. It produces `singlefile-exten
 The end-to-end tests use Firefox’s toolbar, keyboard shortcuts and right-click menu, then open the downloaded HTML. The [debug tests](test/firefox-chatgpt-debug.py) use the system clipboard and replace its contents with synthetic reports. They require Python, Selenium 4.54 or later, OpenSSL, Firefox and geckodriver 0.37.1 or later. They serve synthetic conversations on the loopback interface in a disposable profile. The scroll suite includes an `attachments` case that checks which message owns each uploaded picture, its order, and its offline display. The appearance suite compares live and offline colors, type and element positions in both themes and at two window widths. [Scroll and recovery tests](test/firefox-chatgpt.py) · [Appearance tests](test/firefox-chatgpt-appearance.py).
 
 ```sh
+python3 test/firefox-chatgpt-order.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-debug.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-controls.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.47.0.4
+
+ChatGPT sometimes uses the identifier of the first prompt as the key for an entire group of messages. Earlier versions could match a later prompt to that group key and overwrite the first prompt. A reply between the two prompts then appeared to come both before and after the same message.
+
+The collector now reserves a separate record for every message in a view. It checks which messages appeared together and in what order. When that evidence is incomplete or contradictory, the collector can return to as many as 12 nearby scroll positions. It discards a contrary observation only when at least two different positions agree on the new order and no return visit contradicts them. Debug reports preserve the individual identifiers and the original message HTML when labels overlap.
+
+The [Firefox regression test](test/firefox-chatgpt-order.py) reproduces the problem with 119 prompts and 98 replies. It checks the speaker, identifier, text, formatting and location of each message after reopening the saved page offline. It also checks what happens when two views disagree or have no messages in common.
 
 #### Version 1.47.0.3
 
@@ -255,7 +266,8 @@ Both 500-message downloads preserved seven 60-paragraph replies and four identic
 | Source | Responsibility |
 | --- | --- |
 | [Diagnostic reports](src/core/content/chatgpt-debug.js) | Preserves the live page and earlier message history at each problem during a debug capture. |
-| [Conversation collector](src/core/content/chatgpt-conversation.js) | Site recognition, scrolling, message identity, order checks and recovery |
+| [Conversation collector](src/core/content/chatgpt-conversation.js) | Recognizes the conversation, scrolls through messages and revisits disputed sections |
+| [Message identity and order](src/core/content/chatgpt-order.js) | Matches rows across views, locates gaps and contradictions, and checks evidence from return visits |
 | [Archive appearance](src/core/content/chatgpt-appearance.js) | Copies the mounted conversation, its presentation and available media into the offline document |
 | [Image attachments](src/core/content/chatgpt-attachments.js) | Recognizes uploaded pictures and image files, reads their available sources, and places them above their own prompt |
 | [Inline visualizations](src/core/content/chatgpt-visualizations.js) | Waits for visible graphics to paint and assembles their offline images |

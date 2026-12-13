@@ -8,6 +8,7 @@ const phaseMessages = {
 	seeking: "chatCaptureSeeking",
 	waitingAtStart: "chatCaptureWaitingAtStart",
 	collecting: "chatCaptureCollecting",
+	checkingOrder: "chatCaptureCheckingOrder",
 	waitingForMessages: "chatCaptureWaitingForMessages",
 	waitingForVisuals: "chatCaptureWaitingForVisuals",
 	finalizing: "chatCaptureFinalizing"

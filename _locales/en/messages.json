@@ -1113,6 +1113,10 @@
 		"message": "Saving chat messages",
 		"description": "Shown while reading messages in conversation order"
 	},
+	"chatCaptureCheckingOrder": {
+		"message": "Checking message order again",
+		"description": "Shown while revisiting messages whose order is uncertain"
+	},
 	"chatCaptureVisualizationCount": {
 		"message": "Saved $1 of $2 visualizations found",
 		"description": "Number of visualizations saved offline ($1) and number detected in this conversation ($2)"

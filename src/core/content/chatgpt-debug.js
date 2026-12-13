@@ -50,7 +50,7 @@ function additionalDocuments(root, location, sections) {
 
 function messageEvidence(entry) {
 	const node = entry.node;
-	const names = ["data-message-id", "data-chatgpt-search-message-ids", "data-chatgpt-selection-message-id", "data-message-author-role"];
+	const names = ["data-message-id", "data-accepted-prompt-id", "data-chatgpt-search-message-ids", "data-chatgpt-selection-message-id", "data-message-author-role"];
 	const identifiers = [];
 	for (const name of names) {
 		const owner = node.hasAttribute(name) ? node : node.querySelector("[" + name + "]");
@@ -112,7 +112,7 @@ function artworkState(node) {
 // allocate a history. Keep one previous source copy per message, even after removal.
 export function createConversationDebug({ doc, version, showStop, signal }) {
 	const windows = [], retained = new Map(), handledErrors = new WeakSet(), reported = new Set();
-	const lastIssues = new Map();
+	const lastIssues = new Map(), firstOwner = new Map(), identityEvidence = new Map();
 	let previousWindow, currentMessage, currentIssues, number = 0, pendingStop = Promise.resolve();
 	const debug = {
 		phase: "Starting the capture",
@@ -132,13 +132,35 @@ export function createConversationDebug({ doc, version, showStop, signal }) {
 			}
 		},
 		recordWindow(entries, position) {
+			const visible = new Map(entries.filter(entry => !entry.conflict).map(entry => [entry.key, entry]));
 			for (const entry of entries) {
-				if (entry.key && !entry.conflict && !retained.has(entry.key)) {
+				if (!entry.key || entry.conflict) {
+					continue;
+				}
+				if (!retained.has(entry.key)) {
 					debug.remember(entry);
 				}
+				// Freeze both sources at the first collision, before a later
+				// snapshot or virtualized page can replace either of them.
+				for (const name of ["messageId", "unitKey", "turnKey", "turnId", "ordinal"]) {
+					if (entry[name] == null) {
+						continue;
+					}
+					const label = JSON.stringify([name, entry.role, entry[name]]);
+					const previous = firstOwner.get(label);
+					if (previous && previous != entry.key) {
+						for (const key of [previous, entry.key]) {
+							if (!identityEvidence.has(key)) {
+								identityEvidence.set(key, visible.has(key) ? messageEvidence(visible.get(key)) : retained.get(key));
+							}
+						}
+					} else {
+						firstOwner.set(label, entry.key);
+					}
+				}
 			}
-			const messages = entries.map(({ key, ordinal, role, turnId, messageId, position, conflict }) =>
-				({ key, numberedTurn: ordinal, role, turnId, messageId, position: Math.round(position), conflict }));
+			const messages = entries.map(({ key, ordinal, role, turnId, turnKey, unitKey, messageId, resolvedIdentity, position, conflict }) =>
+				({ key, numberedTurn: ordinal, role, turnId, turnKey, unitKey, messageId, resolvedIdentity, position, conflict }));
 			const serialized = JSON.stringify([Math.round(position), messages]);
 			if (serialized != previousWindow) {
 				previousWindow = serialized;
@@ -167,7 +189,7 @@ export function createConversationDebug({ doc, version, showStop, signal }) {
 				visibility: doc.visibilityState, viewport: { width: doc.defaultView.innerWidth, height: doc.defaultView.innerHeight },
 				details, currentMessage: entry && messageEvidence(entry),
 				previousMessages: Array.from(new Set([entry?.key, ...related])).filter(key => retained.has(key)).map(key => retained.get(key)),
-				capture: debug.readState?.(), observedWindows: windows };
+				identityEvidence: Array.from(identityEvidence.values()), capture: debug.readState?.(), observedWindows: windows };
 			const readArtwork = watch && (() => artworkState(watchNode?.() || entry?.node));
 			const initialArtwork = readArtwork?.();
 			if (initialArtwork) {

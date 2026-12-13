@@ -1737,6 +1737,10 @@
 		"message": "جارٍ حفظ رسائل المحادثة",
 		"description": "Shown while reading messages in conversation order"
 	},
+	"chatCaptureCheckingOrder": {
+		"message": "جارٍ التحقق من ترتيب الرسائل مرة أخرى",
+		"description": "Shown while revisiting messages whose order is uncertain"
+	},
 	"chatCaptureVisualizationCount": {
 		"message": "تم حفظ $1 من أصل $2 من الرسومات",
 		"description": "Number of visualizations saved offline ($1) and number detected in this conversation ($2)"

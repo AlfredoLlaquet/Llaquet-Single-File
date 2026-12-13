@@ -4,13 +4,15 @@
 
 import { copyTabIcon, newArchive, snapshot } from "./chatgpt-appearance.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
+import { describe, rowIdentities, analyzeOrder, confirmOrder, missingTurns, reviewPositions } from "./chatgpt-order.js";
 
 import { conversationVisualizations } from "./chatgpt-visualizations.js";
 import { replyMediaLoading } from "./chatgpt-generated-images.js";
 
 const TIMELINE = "[data-app-action-timeline-scroll]";
+const SEARCH_UNITS = "[data-content-search-unit-key],[data-chatgpt-search-unit-key],[data-chatgpt-search-message-ids]";
 const UNITS = [
-	"[data-content-search-unit-key]", "[data-chatgpt-search-unit-key]", "[data-chatgpt-search-message-ids]",
+	SEARCH_UNITS,
 	"[data-testid^='conversation-turn-']", "[data-turn-id][data-turn]", "li[data-message-role]", "[data-message-author-role]",
 	"[data-user-message-bubble]", "[data-response-body]", "[data-assistant-markdown]"
 ].join(",");
@@ -78,30 +80,19 @@ function getNodes(root) {
 			units.push(shell);
 		}
 	}
-	return units;
-}
-
-function describe(node) {
-	const attr = name => node.getAttribute(name);
-	const nested = name => attr(name) || node.querySelector("[" + name + "]")?.getAttribute(name);
-	const unitKey = attr("data-content-search-unit-key") || attr("data-chatgpt-search-unit-key");
-	const turnKey = node.closest("[data-turn-key]")?.getAttribute("data-turn-key");
-	const keyRole = unitKey?.split(":").pop();
-	const role = attr("data-turn") || attr("data-message-role") || nested("data-message-author-role") || nested("data-conversation-role") ||
-		(["user", "assistant", "tool", "system", "developer"].includes(keyRole) && keyRole) || (node.matches("[data-user-message-bubble]") ? "user" : undefined) ||
-		(node.matches("[data-response-body],[data-assistant-markdown]") || node.querySelector("[data-testid='generated-image-gallery']") ? "assistant" : "message");
-	const match = /^conversation-turn-(\d+)$/.exec(attr("data-testid"));
-	const ordinal = match ? Number(match[1]) : undefined;
-	const ids = nested("data-chatgpt-search-message-ids");
-	const identities = [attr("data-turn-id"), nested("data-message-id"), ids?.split(/[\s,;"[\]]+/).find(Boolean),
-		nested("data-chatgpt-selection-message-id"), node.matches("li[data-message-role]") && node.id,
-		(role == "user" || node.hasAttribute("data-turn-key")) && turnKey, unitKey].filter(id => id && !id.startsWith("fallback-turn-"));
-	const aliases = identities.map(id => role + ":" + id);
-	if (ordinal !== undefined) {
-		aliases.unshift("turn:" + ordinal);
-	}
-	return { node, role, aliases, key: aliases[0], ordinal, identity: identities[0], turnId: attr("data-turn-id"),
-		messageId: nested("data-message-id"), turnKey, testId: match?.[0] };
+	// A turn wrapper can itself match an older message selector. When it
+	// encloses separate search units, read each one, without counting its
+	// nested text and controls as additional messages.
+	return units.flatMap(node => {
+		if (node.hasAttribute("data-turn-key") && !node.matches(SEARCH_UNITS)) {
+			const children = Array.from(node.querySelectorAll(SEARCH_UNITS)).filter(child =>
+				!child.parentElement.closest(SEARCH_UNITS) && !child.closest("aside,nav,form,dialog,[role='navigation'],[role='dialog']"));
+			if (children.length > 1) {
+				return children;
+			}
+		}
+		return node;
+	});
 }
 
 function getScroller(doc, root, first) {
@@ -129,66 +120,6 @@ function scrollView(doc, element) {
 		move(position) {
 			element.scrollTo({ top: position - (reversed ? this.max : 0), behavior: "instant" });
 		}
-	};
-}
-
-// A row can initially lack every ID, or gain one after hydration. Reconcile such rows only
-// at the same place in the transcript or relative to an identified neighbor. Identical
-// prompts at different positions must remain separate, even when the virtualizer reuses a node.
-function rowIdentities(debug) {
-	const known = new Map(), byNeighbor = new Map(), byNode = new WeakMap(), anonymous = [];
-	let serial = 0;
-	return entries => {
-		const used = new Set();
-		const reserved = new Set(entries.flatMap(entry => entry.aliases.map(alias => known.get(alias)?.key)).filter(Boolean));
-		for (let i = 0; i < entries.length; i++) {
-			const entry = entries[i];
-			const matches = new Set(entry.aliases.map(alias => known.get(alias)).filter(slot => slot &&
-				(entry.ordinal === undefined || slot.ordinal === undefined || slot.ordinal == entry.ordinal)));
-			if (matches.size > 1) {
-				entry.conflict = true;
-				if (debug) {
-					entry.conflictingKeys = Array.from(matches, slot => slot.key);
-				}
-				continue;
-			}
-			let slot = matches.values().next().value;
-			const neighbors = [];
-			for (const direction of [-1, 1]) {
-				for (let j = i + direction; j >= 0 && j < entries.length; j += direction) {
-					const anchor = entries[j].aliases[0];
-					if (anchor) {
-						neighbors.push(JSON.stringify([anchor, i - j, entry.role]));
-						break;
-					}
-				}
-			}
-			if (!slot) {
-				const signature = entry.node.textContent.trim().slice(0, 256);
-				const fits = other => other && !used.has(other.key) && !reserved.has(other.key) && other.role == entry.role &&
-					(!entry.key || !other.identified) && (signature.startsWith(other.signature) || other.signature.startsWith(signature));
-				const local = byNode.get(entry.node);
-				slot = fits(local) && Math.abs(entry.position - local.position) <= 2 ? local :
-					neighbors.map(alias => byNeighbor.get(alias)).find(fits) ||
-					anonymous.find(other => fits(other) && Math.abs(entry.position - other.position) <= 2);
-				if (!slot) {
-					slot = { key: entry.key || "observed@" + ++serial, role: entry.role };
-					if (!entry.key) {
-						anonymous.push(slot);
-					}
-				}
-				slot.signature = signature;
-			}
-			slot.ordinal ??= entry.ordinal;
-			slot.identified ||= !!entry.aliases.length;
-			slot.position = entry.position;
-			entry.key = slot.key;
-			used.add(slot.key);
-			byNode.set(entry.node, slot);
-			entry.aliases.forEach(alias => known.set(alias, slot));
-			neighbors.forEach(alias => byNeighbor.set(alias, slot));
-		}
-		return entries;
 	};
 }
 
@@ -340,68 +271,21 @@ function pendingWidgetVisible(marker, turn, top, bottom) {
 	return row.top < bottom && row.bottom > top;
 }
 
-// Each pair of neighboring messages supplies an ordering constraint. Pinned distant rows
-// can appear before intermediate rows. Prefer known ordinals over guessed screen position.
 async function orderedMessages(records, ordinals, warn, debug) {
-	const numbered = Array.from(ordinals).sort((a, b) => a - b);
-	const gaps = [];
-	if (numbered[0] > 1) {
-		gaps.push([1, numbered[0] - 1]);
-	}
-	for (let i = 1; i < numbered.length; i++) {
-		if (numbered[i] > numbered[i - 1] + 1) {
-			gaps.push([numbered[i - 1] + 1, numbered[i] - 1]);
-		}
-	}
+	const gaps = missingTurns(ordinals);
 	if (gaps.length) {
 		const examples = gaps.slice(0, 5).map(([first, last]) => first == last ? first : first + "–" + last);
 		await warn("numbered", "ChatGPT did not display some numbered turns (" + examples.join(", ") + (gaps.length > 5 ? ", …" : "") + "). The archive includes the turns it displayed.");
 	}
-	const values = Array.from(records.values());
-	const byOrdinal = values.filter(record => record.ordinal !== undefined).sort((a, b) => a.ordinal - b.ordinal);
-	if (byOrdinal.length == values.length) {
-		return byOrdinal;
-	}
-	for (let i = 1; i < byOrdinal.length; i++) {
-		byOrdinal[i - 1].next.add(byOrdinal[i].key);
-	}
-	const incoming = new Map(Array.from(records.keys(), key => [key, 0]));
-	for (const { next } of values) {
-		for (const key of next) {
-			incoming.set(key, incoming.get(key) + 1);
+	const { ordered, gaps: uncertain, conflicts } = analyzeOrder(records);
+	for (const [kind, groups, message] of [
+		["order-conflict", conflicts, "The extension recorded conflicting orders for some messages. The archive uses turn numbers and displayed positions where the order is uncertain."],
+		["order", uncertain, "The extension could not see enough messages together to confirm their order. The archive uses displayed positions where the order is uncertain."]
+	]) {
+		if (groups.length) {
+			await warn(kind, message, debug && { occurrence: kind, related: groups.flat(),
+				details: { groups, proposedOrder: ordered.map(record => record.key) } });
 		}
-	}
-	const remaining = new Set(values);
-	const ready = values.filter(record => !incoming.get(record.key));
-	const ordered = [], decisions = [];
-	while (remaining.size) {
-		if (ready.length != 1) {
-			const candidates = debug && Array.from(ready.length ? ready : remaining, record => ({ key: record.key, position: record.position }));
-			const cycle = !ready.length;
-			if (!ready.length) {
-				ready.push(Array.from(remaining).reduce((a, b) => a.position <= b.position ? a : b));
-			} else {
-				ready.sort((a, b) => b.position - a.position);
-			}
-			if (debug || !decisions.length) {
-				decisions.push({ candidates, cycle, chosen: ready.at(-1).key });
-			}
-		}
-		const record = ready.pop();
-		remaining.delete(record);
-		ordered.push(record);
-		for (const key of record.next) {
-			const count = incoming.get(key) - 1;
-			incoming.set(key, count);
-			if (!count && remaining.has(records.get(key))) {
-				ready.push(records.get(key));
-			}
-		}
-	}
-	for (const decision of decisions) {
-		await warn("order", "ChatGPT did not show enough overlapping messages to confirm their entire order. The archive uses their displayed positions where needed.",
-			debug && { occurrence: "ordering:" + decision.chosen, related: decision.candidates.map(item => item.key),
-				details: { ...decision, proposedOrder: ordered.map(record => record.key) } });
 	}
 	return ordered;
 }
@@ -597,7 +481,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	const records = new Map(), blobs = new Map(), scanned = new WeakMap();
 	const pending = new Map(), reservedShells = new Map(), furniture = new Set(), ordinals = new Set();
 	const waitingForUploads = new Map(), delayedReplyImages = new Set();
-	let sawPermanentEmpty = false;
+	let sawPermanentEmpty = false, checkingOrder = false, orderReview;
 	const archive = newArchive(doc, first);
 	const tabIconReady = tabIconByteLimit > 0 && copyTabIcon(doc, archive, signal, tabIconByteLimit);
 	const visuals = conversationVisualizations(doc, captureRegion, now, signal, captureSurface, debug && debugStop);
@@ -605,7 +489,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	let sawVisualization = false, reportedVisuals, recovery = false, observedWait = EMPTY_REGION_WAIT, settledAt = now();
 	if (debug) {
 		debug.readState = () => ({ scrollPosition: view.position, scrollHeight: view.max + view.size, viewportHeight: view.size,
-			startingScrollPosition: originalRaw, recovery, pendingMessages: Array.from(pending.keys()),
+			startingScrollPosition: originalRaw, recovery, orderReview, pendingMessages: Array.from(pending.keys()),
 			picturesStillLoadingIn: Array.from(delayedReplyImages), visualizations: visuals.counts(), captureNotes: Array.from(warnings.values()),
 			messagesCollected: Array.from(records.values(), item => ({ key: item.key, role: item.article.getAttribute("aria-label"),
 				numberedTurn: item.ordinal, turnId: item.turnId, messageId: item.messageId, position: item.position, followingMessages: Array.from(item.next),
@@ -639,7 +523,8 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true,
 		attributeFilter: ["src", "srcset", "data-src", "href", "download", "aria-busy", "data-message-complete", "data-is-streaming", "data-message-streaming",
 			"aria-label", "data-testid", "data-message-id", "data-turn-id", "data-turn", "data-content-search-unit-key", "data-chatgpt-search-unit-key",
-			"data-chatgpt-search-message-ids", "data-talvt-turn-state", "data-image-status", "data-state", "data-markdown-media-loading",
+			"data-chatgpt-search-message-ids", "data-chatgpt-selection-message-id", "data-accepted-prompt-id", "data-turn-key",
+			"data-message-role", "data-message-author-role", "data-conversation-role", "data-talvt-turn-state", "data-image-status", "data-state", "data-markdown-media-loading",
 			"data-visualization-frame-anchor", "data-response-widget-pending", "data-response-body", "data-internal-render-app-block-state", "inert",
 			"hidden", "class", "alt", "title", "data-prompt-link-label", "aria-expanded", "checked", "open", "selected"] });
 
@@ -664,14 +549,11 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			// change can reuse an ordinal while replacing several neighboring messages.
 			for (const entry of entries) {
 				const previous = records.get(entry.key);
-				if (entry.conflict || previous && entry.ordinal !== undefined && (
-					previous.turnId && entry.turnId && previous.turnId != entry.turnId ||
-					!previous.turnId && !entry.turnId && previous.messageId && entry.messageId && previous.messageId != entry.messageId)) {
+				if (entry.conflict) {
 					const error = new CaptureInterrupted("ChatGPT changed message identities during capture. Only messages verified before the change are included.");
 					if (debug) {
 						error.evidence = { entry, related: entry.conflictingKeys || [entry.key], details: {
-							comparison: entry.conflict ? "The identifiers on this row matched multiple previous messages." :
-								previous.turnId ? "Different turn identifiers for the same numbered turn." : "Different message identifiers for the same numbered turn.",
+							comparison: previous?.turnId && previous.turnId != entry.turnId ? "Different turn identifiers for the same numbered turn." : "Different message identifiers for the same numbered turn.",
 							previousTurnId: previous?.turnId, previousMessageId: previous?.messageId, currentTurnId: entry.turnId, currentMessageId: entry.messageId } };
 					}
 					throw error;
@@ -822,9 +704,8 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 				}
 				if (record) {
 					record.position = entry.position;
-					if (!sequence.includes(key)) {
-						sequence.push(key);
-					}
+					record.height = node.getBoundingClientRect().height;
+					sequence.push(key);
 				}
 				const loadingPictures = debug ? [] : undefined;
 				const loadingImage = entry.onScreen && waitForMessages ? replyMediaLoading(node, view.top, view.top + view.size, loadingPictures) : undefined;
@@ -901,7 +782,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			waiting ||= !entries.length && now() - start < 1800;
 			if (!waitForMessages || !waiting) {
 				if (waitForMessages) {
-					reportPhase("collecting");
+					reportPhase(checkingOrder ? "checkingOrder" : "collecting");
 				}
 				return { sequence, step };
 			}
@@ -1025,6 +906,44 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		recovery = false;
 	}
 
+	async function revisitOrder() {
+		const order = analyzeOrder(records), missing = missingTurns(ordinals);
+		const targets = reviewPositions(records, order, missing, view);
+		if (!targets.length) {
+			return;
+		}
+		const visits = [], positions = [];
+		if (debug) {
+			orderReview = { gaps: order.gaps, conflicts: order.conflicts, missingTurns: missing, targets, positions, visits };
+		}
+		checkingOrder = true;
+		reportPhase("checkingOrder");
+		try {
+			for (const target of targets) {
+				await checkpoint();
+				view.move(target);
+				await settle(300);
+				if (positions.some(position => Math.abs(view.position - position) < 1)) {
+					continue;
+				}
+				positions.push(view.position);
+				visits.push((await capture()).sequence);
+				if (!order.conflicts.length) {
+					const current = analyzeOrder(records);
+					if (!current.gaps.length && !current.conflicts.length && !missingTurns(ordinals).length) {
+						break;
+					}
+				}
+			}
+			const removed = confirmOrder(records, visits);
+			if (debug) {
+				orderReview.supersededLinks = removed;
+			}
+		} finally {
+			checkingOrder = false;
+		}
+	}
+
 	try {
 		try {
 			// Preserve the starting window even if navigation interrupts the search for the beginning.
@@ -1044,6 +963,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 				start = newStart;
 			}
 			await revisitVisuals();
+			await revisitOrder();
 			await checkpoint();
 		} catch (error) {
 			signal?.throwIfAborted();
