@@ -1729,6 +1729,14 @@
 		"message": "الانتقال إلى بداية المحادثة",
 		"description": "Shown while moving toward the first message"
 	},
+	"chatCaptureCheckingHistory": {
+		"message": "تعذّر على ChatGPT تحميل الرسائل السابقة. جارٍ التحقق من ظهور المزيد من الرسائل.",
+		"description": "Shown while the extension checks whether ChatGPT has recovered from an error loading earlier messages"
+	},
+	"chatCaptureRetryingHistory": {
+		"message": "تعذّر على ChatGPT تحميل الرسائل السابقة. جارٍ إعادة المحاولة ($1 من $2).",
+		"description": "Shown when ChatGPT fails to load earlier messages. $1 is the current attempt and $2 is the retry limit."
+	},
 	"chatCaptureWaitingAtStart": {
 		"message": "في انتظار تحميل الرسائل السابقة",
 		"description": "Shown while ChatGPT can still add earlier messages at the top"

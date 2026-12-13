@@ -1105,6 +1105,14 @@
 		"message": "Scrolling to chat start",
 		"description": "Shown while moving toward the first message"
 	},
+	"chatCaptureCheckingHistory": {
+		"message": "ChatGPT couldn't load earlier messages. Checking whether more messages appear.",
+		"description": "Shown while the extension checks whether ChatGPT has recovered from an error loading earlier messages"
+	},
+	"chatCaptureRetryingHistory": {
+		"message": "ChatGPT couldn't load earlier messages. Trying again ($1 of $2).",
+		"description": "Shown when ChatGPT fails to load earlier messages. $1 is the current attempt and $2 is the retry limit."
+	},
 	"chatCaptureWaitingAtStart": {
 		"message": "Waiting for earlier messages to load",
 		"description": "Shown while ChatGPT can still add earlier messages at the top"

@@ -4,6 +4,7 @@
 
 import { copyTabIcon, newArchive, snapshot } from "./chatgpt-appearance.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
+import { earlierMessage, findHistoryFailure, historyNoticeChanged } from "./chatgpt-history.js";
 import { describe, rowIdentities, analyzeOrder, confirmOrder, missingTurns, reviewPositions } from "./chatgpt-order.js";
 
 import { conversationVisualizations } from "./chatgpt-visualizations.js";
@@ -21,6 +22,7 @@ const STREAMING = [
 	"[data-message-streaming='true']", "[data-is-streaming='true']"
 ].join(",");
 const EDGE_WAIT = 8500; // Older history can arrive in batches several seconds apart, without a loading marker.
+const HISTORY_RETRY_DELAYS = [1000, 2000, 4000];
 const READY_WAIT = 15000;
 const REPEATED_EMPTY_WAIT = 4500;
 // A reply's text can be fully rendered before the page inserts even an empty
@@ -292,7 +294,15 @@ async function orderedMessages(records, ordinals, warn, debug) {
 
 class CaptureInterrupted extends Error {}
 
-function appendWarnings(archive, warnings) {
+function appendWarnings(archive, warnings, historyWarning) {
+	if (historyWarning) {
+		const notice = archive.createElement("div");
+		notice.setAttribute("data-chatgpt-history-warning", "");
+		notice.setAttribute("role", "alert");
+		notice.style.cssText = "box-sizing:border-box;max-width:50rem;margin:1rem auto;padding:1rem;border:2px solid #b42318;border-radius:.5rem;background:#fff2f0;color:#7a1710;font:600 1rem/1.5 system-ui,sans-serif";
+		notice.textContent = historyWarning;
+		archive.body.prepend(notice);
+	}
 	if (warnings.length) {
 		const footer = archive.createElement("footer");
 		footer.setAttribute("data-capture-warnings", "");
@@ -386,20 +396,22 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		}
 		if (!announced.has(key)) {
 			announced.add(key);
-			onWarning?.(message);
+			onWarning?.(message, key);
 		}
 	}
 	async function warn(key, message, evidence) {
 		warnings.set(key, message);
 		await announce(key, message, evidence);
 	}
-	function reportPhase(value) {
-		if (phase != value) {
+	let reportedAttempt;
+	function reportPhase(value, attempt) {
+		if (phase != value || reportedAttempt != attempt) {
 			phase = value;
+			reportedAttempt = attempt;
 			if (debug) {
 				debug.phase = value;
 			}
-			onPhase?.(value);
+			onPhase?.(value, attempt, attempt && HISTORY_RETRY_DELAYS.length);
 		}
 	}
 
@@ -471,9 +483,16 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	const view = scrollView(doc, scroller);
 	const originalRaw = scroller.scrollTop, originallyAtEnd = view.max - view.position <= 2;
 	const identify = rowIdentities(debug);
+	let historyFailure, historyAttempts = 0, historyVisits = 0;
+	const historyReports = [];
 	const readWindow = () => {
 		const entries = identify(visibleEntries(root, view));
 		debug?.recordWindow(entries, view.position);
+		// In a virtualized transcript the former first message may be several
+		// screens away. Keep looking for the overlap as we scroll back down.
+		if (historyFailure?.verifying) {
+			confirmEarlierMessages(entries);
+		}
 		return entries;
 	};
 	const initialEntries = readWindow().filter(entry => entry.onScreen);
@@ -489,7 +508,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	let sawVisualization = false, reportedVisuals, recovery = false, observedWait = EMPTY_REGION_WAIT, settledAt = now();
 	if (debug) {
 		debug.readState = () => ({ scrollPosition: view.position, scrollHeight: view.max + view.size, viewportHeight: view.size,
-			startingScrollPosition: originalRaw, recovery, orderReview, pendingMessages: Array.from(pending.keys()),
+			startingScrollPosition: originalRaw, history: historyReports, recovery, orderReview, pendingMessages: Array.from(pending.keys()),
 			picturesStillLoadingIn: Array.from(delayedReplyImages), visualizations: visuals.counts(), captureNotes: Array.from(warnings.values()),
 			messagesCollected: Array.from(records.values(), item => ({ key: item.key, role: item.article.getAttribute("aria-label"),
 				numberedTurn: item.ordinal, turnId: item.turnId, messageId: item.messageId, position: item.position, followingMessages: Array.from(item.next),
@@ -791,6 +810,113 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		}
 	}
 
+	function historyNotice() {
+		return findHistoryFailure(root, UNITS, isDisplayed);
+	}
+
+	function rememberHistoryFailure() {
+		if (needsHistoryRetry() || warnings.has("history") || !sameConversation()) {
+			return;
+		}
+		const notice = historyNotice();
+		if (notice && (!historyFailure || notice.retry && historyAttempts < HISTORY_RETRY_DELAYS.length &&
+			historyVisits < HISTORY_RETRY_DELAYS.length)) {
+			// Preserve the notice immediately. ChatGPT can remove or replace it
+			// before the current message finishes saving, or while paused.
+			historyFailure = {};
+			if (debug) {
+				historyFailure.report = { status: "ChatGPT could not load earlier messages.", scrollPosition: view.position,
+					noticeText: notice.text, noticeHTML: notice.element.outerHTML, attempts: [] };
+				historyReports.push(historyFailure.report);
+			}
+		}
+	}
+
+	// The loading notice can sit outside the transcript. Ignore changes inside
+	// messages and keep this observer separate from the layout settling timer.
+	const historyObserver = new win.MutationObserver(changes => {
+		if (!needsHistoryRetry() && !warnings.has("history") && historyNoticeChanged(changes, UNITS)) {
+			rememberHistoryFailure();
+		}
+	});
+
+	function needsHistoryRetry() {
+		return historyFailure && !historyFailure.verifying;
+	}
+
+	function confirmEarlierMessages(entries) {
+		const earlier = earlierMessage(entries, historyFailure.boundary);
+		if (earlier && !historyNotice()) {
+			if (debug) {
+				historyFailure.report.status = "ChatGPT displayed earlier messages.";
+				historyFailure.report.earlierMessage = earlier.key;
+			}
+			historyFailure = undefined;
+			return true;
+		}
+	}
+
+	async function warnAboutHistory() {
+		const message = "This conversation is incomplete. ChatGPT could not load earlier messages. The extension could not verify how many messages are missing from the beginning.";
+		if (debug) {
+			historyFailure.report.status = "The extension could not confirm that ChatGPT loaded earlier messages.";
+		}
+		await warn("history", message, { details: historyFailure.report });
+		historyFailure = undefined;
+	}
+
+	async function retryHistory(first) {
+		historyVisits++;
+		reportPhase("retryingHistory");
+		historyFailure.boundary = first && { key: first.key, ordinal: first.ordinal };
+		// A retry can replace the whole list. Save the readable top window
+		// before the first click even if we started at the other end.
+		await capture(false);
+		const report = historyFailure.report;
+		if (debug) {
+			report.startingMessage = first?.key;
+			await debugStop("history", report.status, { occurrence: "history/" + historyReports.length,
+				related: first ? [first.key] : [], details: report });
+		}
+		let lastAttempt = now();
+		while (true) {
+			await checkpoint();
+			if (view.position > 1) {
+				view.move(0);
+				await settle();
+			}
+			const entries = readWindow();
+			if (confirmEarlierMessages(entries)) {
+				return;
+			}
+			const notice = historyNotice();
+			const elapsed = now() - lastAttempt;
+			if (view.position <= 1 && notice?.retry && historyAttempts < HISTORY_RETRY_DELAYS.length && elapsed >= HISTORY_RETRY_DELAYS[historyAttempts]) {
+				// Recheck the live control on every attempt. Never reuse a button
+				// reference across a pause, a diagnostic stop or a page update.
+				historyAttempts++;
+				reportPhase("retryingHistory", historyAttempts);
+				report?.attempts.push({ attempt: historyAttempts, waitedMilliseconds: elapsed, noticeHTML: notice.element.outerHTML });
+				lastAttempt = now();
+				try {
+					notice.retry.click();
+				} catch (error) {
+					if (debug) {
+						report.attempts.at(-1).error = String(error);
+					}
+				}
+			} else if (elapsed >= EDGE_WAIT) {
+				if (notice) {
+					await warnAboutHistory();
+				} else {
+					historyFailure.verifying = true;
+				}
+				return;
+			}
+			await wait(140);
+		}
+	}
+
 	async function findStart() {
 		reportPhase("seeking");
 		let lastSignature, unchangedSince = now(), lastProgress = now();
@@ -803,6 +929,11 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			}
 			await settle();
 			const first = readWindow().find(entry => entry.key && !entry.conflict);
+			rememberHistoryFailure();
+			if (needsHistoryRetry()) {
+				await retryHistory(first);
+				continue;
+			}
 			const signature = view.max + "/" + (first?.key || "");
 			if (signature != lastSignature) {
 				unchangedSince = now();
@@ -812,7 +943,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			const numberedStart = first?.ordinal === 0 || first?.ordinal === 1;
 			if (view.position <= 1) {
 				reportPhase("waitingAtStart");
-				if (first && now() - unchangedSince >= (numberedStart ? 400 : EDGE_WAIT)) {
+				if (first && (warnings.has("history") || now() - unchangedSince >= (numberedStart ? 400 : EDGE_WAIT))) {
 					return first.key;
 				}
 			}
@@ -834,6 +965,9 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			}
 			const beforeCapture = now();
 			const { sequence, step } = await capture();
+			if (needsHistoryRetry()) {
+				return;
+			}
 			progressTime += now() - beforeCapture; // Loading media is not a stalled scroll.
 			if (view.max - view.position <= 2) {
 				tailStarted ??= now();
@@ -946,31 +1080,42 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 
 	try {
 		try {
+			historyObserver.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true,
+				attributeFilter: ["hidden", "aria-hidden", "aria-label", "role", "class", "style"] });
+			rememberHistoryFailure();
 			// Preserve the starting window even if navigation interrupts the search for the beginning.
 			await capture(false);
-			let start = await findStart();
-			while (true) {
-				const initialHeight = view.max;
-				await sweepToEnd();
-				if (view.max == initialHeight || records.get(start)?.ordinal <= 1 || streaming) {
-					break;
+			do {
+				let start = await findStart();
+				while (true) {
+					const initialHeight = view.max;
+					await sweepToEnd();
+					if (needsHistoryRetry() || view.max == initialHeight || records.get(start)?.ordinal <= 1 || streaming) {
+						break;
+					}
+					// Prepending older history during the sweep shifts the original start away from the top.
+					const newStart = await findStart();
+					if (newStart == start) {
+						break;
+					}
+					start = newStart;
 				}
-				// Prepending older history during the sweep shifts the original start away from the top.
-				const newStart = await findStart();
-				if (newStart == start) {
-					break;
+				if (!needsHistoryRetry()) {
+					await revisitVisuals();
+					await revisitOrder();
 				}
-				start = newStart;
-			}
-			await revisitVisuals();
-			await revisitOrder();
-			await checkpoint();
+				await checkpoint();
+				rememberHistoryFailure();
+			} while (needsHistoryRetry());
 		} catch (error) {
 			signal?.throwIfAborted();
 			if (!(error instanceof CaptureInterrupted) || !records.size) {
 				throw error;
 			}
 			await warn("interrupted", error.message, { ...error.evidence, details: { stack: error.stack, ...error.evidence?.details } });
+		}
+		if (historyFailure) {
+			await warnAboutHistory();
 		}
 		reportPhase("finalizing");
 		if (!records.size) {
@@ -1021,7 +1166,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 				(pendingWidgets == 1 ? " response" : " responses") + ". The archive keeps their available content.");
 		}
 		const notes = Array.from(warnings.values());
-		appendWarnings(archive, notes);
+		appendWarnings(archive, notes, warnings.get("history"));
 		const hasTabIcon = await tabIconReady;
 		signal?.throwIfAborted();
 		return { content: "<!DOCTYPE html>\n" + archive.documentElement.outerHTML, url: url.href, turnCount: ordered.length,
@@ -1030,6 +1175,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		await debug?.error(error, "Reading the conversation");
 		throw error;
 	} finally {
+		historyObserver.disconnect();
 		observer.disconnect();
 		root.removeEventListener("load", mediaChanged, true);
 		root.removeEventListener("error", mediaChanged, true);

@@ -3,6 +3,7 @@
 /* global URL */
 
 import { blobDataURL, copyUserAttachments, imageURL, readImage, readImageData } from "./chatgpt-attachments.js";
+import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
 import { CONTROL, controlKind, isActionArea, staticControl } from "./chatgpt-controls.js";
 import { generatedImageStatus, generatedImageTile, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
 import { nativeVisualization, visualizationMarker } from "./chatgpt-visualizations.js";
@@ -151,7 +152,10 @@ function stylesheetResources(doc) {
 }
 
 function includeFonts(state, families) {
-	for (const value of families.split(",")) {
+	if (!state.fonts.size) {
+		return;
+	}
+	for (const value of fontFamilies(families)) {
 		const family = fontName(value), rules = state.fonts.get(family);
 		if (!rules) {
 			continue;
@@ -368,10 +372,28 @@ function authoredSize(source, style, dimension, logicalDimension, component) {
 	return inline && (/var\(/i.test(inline) ? style.getPropertyValue(dimension) : inline);
 }
 
-function appearance(source, target, context, math, citation, control, insideControl) {
+function appearance(source, target, context, math, citation, control, insideControl, code) {
 	const style = getStyle(source, context), properties = new Map();
 	addProperties(properties, style, TEXT);
 	addProperties(properties, style, BOX);
+	if (code) {
+		properties.set("font-family", code.fontFamily);
+		properties.set("white-space", code.whiteSpace);
+	}
+	if (properties.get("white-space") == "pre" && style.overflowX != "scroll" &&
+		(source.localName == "pre" || code && source.matches("[data-code-block-source],.chatgpt-code-scrollport"))) {
+		properties.set("overflow-x", "auto");
+	}
+	// A preassembled conversation skips SingleFile's live styling pass. Its
+	// compressor checks the immediate parent of each text node for this mark.
+	if (/^(pre|break-spaces)/.test(properties.get("white-space"))) {
+		target.setAttribute("data-single-file-preserved-space-element", "");
+	}
+	// HTML parsers discard one newline immediately after a pre start tag.
+	// Keep it out of that position when SingleFile parses the conversation.
+	if (target.localName == "pre" && target.firstChild?.nodeType == 3 && target.firstChild.data.startsWith("\n")) {
+		target.prepend(context.archive.createComment(""));
+	}
 	if (source != context.turn) {
 		addProperties(properties, style, ["min-height"]);
 	}
@@ -492,7 +514,7 @@ function appearance(source, target, context, math, citation, control, insideCont
 		properties.set(name, value);
 	}
 	target.classList.add(ruleClass(context.state, cssText(properties)));
-	includeFonts(context.state, style.fontFamily);
+	includeFonts(context.state, code?.fontFamily || style.fontFamily);
 	if (style.display == "list-item") {
 		const marker = context.win.getComputedStyle(source, "::marker"), props = new Map();
 		addProperties(props, marker, ["color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric"]);
@@ -543,7 +565,7 @@ function cleanAttributes(source, target, insideControl) {
 	}
 }
 
-function copyNode(source, context, insideMath = false, insideCitation = false, insideControl = false) {
+function copyNode(source, context, insideMath = false, insideCitation = false, insideControl = false, parentCode) {
 	const { archive, state, images, blobs, signal } = context;
 	if (source.nodeType == 3) {
 		return archive.createTextNode(source.data);
@@ -562,7 +584,7 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		const native = nativeVisualization(source);
 		if (native || source.matches("canvas") || !source.querySelector("iframe") && source.querySelector("canvas")) {
 			context.visualMarks.delete(source);
-			const fallback = copyNode(source, context, insideMath, insideCitation, insideControl);
+			const fallback = copyNode(source, context, insideMath, insideCitation, insideControl, parentCode);
 			context.visualMarks.set(source, index);
 			if (fallback) {
 				marker.append(fallback);
@@ -618,12 +640,13 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 	if (control) {
 		target.setAttribute("data-chatgpt-control", "");
 	}
+	const code = !math && !citation && !insideControl && source.namespaceURI != SVG && codeBlockStyle(source, style, parentCode, state);
 	if (!source.matches("input,textarea,select")) {
 		for (const child of source.childNodes) {
 			if (source.localName == "details" && !source.open && child != source.querySelector("summary")) {
 				continue;
 			}
-			const copy = copyNode(child, context, math, citation, insideControl);
+			const copy = copyNode(child, context, math, citation, insideControl, code);
 			if (copy) {
 				target.append(copy);
 			}
@@ -672,7 +695,7 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 			}
 		}
 	}
-	appearance(source, target, context, math, citation, control, insideControl);
+	appearance(source, target, context, math, citation, control, insideControl, code);
 	return target;
 }
 

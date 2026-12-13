@@ -62,7 +62,7 @@ jobs:
           fi
           unzip -p singlefile-extension-firefox.zip lib/single-file-extension-background.js | grep -q WOLEET_API_KEY_PLACEHOLDER
       -
-        name: Check graphics, colors and divider thickness in Firefox captures
+        name: Check saved conversations, message recovery and formatting in Firefox
         run: |
           python3 -m venv "$RUNNER_TEMP/chatgpt-tests"
           "$RUNNER_TEMP/chatgpt-tests/bin/pip" install selenium==4.54.0
@@ -72,6 +72,8 @@ jobs:
           FIREFOX_BINARY=$(npx --yes @puppeteer/browsers install firefox@stable --path "$RUNNER_TEMP/browsers" | tail -1 | cut -d' ' -f2-)
           export FIREFOX_BINARY
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-order.py singlefile-extension-firefox.zip
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-history.py singlefile-extension-firefox.zip
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-fixed-width.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-debug.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-controls.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip

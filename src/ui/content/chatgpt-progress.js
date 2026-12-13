@@ -7,6 +7,7 @@ import { createElement, getMessage, showInTopLayer } from "./content-ui.js";
 const phaseMessages = {
 	seeking: "chatCaptureSeeking",
 	waitingAtStart: "chatCaptureWaitingAtStart",
+	retryingHistory: "chatCaptureCheckingHistory",
 	collecting: "chatCaptureCollecting",
 	checkingOrder: "chatCaptureCheckingOrder",
 	waitingForMessages: "chatCaptureWaitingForMessages",
@@ -32,6 +33,7 @@ function createPanel(tagName, mode = "open") {
 			z-index: 2147483647; color-scheme: light dark; color: CanvasText; background: Canvas;
 			box-shadow: 0 2px 12px #0003; font: 14px/1.45 system-ui, sans-serif; text-align: start; }
 		[role=status], summary { font-weight: 600; }
+		[role=alert] { font-weight: 700; border-inline-start: .25rem solid #c33; padding-inline-start: .5rem; }
 		summary { cursor: pointer; }
 		details { margin-block-start: .4rem; }
 		ul { margin: .35rem 0; padding-inline-start: 1.4rem; }
@@ -68,7 +70,7 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	details.open = true;
 	details.append(heading, list);
 	const warnings = new Set();
-	let phase = "seeking", pause, resume;
+	let phase = "seeking", attempt, limit, historyWarning, pause, resume;
 
 	const pauseButton = makeButton("pendingsPauseButton", () => {
 		if (pause) {
@@ -85,18 +87,29 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	}
 
 	function displayPhase() {
-		status.textContent = getMessage(pause ? "chatCapturePaused" : phaseMessages[phase]);
+		if (!pause && phase == "retryingHistory" && attempt) {
+			status.textContent = browser.i18n.getMessage("chatCaptureRetryingHistory", [String(attempt), String(limit)]);
+		} else {
+			status.textContent = getMessage(pause ? "chatCapturePaused" : phaseMessages[phase]);
+		}
 		pauseButton.textContent = getMessage(pause ? "pendingsResumeButton" : "pendingsPauseButton");
 	}
 
-	function onWarning(message) {
+	function onWarning(message, key) {
 		if (warnings.has(message)) {
 			return;
 		}
 		warnings.add(message);
 		const item = document.createElement("li");
 		item.textContent = message;
-		list.append(item);
+		if (key == "history") {
+			historyWarning = message;
+			item.setAttribute("role", "alert");
+			list.prepend(item);
+			details.open = true;
+		} else {
+			list.append(item);
+		}
 		details.hidden = false;
 		heading.textContent = getMessage("chatCaptureWarnings") + " (" + warnings.size + ")";
 	}
@@ -121,9 +134,11 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 		onProgress,
 		onVisualProgress,
 		onWarning,
-		onPhase(nextPhase) {
-			if (nextPhase != phase) {
+		onPhase(nextPhase, nextAttempt, maximumAttempts) {
+			if (nextPhase != phase || nextAttempt != attempt || maximumAttempts != limit) {
 				phase = nextPhase;
+				attempt = nextAttempt;
+				limit = maximumAttempts;
 				displayPhase();
 			}
 		},
@@ -138,7 +153,9 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 			warnings.clear();
 			list.replaceChildren();
 			details.hidden = true;
-			messages.forEach(onWarning);
+			for (const message of messages) {
+				onWarning(message, message == historyWarning ? "history" : undefined);
+			}
 			phase = "finalizing";
 			displayPhase();
 			pauseButton.hidden = true;
