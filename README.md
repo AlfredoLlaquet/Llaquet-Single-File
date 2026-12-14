@@ -63,7 +63,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.5.zip?raw=true
+[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.6.zip?raw=true
 
 ## Save a conversation
 
@@ -183,7 +183,7 @@ The GitHub project ZIP includes the built extension inside a top-level folder. A
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.5.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.6.zip?raw=true).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -216,7 +216,9 @@ ChatGPT displayed a completed table with an empty layer over it. The extension w
 
 During a debug pause, the extension records changes in the displayed size of a picture separately from changes such as a new image loading. A change in size alone no longer triggers the message that a graphic changed. The [report tests](test/chatgpt-debug.test.js) also check a picture that finishes loading inside a frame while the frame changes size.
 
-The collector checks where each image appears in the reply. A small icon beside a source name can be missing while the citation itself is complete. By default the collector tries each distinct citation icon address once per save. It reads up to four at a time and allows 1.5 seconds per address, including time spent waiting for a turn. Firefox must be able to display the image, and the image must fit the size limit you set. If you choose to load blocked images from the original websites, the archive keeps their addresses instead. Those icons need an internet connection when you open the saved conversation. The collector removes failed citation icons before SingleFile processes the rest of the images. The [Firefox icon tests](test/firefox-chatgpt-tab-icon.py) cover working icons, missing icons and images that Firefox cannot decode. A missing illustration in a reply still pauses a debug save, even when the illustration uses the same address as a citation icon.
+The collector checks where each image appears in the reply. A small icon beside a source name can be missing while the citation itself is complete. By default the collector tries each distinct citation icon address once per save. It reads up to four at a time and allows 1.5 seconds per address, including time spent waiting for a turn. Firefox must be able to display the image, and the image must fit the size limit you set. If you choose to load blocked images from the original websites, the archive keeps their addresses instead. Those icons need an internet connection when you open the saved conversation.
+
+The collector removes failed citation icons before SingleFile processes the rest of the images. The [Firefox icon tests](test/firefox-chatgpt-tab-icon.py) cover working icons, missing icons and images that Firefox cannot decode. A missing illustration in a reply still pauses a debug save, even when the illustration uses the same address as a citation icon.
 
 #### Version 1.47.0.5
 
