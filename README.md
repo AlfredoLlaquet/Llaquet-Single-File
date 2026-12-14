@@ -6,6 +6,16 @@ Save the ChatGPT conversation you have open in desktop Firefox as **one HTML fil
 
 Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleFile. [Visit the parent project](https://github.com/gildas-lormeau/SingleFile).
 
+## Contents
+
+- [Install in Firefox](#install-in-firefox)
+- [Update in Firefox](#update-in-firefox)
+- [Save a conversation](#save-a-conversation)
+- [What goes into the file](#what-goes-into-the-file)
+- [Investigate a capture problem](#investigate-a-capture-problem)
+- [About the Author](#about-the-author)
+- [Nerd Section](#nerd-section)
+
 ## Install in Firefox
 
 1. [Download for Firefox][firefox-download] and keep the ZIP file in your Downloads folder.

@@ -1,4 +1,4 @@
-In this file, the agents must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires.
+In this file, the agents must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires. At the same time, information about old decisions, functionalities, or actions that are no longer applicable and whose interest has become only historic may be erased.
 
 # Llaquetian Get Single File maintenance guide
 
@@ -143,6 +143,7 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-11 | In `1.47.0.2`, all eight messages were present when a request for the conventional browser tab icon returned HTTP 404. The live page had declared its icons elsewhere. | Version `1.47.0.3` embeds a declared tab icon when available and prevents a guessed request for a conversation. The Firefox regression tests leave the default icon missing and separately use its address for a real missing picture. |
 | 2026-12-13 | Version `1.47.0.3` could collapse several prompts into one record and misdiagnose the resulting contradiction as insufficient overlap. | Version `1.47.0.4` separates message identity from turn membership, preserves simultaneous rows and rechecks uncertain order before issuing a warning. Keep the two 217-message regression tests free of private conversation data. |
 | 2026-12-13 | ChatGPT could report a failure to load earlier messages while the extension accepted the top of the visible chat as its beginning. Tables made of text also lost their alignment offline. | Version `1.47.0.5` checks for loading errors, retries eligible controls and warns when recovery is uncertain. It protects spaces and fixed-width type in code blocks. The two new Firefox suites check the packaged extension against both failures. |
+| 2026-12-14 | Alfredo authorized publication of version `1.47.0.5` on the default branch. The current repository directives require a Contents section and the complete opening paragraph in this guide. | Add the documentation corrections without changing the tested software or replacing the versioned downloads. Use a fast-forward to preserve every existing commit. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
@@ -174,7 +175,9 @@ The supplied plain-text block had 75 lines of 85 characters each. A local test s
 
 Node.js 26.15.0 passed all 86 tests. ESLint reported no errors.
 
-**Publication checkpoint for 1.47.0.5.** The fixes, tests, runtime and both downloads belong together on `development`. Keep `main` unchanged. After the push, compare the four published ZIPs with their local copies. Check GitHub Actions for the commit, record any run identifier here and inspect the build and three browser test groups. The remaining limitation is that the live site's exact failure notice could not be verified. Test that markup if it becomes available.
+**Promotion checkpoint, December 14, 2026.** Alfredo authorized promotion of version 1.47.0.5. GitHub reports that the four software commits ending at `10ebefbd5d2f8d68cab354281b0df460e006ae57` extend the previous public commit `841ab444a99c3d9eedf9d8b5d457eb61e59a86dd` without divergence. The Firefox manifest and the README identify version 1.47.0.5. The versioned Firefox ZIP (1,923,139 bytes) and source ZIP (1,755,912 bytes) match their unversioned counterparts by Git blob identifier. GitHub reports no workflow runs or commit status checks for the software commit. The tests described above were performed during development; this promotion does not rerun them or compare the downloaded bytes with local build copies. The actual live-site history-loading error remains unverified.
+
+The promotion adds a Contents section to the README and updates this maintenance guide to comply with Alfredo's current directives. It preserves the previously built versioned ZIPs, including the documentation present when the source ZIP was built. No GitHub Release is needed because this repository publishes the packages directly in `downloads/`. The enabled CI workflow listens for pushes to both branches, but a push through the GitHub integration may not start it. After committing these documentation changes, advance `main` without forcing the update, then verify both branch heads and the public download paths. Record any workflow run that GitHub reports.
 
 ### Grouped messages in version 1.47.0.4, December 13, 2026
 
