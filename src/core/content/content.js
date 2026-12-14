@@ -523,7 +523,8 @@ async function prepareChatGPTConversation(options) {
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
 		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon } = await collectChatGPTConversation({
-			doc: document, signal, debug: conversationDebug, imageByteLimit,
+			doc: document, signal, debug: conversationDebug,
+			citationIcons: { imageByteLimit, linkBlockedImages: options.blockImages && options.linkBlockedImages },
 			tabIconByteLimit: options.saveFavicon ? imageByteLimit : 0,
 			async captureSurface(node, waitForOpacity) {
 				if (node.localName == "iframe") {

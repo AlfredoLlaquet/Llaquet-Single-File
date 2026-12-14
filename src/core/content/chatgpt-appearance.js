@@ -199,7 +199,7 @@ function mainQueryRegion(surface, win) {
 	}
 }
 
-export function newArchive(doc, first, imageByteLimit = Infinity) {
+export function newArchive(doc, first, { imageByteLimit = Infinity, linkBlockedImages = false } = {}) {
 	const archive = doc.implementation.createHTMLDocument(doc.title || "ChatGPT conversation");
 	archive.documentElement.lang = doc.documentElement.lang || "en";
 	const base = archive.createElement("base");
@@ -213,7 +213,7 @@ export function newArchive(doc, first, imageByteLimit = Infinity) {
 	archive.head.prepend(charset, base, viewport);
 	archive.head.append(sheet);
 	const state = { doc, sheet, classes: new Map(), attachmentData: new Map(), ...stylesheetResources(doc),
-		imageByteLimit, citationIcons: new Map(), iconQueue: { available: 4, waiting: [] }, citationCopies: new WeakMap() };
+		imageByteLimit, linkBlockedImages, citationIcons: new Map(), iconQueue: { available: 4, waiting: [] }, citationCopies: new WeakMap() };
 	ARCHIVES.set(archive, state);
 	const win = doc.defaultView;
 	const surface = first?.closest("main,[role='main']") || doc.querySelector("main,[role='main']") || doc.body;
@@ -766,10 +766,17 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 			target.setAttribute("src", url);
 			target.removeAttribute("loading");
 			if (isCitationIcon(source, url, citation, insideControl)) {
-				if (!(state.imageByteLimit > 0)) {
+				if (state.linkBlockedImages) {
+					// The reader chose to load remote pictures when opening the saved page.
+					// Leave working addresses for SingleFile without fetching the images here.
+					if (!/^https?:/.test(url) || (source.complete && !source.naturalWidth)) {
+						return;
+					}
+				} else if (state.imageByteLimit > 0) {
+					queueCitationIcon(source, target, url, context);
+				} else {
 					return;
 				}
-				queueCitationIcon(source, target, url, context);
 			} else if (url.startsWith("blob:")) {
 				if (!blobs.has(url)) {
 					blobs.set(url, inlineBlob(url, state.doc, source, signal, context.mediaError));

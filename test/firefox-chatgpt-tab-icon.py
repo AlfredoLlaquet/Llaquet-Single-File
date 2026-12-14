@@ -68,10 +68,12 @@ def main():
                 ("unavailable icon", '<link rel="icon" href="/favicon.ico">' + ICON.replace('sizes=', 'media="not all" sizes='), {}, None),
                 ("icon saving disabled", ICON, icon_disabled, None),
                 ("images blocked", ICON, images_blocked, None),
+                ("keep links to remote images", ICON, {"blockImages": True, "linkBlockedImages": True}, None),
                 ("icon exceeds the selected size limit", ICON, size_limit, None),
                 ("ordinary conversation save", ICON, {}, png),
             ]
-            defaults = {"saveFavicon": True, "blockImages": False, "maxResourceSizeEnabled": False, "maxResourceSize": 10}
+            defaults = {"saveFavicon": True, "blockImages": False, "linkBlockedImages": False,
+                        "maxResourceSizeEnabled": False, "maxResourceSize": 10}
             for number, (name, declarations, settings, expected) in enumerate(cases, start=1):
                 if settings != previous_settings:
                     debug["change_test_profile"](driver, extension_id, {**defaults, **settings})
@@ -109,7 +111,11 @@ def main():
                     """)
                     assert result["messages"] == MESSAGES and not result["warnings"], (name, result["messages"])
                     assert result["link"] == "/reference", (name, result["link"])
-                    if settings.get("blockImages") or settings.get("maxResourceSizeEnabled"):
+                    if settings.get("linkBlockedImages"):
+                        assert [(image[0], image[2]) for image in result["citations"]] == [
+                            ("icon-6", icon_origin + "/s2/favicons?domain=https://present.example&sz=32"),
+                            ("icon-8", origin + "/site/vector.svg")], result["citations"]
+                    elif settings.get("blockImages") or settings.get("maxResourceSizeEnabled"):
                         assert not result["citations"], (name, result["citations"])
                     else:
                         assert [image[0] for image in result["citations"]] == ["icon-6", "icon-8", "embedded"], name
