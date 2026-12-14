@@ -66,12 +66,22 @@ def divider_pixels(driver):
     scroller = driver.execute_script('return document.getElementById("thread") || document.scrollingElement')
     position = driver.execute_script("return arguments[0].scrollTop", scroller)
     try:
-        screenshot = "data:image/png;base64," + examples.screenshot_as_base64
+        # Firefox aligns an element screenshot with the bottom of the window.
+        # A fading scrollbar can cover part of the last divider there. Measure
+        # the same column in the center of the window on both pages instead.
+        area = driver.execute_script("""
+            const element = arguments[0];
+            element.scrollIntoView({block: "center", behavior: "instant"});
+            const rect = element.getBoundingClientRect();
+            return {x: rect.left + rect.width / 2, y: rect.top, height: rect.height,
+                    width: innerWidth, screenHeight: innerHeight};
+        """, examples)
+        assert 0 <= area["y"] and area["y"] + area["height"] <= area["screenHeight"], area
+        screenshot = "data:image/png;base64," + driver.get_screenshot_as_base64()
     finally:
-        # Firefox scrolls the sample into view when taking its screenshot.
         driver.execute_script("arguments[0].scrollTop = arguments[1]", scroller, position)
     pixels = driver.execute_async_script("""
-        const [element, screenshot, done] = arguments;
+        const [area, screenshot, done] = arguments;
         const image = new Image();
         image.onload = () => {
             const canvas = document.createElement("canvas");
@@ -79,15 +89,15 @@ def divider_pixels(driver):
             canvas.height = image.naturalHeight;
             const context = canvas.getContext("2d");
             context.drawImage(image, 0, 0);
-            const column = context.getImageData(Math.floor(canvas.width / 2), 0, 1, canvas.height).data;
-            const height = element.getBoundingClientRect().height;
-            done(Array.from({length: height}, (_, row) => {
-                const start = 4 * Math.floor((row + 0.5) * canvas.height / height);
+            const x = Math.floor(area.x * canvas.width / area.width);
+            const column = context.getImageData(x, 0, 1, canvas.height).data;
+            done(Array.from({length: area.height}, (_, row) => {
+                const start = 4 * Math.floor((area.y + row + 0.5) * canvas.height / area.screenHeight);
                 return column.slice(start, start + 3).join(",");
             }));
         };
         image.src = screenshot;
-    """, examples, screenshot)
+    """, area, screenshot)
     # Firefox 160 can include the page outside a fractional screenshot edge.
     # These two rows at either end belong to the test frame around the dividers.
     return pixels[2:-2]
