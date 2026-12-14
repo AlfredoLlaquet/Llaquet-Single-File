@@ -1,6 +1,7 @@
-"""Open real Firefox captures offline and verify the icon and all eight messages."""
+"""Open Firefox captures offline and verify tab icons, citations and all eight messages."""
 
 import base64
+import html
 import runpy
 import sys
 import tempfile
@@ -14,13 +15,27 @@ common = debug["common"]
 MESSAGES = ["Reference to example instructions"] + [f"Message {n}" for n in range(2, 9)]
 ICON = '<link rel="icon" href="tab.png" sizes="48x48" type="image/png">'
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="13"/></svg>'
+EMBEDDED = b'<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="4"/></svg>'
+MISSING_ICON = "/s2/favicons?domain=https://absent.example&sz=32"
 
 
-def conversation(icons):
+def conversation(icons, icon_origin):
     rows = []
     for n, label in enumerate(MESSAGES, start=1):
         role = "user" if n % 2 else "assistant"
         content = f'<button data-prompt-link-label="{label}">{label}</button>' if n == 1 else label
+        if n in (2, 4, 6):
+            # Two citations repeat a missing icon. A third has a working icon on
+            # a different origin. All three are buttons without a citation marker.
+            address = MISSING_ICON if n != 6 else icon_origin + "/s2/favicons?domain=https://present.example&sz=32"
+            content = (f'<button><span role="presentation"><img id="icon-{n}" draggable="false" '
+                       f'width="12" height="12" src="{html.escape(address)}"></span><span>{label}</span></button>')
+        elif n == 8:
+            data = base64.b64encode(EMBEDDED).decode("ascii")
+            content = ('<span data-testid="webpage-citation-pill"><a href="/reference">'
+                       '<img id="invalid" alt="" src="invalid.png"><img id="icon-8" alt="" src="vector.svg">'
+                       f'<img id="embedded" alt="" src="data:image/svg+xml;base64,{data}">'
+                       f'{label}</a></span>')
         rows.append(f'<section data-testid="conversation-turn-{n}" data-turn="{role}"><p>{content}</p></section>')
     return ('<!doctype html><meta charset="utf-8"><base href="/site/"><title>Eight messages</title>' +
             icons + '<p id="menu-target">Test debug mode</p><main>' + ''.join(rows) + '</main>')
@@ -36,9 +51,12 @@ def main():
         downloads.mkdir()
         resources = {"/site/tab.png": ("image/png", png), "/site/vector.svg": ("image/svg+xml", SVG),
                      "/site/invalid.png": ("image/png", b"not an image")}
-        with common["start_server"](root, fixture, resources) as server, common["start_browser"](downloads) as driver:
+        with (common["start_server"](root, fixture, resources) as server,
+              common["start_server"](root, fixture, {"/s2/favicons": ("image/png", png)}) as icons,
+              common["start_browser"](downloads) as driver):
             extension_id = driver.install_web_extension(str(package), permanent=False).id
             origin = f"https://chatgpt.com:{server.server_port}"
+            icon_origin = f"https://chatgpt.com:{icons.server_port}"
             previous_settings = {}
             icon_disabled = {"saveFavicon": False}
             images_blocked = {"blockImages": True}
@@ -58,7 +76,7 @@ def main():
                 if settings != previous_settings:
                     debug["change_test_profile"](driver, extension_id, {**defaults, **settings})
                     previous_settings = settings
-                fixture.write_text(conversation(declarations))
+                fixture.write_text(conversation(declarations, icon_origin))
                 driver.get(origin + common["CHAT"] + f"?case={number}")
                 files = set(downloads.glob("*.html"))
                 if name == "ordinary conversation save":
@@ -84,9 +102,20 @@ def main():
                     result = driver.execute_script("""
                         return {messages: [...document.querySelectorAll("article")].map(a => a.innerText.trim()),
                                 warnings: !!document.querySelector("footer[data-capture-warnings]"),
+                                link: document.querySelector("article a")?.pathname,
+                                citations: [...document.querySelectorAll("article img")].map(image =>
+                                    [image.id, image.complete && image.naturalWidth > 0, image.currentSrc]),
                                 icons: [...document.querySelectorAll("head link[rel~=icon]")].map(link => link.href)};
                     """)
                     assert result["messages"] == MESSAGES and not result["warnings"], (name, result["messages"])
+                    assert result["link"] == "/reference", (name, result["link"])
+                    if settings.get("blockImages") or settings.get("maxResourceSizeEnabled"):
+                        assert not result["citations"], (name, result["citations"])
+                    else:
+                        assert [image[0] for image in result["citations"]] == ["icon-6", "icon-8", "embedded"], name
+                        for (identifier, displayed, source), original in zip(result["citations"], (png, SVG, EMBEDDED)):
+                            assert displayed and source.startswith("data:image/"), (name, identifier)
+                            assert base64.b64decode(source.split(",", 1)[1], validate=True) == original, (name, identifier)
                     if expected:
                         assert len(result["icons"]) == 1, (name, result["icons"])
                         header, data = result["icons"][0].split(",", 1)
@@ -96,7 +125,27 @@ def main():
                 finally:
                     with driver.context("chrome"):
                         driver.execute_script("Services.io.offline = false")
-                print("PASS", name, "with all eight messages offline", flush=True)
+                print("PASS", name, "with the citation labels, available icons and all eight messages offline", flush=True)
+
+            # The illustration shares the address of the missing icons. It still
+            # matters both in the reply and inside a citation with its own label.
+            for location, selector in [("reply", '[data-testid="conversation-turn-2"]'),
+                                       ("citation", '[data-testid="webpage-citation-pill"] a')]:
+                driver.get(origin + common["CHAT"] + "?case=illustration-" + location)
+                driver.execute_script("""
+                    const picture = document.createElement("img");
+                    picture.src = document.getElementById("icon-2").src;
+                    picture.alt = "Illustration in the answer";
+                    document.querySelector(arguments[0]).append(picture);
+                """, selector)
+                debug["start"](driver)
+                debug["stop"](driver, 1)
+                state = debug["report_state"](debug["clipboard"](driver))
+                assert state["reason"] == "archive-resource", state["reason"]
+                assert state["details"]["url"] == origin + MISSING_ICON and state["details"]["httpStatus"] == 404
+                debug["button"](driver, "Cancel").click()
+                WebDriverWait(driver, 10).until(lambda d: not d.find_elements(By.CSS_SELECTOR, "singlefile-conversation-debug"))
+                print("PASS a missing illustration inside a", location, "still triggers a debug report", flush=True)
 
             # Use a second origin so Firefox cannot reuse the first server's cached 404.
             with common["start_server"](root, fixture, {"/favicon.ico": ("image/png", png)}) as ordinary:

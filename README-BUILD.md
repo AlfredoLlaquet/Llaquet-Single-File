@@ -1,6 +1,6 @@
 # Building Llaquetian Get Single File for Firefox
 
-This fork of Gildas Lormeau’s SingleFile was modified on December 13, 2026. Its Firefox add-on ID is `llaquetian-get-single-file@extensions.thecrumbs.org`. Firefox assigns it separate settings and a separate entry in the Add-ons Manager. The fork assigns Ctrl+Alt+E (Control+Option+E on macOS) to “Save the selected tabs or their selected contents.” Its other commands start unassigned. Firefox’s **Manage Extension Shortcuts** page can assign shortcuts to the fork. The source and Firefox packages include the GNU Affero General Public License, the upstream credits, and the fork’s modification notice. The extension and its changes use AGPL-3.0-or-later. [README.md](README.md) explains the Firefox capture command. [LICENSE](LICENSE) and [the third-party notices](THIRD_PARTY_NOTICES.txt) contain the applicable terms and attributions.
+This fork of Gildas Lormeau’s SingleFile was modified on December 14, 2026. Its Firefox add-on ID is `llaquetian-get-single-file@extensions.thecrumbs.org`. Firefox assigns it separate settings and a separate entry in the Add-ons Manager. The fork assigns Ctrl+Alt+E (Control+Option+E on macOS) to “Save the selected tabs or their selected contents.” Its other commands start unassigned. Firefox’s **Manage Extension Shortcuts** page can assign shortcuts to the fork. The source and Firefox packages include the GNU Affero General Public License, the upstream credits, and the fork’s modification notice. The extension and its changes use AGPL-3.0-or-later. [README.md](README.md) explains the Firefox capture command. [LICENSE](LICENSE) and [the third-party notices](THIRD_PARTY_NOTICES.txt) contain the applicable terms and attributions.
 
 ## Load a checkout
 
@@ -8,7 +8,7 @@ The repository includes the Firefox runtime in `lib/`. In desktop Firefox, open 
 
 ## Build the packages
 
-Use Node.js 26 with npm, Bash, and the `zip` command. Run this command from the source directory.
+Install Node.js 26 with npm, Bash and the `zip` command. If you downloaded the source ZIP, extract it first. Open a terminal in the folder containing `build-extension.sh` and run the following command.
 
 ```sh
 ./build-extension.sh --keyless
@@ -27,7 +27,7 @@ The `--keyless` build keeps SingleFile’s public Woleet placeholder in both arc
 
 ## Refresh the public downloads
 
-Work on `development`. Include the four-part Firefox version in both public ZIP filenames and in their README links. Keep the existing unversioned addresses working for readers who bookmarked them. After a keyless build, test the Firefox ZIP and copy the exact files from that build into `downloads/`.
+Include the four-part Firefox version in both public ZIP filenames and in their README links. Keep the existing unversioned addresses working for readers who bookmarked them. After a keyless build, test the Firefox ZIP and copy the exact files from that build into `downloads/`.
 
 ```sh
 version=$(node -p 'require("./manifest.json").version')
@@ -37,4 +37,4 @@ cp singlefile-extension-firefox.zip downloads/Llaquetian-Get-Single-File-Firefox
 cp singlefile-extension-source.zip downloads/Llaquetian-Get-Single-File-Source.zip
 ```
 
-Commit the packages with the source, runtime and documentation they contain. Verify the versioned files on `development`, including the installer in Firefox. Use relative README links to the versioned files in `./downloads/` with `?raw=true` appended. GitHub then serves the tested ZIP from the branch the reader is viewing. When promotion is authorized, fast-forward `main` to the verified commit on `development`. Follow **Download for Firefox** in the published README and compare the download with the installer you tested.
+Commit the packages with the source, runtime and documentation they contain. Verify the versioned packages before publication. Load the Firefox ZIP and check a saved conversation offline. Use relative README links to the versioned files in `./downloads/` with `?raw=true` appended. GitHub then serves the tested ZIP from the branch the reader is viewing. When Alfredo authorizes publication, fast-forward `main` to the verified commit. Follow **Download for Firefox** in the published README and compare the download with the installer you tested.

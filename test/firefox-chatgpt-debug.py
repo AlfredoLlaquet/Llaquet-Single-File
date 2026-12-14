@@ -152,7 +152,12 @@ def main():
             button(driver, "Copy report").click()
             updated = WebDriverWait(driver, 8).until(lambda d: (value if "Changes observed while paused" in (value := clipboard(d)) else None))
             assert updated.startswith(first_report) and '"imageWidth": 8' in updated[len(first_report):]
-            # Change the width and click before the next periodic check can run.
+            # A resize alone must leave the panel quiet. A manual copy still records
+            # the resize, even when it happens just before the click.
+            driver.execute_script('document.querySelector("section img").width = 38')
+            driver.execute_async_script("setTimeout(arguments[0], 950)")
+            assert "graphic changed while paused" not in panel(driver).find_element(By.CSS_SELECTOR, "aside").text
+            assert clipboard(driver) == updated
             driver.execute_script("""
                 document.querySelector("section img").width = 42;
                 arguments[0].click();
@@ -160,6 +165,9 @@ def main():
             latest = WebDriverWait(driver, 8).until(lambda d: (value if (value := clipboard(d)) != updated else None))
             assert latest.startswith(first_report)
             changes = json.loads(latest.split("Changes observed while paused\n", 1)[1])
+            assert changes[-1]["sizeOnly"]
+            assert any(change["sizeOnly"] and any(item["width"] == 38 for item in change["artwork"]["picturesAndGraphics"])
+                       for change in changes)
             pictures = changes[-1]["artwork"]["picturesAndGraphics"]
             assert any(item.get("imageWidth") == 8 and item["width"] == 42 for item in pictures)
             button(driver, "Continue").click()
@@ -233,17 +241,39 @@ def main():
             print("Passed: final empty-message evidence and the next toolbar save without a pause", flush=True)
 
             driver.get(url)
+            # Only the second empty box might be a graphic. The first is part of the finished table.
             driver.execute_script("""
-                document.querySelector("section").insertAdjacentHTML("beforeend", '<div data-response-body><div style="width:200px;height:110px"></div></div>');
+                document.querySelector("section").insertAdjacentHTML("beforeend", `
+                    <div data-response-body>
+                        <div data-d-component="table" style="position:relative;width:578px">
+                            <div data-d-table-viewport="true">
+                                <table style="width:100%;height:147px">
+                                    <tr><th>Fruit</th><th>Count</th></tr>
+                                    <tr><td>Apples</td><td>11</td></tr>
+                                    <tr><td>Pears</td><td>8</td></tr>
+                                    <tr><td>Plums</td><td>9</td></tr>
+                                </table>
+                            </div>
+                            <div aria-hidden="true" style="position:absolute;left:0;top:0;width:578px;height:147px"></div>
+                        </div>
+                        <p>The chart follows the table.</p>
+                        <div aria-hidden="true" id="possible-chart" style="width:200px;height:110px"></div>
+                    </div>`);
             """)
             start(driver)
             stop(driver, 1)
             state = report_state(clipboard(driver))
             assert state["reason"] == "visualization" and state["details"]["reservedSpaceOnly"], state["message"]
-            assert state["details"]["waitedMilliseconds"] >= 7500 and "placeholderHTML" in state["details"]
-            button(driver, "Cancel").click()
-            WebDriverWait(driver, 10).until(lambda d: not d.find_elements(By.CSS_SELECTOR, "singlefile-conversation-progress"))
-            print("Passed: unconfirmed blank visualization stops while still on screen", flush=True)
+            assert state["details"]["waitedMilliseconds"] >= 7500 and state["details"]["graphicNumber"] == 1
+            assert 'id="possible-chart"' in state["details"]["placeholderHTML"], state["details"]
+            before = set(downloads.glob("*.html"))
+            button(driver, "Continue").click()
+            table = common["wait_for_file"](driver, downloads, before, WebDriverWait(driver, 30), "table and empty chart")
+            driver.get(table.as_uri())
+            assert [cell.text for cell in driver.find_elements(By.CSS_SELECTOR, "article table :is(th,td)")] == [
+                "Fruit", "Count", "Apples", "11", "Pears", "8", "Plums", "9"]
+            assert not driver.find_elements(By.CSS_SELECTOR, "footer[data-capture-warnings]")
+            print("Passed: only the blank after the table paused the save, and the archive kept every cell", flush=True)
 
             driver.get(url)
             driver.execute_script("""

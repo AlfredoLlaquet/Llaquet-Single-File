@@ -521,9 +521,10 @@ async function prepareChatGPTConversation(options) {
 			conversationProgress = startConversationProgress(signal, cancelSave, !!conversationDebug);
 		}
 		ui.onCollectConversation(0, options);
+		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
 		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon } = await collectChatGPTConversation({
-			doc: document, signal, debug: conversationDebug,
-			tabIconByteLimit: options.saveFavicon && !options.blockImages ? (options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity) : 0,
+			doc: document, signal, debug: conversationDebug, imageByteLimit,
+			tabIconByteLimit: options.saveFavicon ? imageByteLimit : 0,
 			async captureSurface(node, waitForOpacity) {
 				if (node.localName == "iframe") {
 					return sendMessage({ method: "tabs.readConversationRenderer", waitForOpacity, frameId: browser.runtime.getFrameId?.(node) });

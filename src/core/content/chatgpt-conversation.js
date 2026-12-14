@@ -2,7 +2,7 @@
 // Llaquetian Get Single File, 2026-12-01.
 /* global document, URL */
 
-import { copyTabIcon, newArchive, snapshot } from "./chatgpt-appearance.js";
+import { copyTabIcon, finishCitationIcons, newArchive, snapshot } from "./chatgpt-appearance.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
 import { earlierMessage, findHistoryFailure, historyNoticeChanged } from "./chatgpt-history.js";
 import { describe, rowIdentities, analyzeOrder, confirmOrder, missingTurns, reviewPositions } from "./chatgpt-order.js";
@@ -367,7 +367,7 @@ function plainSnapshot(entry, archive) {
 	}
 }
 
-export async function collectChatGPTConversation({ doc = document, signal, onProgress, onVisualProgress, onPhase, onWarning, waitIfPaused, captureRegion, captureSurface, tabIconByteLimit = 0, debug } = {}) {
+export async function collectChatGPTConversation({ doc = document, signal, onProgress, onVisualProgress, onPhase, onWarning, waitIfPaused, captureRegion, captureSurface, imageByteLimit = Infinity, tabIconByteLimit = 0, debug } = {}) {
 	const url = new URL(doc.location.href), win = doc.defaultView;
 	const wallTime = () => win.performance.now();
 	let pausedTime = 0, lastMutation = 0, phase;
@@ -501,7 +501,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	const pending = new Map(), reservedShells = new Map(), furniture = new Set(), ordinals = new Set();
 	const waitingForUploads = new Map(), delayedReplyImages = new Set();
 	let sawPermanentEmpty = false, checkingOrder = false, orderReview;
-	const archive = newArchive(doc, first);
+	const archive = newArchive(doc, first, imageByteLimit);
 	const tabIconReady = tabIconByteLimit > 0 && copyTabIcon(doc, archive, signal, tabIconByteLimit);
 	const visuals = conversationVisualizations(doc, captureRegion, now, signal, captureSurface, debug && debugStop);
 	const replyViews = new Map(), firstReplies = new Set();
@@ -1167,6 +1167,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		}
 		const notes = Array.from(warnings.values());
 		appendWarnings(archive, notes, warnings.get("history"));
+		await finishCitationIcons(archive);
 		const hasTabIcon = await tabIconReady;
 		signal?.throwIfAborted();
 		return { content: "<!DOCTYPE html>\n" + archive.documentElement.outerHTML, url: url.href, turnCount: ordered.length,

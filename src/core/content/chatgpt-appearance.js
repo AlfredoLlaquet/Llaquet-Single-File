@@ -199,7 +199,7 @@ function mainQueryRegion(surface, win) {
 	}
 }
 
-export function newArchive(doc, first) {
+export function newArchive(doc, first, imageByteLimit = Infinity) {
 	const archive = doc.implementation.createHTMLDocument(doc.title || "ChatGPT conversation");
 	archive.documentElement.lang = doc.documentElement.lang || "en";
 	const base = archive.createElement("base");
@@ -212,7 +212,8 @@ export function newArchive(doc, first) {
 	const sheet = archive.createElement("style");
 	archive.head.prepend(charset, base, viewport);
 	archive.head.append(sheet);
-	const state = { doc, sheet, classes: new Map(), attachmentData: new Map(), ...stylesheetResources(doc) };
+	const state = { doc, sheet, classes: new Map(), attachmentData: new Map(), ...stylesheetResources(doc),
+		imageByteLimit, citationIcons: new Map(), iconQueue: { available: 4, waiting: [] }, citationCopies: new WeakMap() };
 	ARCHIVES.set(archive, state);
 	const win = doc.defaultView;
 	const surface = first?.closest("main,[role='main']") || doc.querySelector("main,[role='main']") || doc.body;
@@ -243,6 +244,43 @@ export function newArchive(doc, first) {
 	return archive;
 }
 
+// Count time spent waiting for another read against the same deadline. A page
+// with many unavailable icons must not add another wait for every message.
+async function optionalIcon(doc, url, signal, maximumBytes, queue) {
+	const win = doc.defaultView, deadline = win.AbortSignal.timeout(1500);
+	const attempt = signal ? win.AbortSignal.any([signal, deadline]) : deadline;
+	if (queue) {
+		if (queue.available) {
+			queue.available--;
+		} else {
+			await new Promise(resolve => queue.waiting.push(resolve));
+		}
+	}
+	let onAbort;
+	try {
+		if (attempt.aborted) {
+			return;
+		}
+		// Aborting fetch also stops a response body. Decoding the image and reading
+		// the bytes into a data URL are separate operations and can outlast the fetch.
+		const expired = new Promise(resolve => {
+			onAbort = () => resolve();
+			attempt.addEventListener("abort", onAbort, { once: true });
+		});
+		return await Promise.race([expired, readImageData(doc, url, "", { signal: attempt, cache: "force-cache", maximumBytes })]);
+	} catch { /* The conversation remains readable without the icon. */ }
+	finally {
+		if (onAbort) {
+			attempt.removeEventListener("abort", onAbort);
+		}
+		if (queue?.waiting.length) {
+			queue.waiting.shift()();
+		} else if (queue) {
+			queue.available++;
+		}
+	}
+}
+
 // Read the page's declared tab icons while the conversation is being collected.
 // SingleFile otherwise guesses /favicon.ico for a freshly constructed document.
 export async function copyTabIcon(doc, archive, signal, maximumBytes) {
@@ -253,31 +291,77 @@ export async function copyTabIcon(doc, archive, signal, maximumBytes) {
 			candidates.add(url);
 		}
 	}
-	const budget = win.AbortSignal.timeout(3500);
+	const deadline = win.AbortSignal.timeout(3500);
+	const budget = signal ? win.AbortSignal.any([signal, deadline]) : deadline;
 	for (const url of candidates) {
-		if (budget.aborted || signal?.aborted) {
+		if (budget.aborted) {
 			break;
 		}
-		const limits = [budget, win.AbortSignal.timeout(1500)];
-		if (signal) {
-			limits.push(signal);
+		const data = await optionalIcon(doc, url, budget, maximumBytes);
+		if (data && !budget.aborted) {
+			const icon = archive.createElement("link");
+			icon.rel = "icon";
+			icon.href = data;
+			archive.head.append(icon);
+			return true;
 		}
-		const attempt = win.AbortSignal.any(limits);
-		try {
-			// Aborting fetch also stops a response body. Decoding the image and reading
-			// the bytes into a data URL are separate operations and can outlast the fetch.
-			const expired = new Promise(resolve => attempt.addEventListener("abort", () => resolve(), { once: true }));
-			const data = await Promise.race([expired, readImageData(doc, url, "", { signal: attempt, cache: "force-cache", maximumBytes })]);
-			if (data && !attempt.aborted) {
-				const icon = archive.createElement("link");
-				icon.rel = "icon";
-				icon.href = data;
-				archive.head.append(icon);
-				return true;
-			}
-		} catch { /* An unavailable tab icon is optional. Try the next icon the page actually declares. */ }
 	}
 	return false;
+}
+
+function isCitationIcon(source, url, citation, insideControl) {
+	if (!(citation || insideControl) || source.closest(REPLY_IMAGE_COMPONENT) || generatedImageTile(source)) {
+		return false;
+	}
+	// A picture with its own description can be part of the citation itself.
+	if (source.alt.trim() && !source.matches("[role='presentation'],[role='none'],[aria-hidden='true']")) {
+		return false;
+	}
+	if (citation && source.closest(CITATION_PILL)?.textContent.trim()) {
+		return true;
+	}
+	// Some citations are ordinary buttons. Require both the small decorative
+	// image's markup and the icon service's address. A reply can illustrate
+	// a point with the same image, and its failure still merits a report.
+	if (!source.matches("[role='presentation'] > img[draggable='false']") || !source.closest(CONTROL)?.textContent.trim()) {
+		return false;
+	}
+	const address = new URL(url);
+	return address.pathname == "/s2/favicons" && (address.searchParams.has("domain") || address.searchParams.has("domain_url"));
+}
+
+function queueCitationIcon(source, target, url, { state, signal }) {
+	const { doc, citationIcons, iconQueue, citationCopies, imageByteLimit } = state;
+	const embedded = url.startsWith("data:image/");
+	if (embedded && imageByteLimit == Infinity && source.complete && source.naturalWidth && source.currentSrc == url) {
+		return; // Firefox has already decoded these bytes. There is no size limit to check.
+	}
+	// Start at most four downloads at once while the collector continues scrolling.
+	// Each address gets one attempt per save, even across repeated citations.
+	if (!citationIcons.has(url)) {
+		citationIcons.set(url, optionalIcon(doc, url, signal, imageByteLimit, embedded ? undefined : iconQueue));
+	}
+	citationCopies.set(target, citationIcons.get(url));
+}
+
+// Only change the copies that made it into the final transcript. SingleFile
+// will still fetch an ordinary picture at the same address independently.
+export async function finishCitationIcons(archive) {
+	const { citationIcons, citationCopies } = ARCHIVES.get(archive);
+	if (!citationIcons.size) {
+		return;
+	}
+	for (const image of archive.querySelectorAll("img")) {
+		const read = citationCopies.get(image);
+		if (read) {
+			const data = await read;
+			if (data) {
+				image.src = data;
+			} else {
+				image.remove();
+			}
+		}
+	}
 }
 
 function getStyle(source, context) {
@@ -681,7 +765,12 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		if (url) {
 			target.setAttribute("src", url);
 			target.removeAttribute("loading");
-			if (url.startsWith("blob:")) {
+			if (isCitationIcon(source, url, citation, insideControl)) {
+				if (!(state.imageByteLimit > 0)) {
+					return;
+				}
+				queueCitationIcon(source, target, url, context);
+			} else if (url.startsWith("blob:")) {
 				if (!blobs.has(url)) {
 					blobs.set(url, inlineBlob(url, state.doc, source, signal, context.mediaError));
 				}

@@ -15,6 +15,33 @@ Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleF
 - [Investigate a capture problem](#investigate-a-capture-problem)
 - [About the Author](#about-the-author)
 - [Nerd Section](#nerd-section)
+  - [Scope and capture commands](#scope-and-capture-commands)
+  - [How the scroll capture works](#how-the-scroll-capture-works)
+  - [Formatting, media, and privacy](#formatting-media-and-privacy)
+  - [Build, verification, and maintenance](#build-verification-and-maintenance)
+    - [Loading an extracted checkout](#loading-an-extracted-checkout)
+    - [Building from source](#building-from-source)
+    - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.47.0.6](#version-14706)
+    - [Version 1.47.0.5](#version-14705)
+    - [Version 1.47.0.4](#version-14704)
+    - [Version 1.47.0.3](#version-14703)
+    - [Version 1.47.0.2](#version-14702)
+    - [Version 1.47.0.1](#version-14701)
+    - [Version 1.44.1.8](#version-14418)
+    - [Version 1.44.1.7](#version-14417)
+    - [Version 1.44.1.6](#version-14416)
+    - [Version 1.44.1.5](#version-14415)
+    - [Version 1.44.1.4](#version-14414)
+    - [Version 1.44.1.3](#version-14413)
+    - [Version 1.44.1.2](#version-14412)
+    - [Version 1.44.1.1 on Firefox 161.0.1](#version-14411-on-firefox-16101)
+    - [Version 1.44.0.1 on Firefox 161.0.1](#version-14401-on-firefox-16101)
+    - [Version 1.43.0.3 on Firefox 160.0](#version-14303-on-firefox-1600)
+    - [Version 1.43.0.2 on Firefox 160.0](#version-14302-on-firefox-1600)
+    - [Baseline measurements for version 1.43.0.1](#baseline-measurements-for-version-14301)
+    - [Source and maintenance](#source-and-maintenance)
+  - [License and credits](#license-and-credits)
 
 ## Install in Firefox
 
@@ -28,7 +55,9 @@ You’ll find **Llaquetian Get Single File** in Firefox’s **Extensions** menu.
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.47.0.5 addresses two problems with saved ChatGPT conversations.** Earlier versions could silently leave out the beginning of a conversation when ChatGPT failed to load older messages. They could also misalign columns in plain-text tables. To replace an affected copy, reopen the original conversation in ChatGPT and save it again. Updating the extension leaves previously saved files unchanged.
+**Version 1.47.0.6** fixes two false alarms. The extension used to mistake part of a finished table for a chart that hadn’t loaded. Debug mode could also pause for a missing website icon beside a citation. The extension now skips that icon and keeps the source name.
+
+Versions before 1.47.0.5 could silently leave out the beginning of a conversation when ChatGPT failed to load older messages. They could also misalign columns in plain-text tables. To replace an affected copy, reopen the original conversation in ChatGPT and save it again. Updating the extension leaves previously saved files unchanged.
 
 If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your computer for profiles that previously used Google Drive or Dropbox. Other destinations and capture settings stay as you configured them. Custom filenames may change because SingleFile handles spaces, encoded addresses and empty template values differently.
 
@@ -55,7 +84,7 @@ A note about message order can mean two things. Firefox may never have shown eno
 
 The file contains the displayed exchange in reading order. It follows the chat's light or dark appearance, message alignment and spacing, typography, and prompt bubbles. Headings, code blocks, lists, tables, links and images within replies retain their place. Opening the file in a different-sized window can change where lines wrap. Its browser tab uses the conversation title and, when available, the site icon. Screen readers can identify each speaker without adding extra headings to the chat.
 
-The saved conversation shows references in your prompts and controls such as **Copy**, **Edit** and **Read aloud**. Their labels and icons remain visible. Clicking these controls in the saved page does nothing. Ordinary links in a reply still work.
+The saved conversation shows references in your prompts and controls such as **Copy**, **Edit** and **Read aloud**. Their labels and icons remain visible. Clicking these controls in the saved page does nothing. Ordinary links in a reply still work. The extension saves the small website icons beside citations when Firefox can read them and your image settings allow it. If an icon is missing, the citation still shows the source name.
 
 Plain-text tables and code blocks keep their fixed-width lettering, spaces, tabs and line breaks. When word wrap is off, scroll sideways within a wide block to see the rest of each line.
 
@@ -71,7 +100,7 @@ ChatGPT fades some illustrations into view as you scroll. The extension saves th
 
 1. Right-click a blank area of the open conversation in Firefox. Choose **Llaquetian Get Single File → Save conversation in debug mode**. Debug mode applies to this save only. The toolbar button and keyboard shortcut still run an ordinary save.
 2. Allow Firefox to copy text to the clipboard when it asks. At each capture problem, the extension pauses and copies a numbered report. The panel tells you when you can paste the report. If you decline permission, click **Copy report**. If Firefox still prevents copying, the panel selects the report so you can press **Ctrl+C**.
-3. **Paste the report somewhere private before pressing Continue.** The next stop can replace the clipboard. If a graphic changes during the pause, click **Copy report** again to include the new observations and their times alongside the original snapshot.
+3. **Paste the report somewhere private before pressing Continue.** The next stop can replace the clipboard. If the panel reports a change while a picture is loading, click **Copy report** again. The new copy includes the original report and a timed list of changes. Resizing the window alone can change the dimensions in that list without prompting you to copy the report again.
 4. Choose **Continue** to resume or **Cancel** to end the capture. If the extension can no longer verify which messages belong to the conversation, **Continue** lets it finish with the messages it could verify.
 
 If Firefox cannot start the capture, the extension opens a separate report tab with the error and as much of the page as Firefox lets it read.
@@ -120,7 +149,7 @@ Firefox supplies the computed styles of each mounted message. The collector save
 
 ChatGPT can put a plain-text table in a code element inside a scrolling container without using an HTML `pre` element. The collector preserves spaces during HTML compression and supplies a fixed-width font for offline reading. The block’s label, toolbar and surrounding paragraphs keep their own type.
 
-Some scrollable ChatGPT tables use a wider area than the surrounding paragraphs. The collector measures that area before removing the app shell and preserves the table's column constraints. It also retains styled list markers, text from CSS-generated decorations, SVG drawing styles and the proportions of images that shrink to fit a smaller window.
+Some scrollable ChatGPT tables use a wider area than the surrounding paragraphs. The collector measures that area before removing the app shell and preserves the table's column constraints. In some tables, ChatGPT draws an empty layer over the area that scrolls. Its dimensions can match the entire table. The collector recognizes that layer by its place in the table and keeps looking for real graphics inside the cells and elsewhere in the reply. It also retains styled list markers, text from CSS-generated decorations, SVG drawing styles and the proportions of images that shrink to fit a smaller window.
 
 Headings written in a message remain visible. Each message is an HTML `article` whose accessible name identifies the speaker. The page title appears in Firefox's tab. ChatGPT can display an entire prompt as a button. The collector copies the button’s text, icons and appearance without its command or private destination. It also collects controls that ChatGPT places beside a message. The collector checks the message body separately so the presence of a toolbar alone cannot make an empty reply appear complete. The sidebar and the box for composing a new message stay outside the archive.
 
@@ -144,7 +173,7 @@ Firefox downloads pages to your computer by default. You can choose a different 
 
 ### Build, verification, and maintenance
 
-Fork version **1.47.0.5** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.5`. Firefox loads the checked-in runtime from `lib/`.
+Fork version **1.47.0.6** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.6`. Firefox loads the checked-in runtime from `lib/`.
 
 This distribution is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build of this fork. [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -156,7 +185,7 @@ The GitHub project ZIP includes the built extension inside a top-level folder. A
 
 The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.5.zip?raw=true).
 
-For a development build, use Node.js 26 with npm, Bash, and the `zip` command. Run the following in the repository root.
+Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
 ```sh
 ./build-extension.sh --keyless
@@ -168,7 +197,7 @@ The build uses the dependency lockfile and Rollup. It produces `singlefile-exten
 
 #### Running the Firefox tests
 
-The end-to-end tests use Firefox’s toolbar, keyboard shortcuts and right-click menu, then open the downloaded HTML. The [debug tests](test/firefox-chatgpt-debug.py) and the debug case in the [history tests](test/firefox-chatgpt-history.py) use the system clipboard and replace its contents with synthetic reports. They require Python, Selenium 4.54 or later, OpenSSL, Firefox and geckodriver 0.37.1 or later. They serve synthetic conversations on the loopback interface in a disposable profile. The scroll suite includes an `attachments` case that checks which message owns each uploaded picture, its order, and its offline display. The appearance suite compares live and offline colors, type and element positions in both themes and at two window widths. [Scroll and recovery tests](test/firefox-chatgpt.py) · [Appearance tests](test/firefox-chatgpt-appearance.py).
+The end-to-end tests use Firefox’s toolbar, keyboard shortcuts and right-click menu, then open the downloaded HTML. **Use a separate test session.** The [debug tests](test/firefox-chatgpt-debug.py), [history tests](test/firefox-chatgpt-history.py) and [icon tests](test/firefox-chatgpt-tab-icon.py) can replace the contents of the system clipboard with test reports. They require Python, Selenium 4.54 or later, OpenSSL, Firefox and geckodriver 0.37.1 or later. They serve synthetic conversations on the loopback interface in a disposable profile. The scroll suite includes an `attachments` case that checks which message owns each uploaded picture, its order, and its offline display. The appearance suite compares live and offline colors, type and element positions in both themes and at two window widths. [Scroll and recovery tests](test/firefox-chatgpt.py) · [Appearance tests](test/firefox-chatgpt-appearance.py).
 
 ```sh
 python3 test/firefox-chatgpt-history.py singlefile-extension-firefox.zip
@@ -180,6 +209,14 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.47.0.6
+
+ChatGPT displayed a completed table with an empty layer over it. The extension waited 7.5 seconds for a graphic to appear in that layer. In debug mode, the wait ended in a false alarm. The [Firefox debug tests](test/firefox-chatgpt-debug.py) put a separate empty area after the table. They check that the extension waits only for that area and that every table cell survives the save.
+
+During a debug pause, the extension records changes in the displayed size of a picture separately from changes such as a new image loading. A change in size alone no longer triggers the message that a graphic changed. The [report tests](test/chatgpt-debug.test.js) also check a picture that finishes loading inside a frame while the frame changes size.
+
+The collector checks where each image appears in the reply. A small icon beside a source name can be missing while the citation itself is complete. The collector tries each distinct citation icon address once per save and includes a copy if Firefox can read the image within the size and time limits. It leaves out unavailable icons before SingleFile processes the rest of the images. The [Firefox icon tests](test/firefox-chatgpt-tab-icon.py) cover working icons, missing icons and images that Firefox cannot decode. A missing illustration in a reply still pauses a debug save, even when the illustration uses the same address as a citation icon.
 
 #### Version 1.47.0.5
 

@@ -15,6 +15,58 @@ function startCapture(showStop) {
 	return { debug, doc, controller };
 }
 
+function watchedElement(localName, children = []) {
+	return {
+		localName, isConnected: true, textContent: "", width: 578, height: 147,
+		ownerDocument: { defaultView: { getComputedStyle: () => ({ opacity: "1" }) } },
+		getBoundingClientRect() { return { width: this.width, height: this.height }; },
+		getAttribute: () => null,
+		matches: () => localName == "img" || localName == "iframe",
+		getElementsByTagName: () => children,
+		querySelectorAll: () => children
+	};
+}
+
+test("A resize stays in the report without announcing that a graphic changed", async () => {
+	const box = watchedElement("div");
+	const { debug } = startCapture(({ sample, report }) => {
+		const original = report();
+		box.width = 478;
+		assert.equal(sample(), 0);
+		assert.equal(sample(), 0);
+		assert.ok(report().startsWith(original));
+		const changes = JSON.parse(report().split("Changes observed while paused\n")[1]);
+		assert.equal(changes.length, 1);
+		assert.equal(changes[0].sizeOnly, true);
+		assert.equal(changes[0].artwork.width, 478);
+		box.textContent = "The chart is ready.";
+		assert.equal(sample(), 1);
+		box.height = 210;
+		assert.equal(sample(), 1);
+	});
+	await debug.stop("visualization", "Empty space", { watch: true, watchNode: () => box });
+});
+
+test("A picture loading inside a resized frame still prompts a new copy", async () => {
+	const image = watchedElement("img");
+	image.naturalWidth = image.naturalHeight = 0;
+	const frame = watchedElement("iframe");
+	frame.contentDocument = { readyState: "complete", documentElement: watchedElement("html", [image]) };
+	const { debug } = startCapture(({ sample, report }) => {
+		frame.width = frame.contentDocument.documentElement.width = image.width = 478;
+		assert.equal(sample(), 0);
+		image.width = 200;
+		image.naturalWidth = 640;
+		image.naturalHeight = 360;
+		assert.equal(sample(), 1);
+		const changes = JSON.parse(report().split("Changes observed while paused\n")[1]);
+		assert.deepEqual(changes.map(change => change.sizeOnly), [true, false]);
+		image.complete = true;
+		assert.equal(sample(), 2);
+	});
+	await debug.stop("visualization", "Waiting for a picture", { watch: true, watchNode: () => frame });
+});
+
 test("Two concurrent failures preserve separate snapshots and wait for separate decisions", async () => {
 	const stops = [];
 	const { debug, doc } = startCapture(stop => new Promise(resolve => stops.push({ ...stop, resolve })));

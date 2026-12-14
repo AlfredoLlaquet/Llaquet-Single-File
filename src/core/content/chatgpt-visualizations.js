@@ -52,6 +52,13 @@ function positionOf(node) {
 	return box;
 }
 
+function isTableDecoration(node) {
+	// ChatGPT puts an empty layer over a table. Its size follows the table even when
+	// all the rows are ready. Keep looking for graphics in the cells and around it.
+	return node.matches("[data-d-component='table'] > [data-d-table-viewport] + div:empty[aria-hidden='true']") &&
+		!node.matches(SPINNER + ",[role],[aria-label],[data-response-widget-pending]") && !!node.previousElementSibling.querySelector("table");
+}
+
 function targets(turn, slots) {
 	const elements = new Set(turn.querySelectorAll(BLOCK)), tracked = new Set();
 	// A reserved empty block can become ordinary HTML and reappear fully painted
@@ -79,7 +86,7 @@ function targets(turn, slots) {
 			if (startupFrame || node.getClientRects().length || node.ownerDocument.defaultView.getComputedStyle(node).display == "contents") {
 				list.push(node); // A named anchor can have zero height until its first layout.
 			}
-		} else if (box.width > 12 && box.height > 8) {
+		} else if (box.width > 12 && box.height > 8 && !isTableDecoration(node)) {
 			const label = node.getAttribute("aria-label") || node.textContent.trim();
 			const reserved = node.matches(RESERVED + "," + SKELETON) && node.closest(AUTHORED) && box.width >= 96 && box.height >= 36;
 			if (known || node.matches("iframe,canvas") || reserved || node.matches(GROUP) && node.querySelector("iframe,[data-visualization-content-bounds]") || node.matches(STATUS) && VISUAL_LABEL.test(label) ||

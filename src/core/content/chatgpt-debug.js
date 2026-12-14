@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-09.
+// Llaquetian Get Single File, 2026-12-14.
 
 // HTML omits the documents inside frames and the contents of shadow roots.
 // Keep their locations and explicitly record frames that Firefox cannot read.
@@ -108,6 +108,13 @@ function artworkState(node) {
 		}) };
 }
 
+// Resizing Firefox can change the displayed dimensions of a whole reply, its
+// pictures and the contents of its frames. Keep the image's own pixel dimensions
+// (imageWidth and imageHeight). They tell us when Firefox has decoded the image.
+function artworkWithoutLayoutSizes(artwork) {
+	return JSON.stringify(artwork, (key, value) => key == "width" || key == "height" ? undefined : value);
+}
+
 // This object belongs to one explicitly requested save. Ordinary captures never
 // allocate a history. Keep one previous source copy per message, even after removal.
 export function createConversationDebug({ doc, version, showStop, signal }) {
@@ -201,13 +208,21 @@ export function createConversationDebug({ doc, version, showStop, signal }) {
 			const original = sections.join("\n\n");
 			const observations = [];
 			let lastArtwork = JSON.stringify(initialArtwork);
+			let lastContent = artworkWithoutLayoutSizes(initialArtwork), changesToAnnounce = 0;
 			function sample() {
 				const next = readArtwork(), serialized = JSON.stringify(next);
 				if (serialized != lastArtwork) {
+					const content = artworkWithoutLayoutSizes(next);
+					const sizeOnly = content == lastContent;
+					if (!sizeOnly) {
+						changesToAnnounce++;
+					}
+					lastContent = content;
 					lastArtwork = serialized;
-					observations.push({ millisecondsAfterStop: Date.now() - time.getTime(), artwork: next });
+					// Keep resizes in a manually copied report without prompting another copy.
+					observations.push({ millisecondsAfterStop: Date.now() - time.getTime(), sizeOnly, artwork: next });
 				}
-				return observations.length;
+				return changesToAnnounce;
 			}
 			const stopNumber = number;
 			const present = () => {
