@@ -189,12 +189,18 @@ Firefox also saved all 500 messages from the reversed list in order with at most
 
 GitHub reported no push workflow for the format update at `d7862c1`. Node.js 26.15.0 passed 100 tests. ESLint and the keyless build passed. The generated runtime matched the committed files. Both ZIPs passed integrity and contents checks. The versioned downloads match the older unversioned addresses byte for byte.
 
+The first package at `b64a607` exposed a distinction between the artwork in a reference button and a preview in a genuine upload tile. Two attachment cases failed. One saved an 8-pixel SVG preview instead of the original 720-pixel PNG. In the other, the page showed two attachments at different times. Dropping the second tile also lost the first picture when the page temporarily replaced it with a loading symbol. `chatgpt-attachments.js` now establishes which files belong to the prompt before it classifies their previews. Preserve the link to the original and the positions of all upload tiles. The Firefox attachment test again kept the 11 available uploads in order, counted only the two unavailable images and checked both desktop and narrow windows.
+
+After updating the extension from 1.47.0.6 in a disposable profile, the test used the supplied source button in both a prompt and a reply. The local test server returned a missing icon in each case. Both labels survived, the URL with a query and fragment remained selectable, the prompt links had no action and the ordinary reply link still worked. The save took 3.4 seconds. The tests use simulated conversations on an isolated local server.
+
+All 42 cases in `test/firefox-chatgpt.py` passed over the course of testing. The checks included an offline comparison of 30 PNGs with their originals, 30 graphics in separate renderers, 24 color samples in six drawings, and individual tests of attachments and missing pictures. The debug tests, the 217-message ordering check, both widths of the 75-line table and four appearance checks also passed. GitHub reported no push workflow at `b64a607`.
+
 | Package for version 1.47.0.7 | SHA-256 |
 | --- | --- |
-| Firefox | `376b90bf0340a13574beff35bc3d90b176f5667978aae0c0a926af0311f97cbb` |
-| Source | `317ace3872176e297d72ccdf29074c45e4f4aaa87808100ed124e340aae45c9c` |
+| Firefox | `74874171ab0bef23ffb8b5ffc3f4831cd1f85d1d1944466dd52c546c0a3963b6` |
+| Source | `9a482ae50213994cf3b2d774ce9fec4ec637b2e77dd66b9523f055db71337311` |
 
-Verification checkpoint. Run the Firefox tests above on the versioned download and compare the rebuilt runtime from the source ZIP. Confirm any remaining scrolling cases, record any GitHub run number, resolve any failures, then verify both remote downloads before fast-forwarding main. Verify both public links again after promotion.
+Verification checkpoint. Confirm the corrected package with the Firefox media, control, history and attachment tests. Run the three groups of functional checks on the packaged software, record any workflow run number and compare a fresh build of the downloaded source with the Firefox ZIP. Resolve any failures before fast-forwarding main. Verify both public downloads after promotion.
 
 ### Tables and citation icons in version 1.47.0.6, December 14, 2026
 

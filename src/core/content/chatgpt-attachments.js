@@ -53,8 +53,8 @@ function findUploads(turn) {
 			continue;
 		}
 		const tile = source.closest(FILE_TILE), link = source.closest("a[href]");
-		if (isSvg(source) && (!tile || !visualizationSize(source.getBoundingClientRect()))) {
-			continue; // Copy this SVG with the surrounding text, including small file icons.
+		if (!tile && isSvg(source)) {
+			continue; // Outside an upload tile, keep the SVG in the text where it appeared.
 		}
 		if (source.matches(IMAGE_TILE) && source.localName != "img") {
 			// A real upload has a tile even before its URL arrives. On failure ChatGPT replaces
@@ -258,7 +258,7 @@ function stage(source, target, context, { label, preview, original, status, atta
 		// A temporary URL may disclose the format only in the response headers.
 		// Measure the live picture now, while Firefox can still see the message.
 		slot.large = visualizationSize(source.getBoundingClientRect());
-		slot.svg = isSvg(source);
+		slot.svg = (!original || original == preview) && isSvg(source);
 	}
 	imageSlots.push(slot);
 	// A picture with no URL yet can be the only content of the message.
