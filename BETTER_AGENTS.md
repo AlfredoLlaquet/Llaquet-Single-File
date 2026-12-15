@@ -192,7 +192,18 @@ The first fix removed the empty layers but left a gap under a picture with visib
 
 The panel test first reproduced movement with version 1.47.0.7. In a test build, the panel grew from 234 to 318 pixels wide and from 103 to 162 pixels tall. The buttons stayed 65 pixels from the top of the window. Pause and Resume each occupied the same 72 by 28 pixels. Separate narrow-window checks covered English, French and Russian labels with 100 warnings.
 
-**Verification in progress.** The picture and panel fixes are in place. Check whether GitHub starts a workflow for this commit and record its number here if it does. Verify the versioned ZIPs in Firefox, run the regression suites, rebuild the downloaded source and compare the packaged files. Check the README links and both branch tips before and after publication.
+The [packaged software and tests](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/64550f8d431262da24cce6905641d6c2733cde4f) passed the following checks on December 15. GitHub reported no push workflow for this commit. The tests ran locally in disposable Firefox 162.0 profiles with geckodriver 0.37.1 and Selenium 4.54.0. We tested local copies with reconstructed styles. We did not open the original live conversations.
+
+- At window widths of 1,280 and 520 pixels, all three picture frames ended at their captions. The two visible labels stayed over the third picture. All four notices left the heading and list the full reading width. The original picture link remained usable and the working thumbnail stayed beside its credit. In the separate test with the supplied JPEG, the 960-pixel gap fell to zero and the description regained all 488 pixels of the narrower column. The embedded JPEG matched the original byte for byte.
+- Firefox kept each button in the same position while Skip appeared and disappeared and Pause changed to Resume. The five media tests, pause, cancellation, keyboard controls, all ten history tests, debug reports and tab and reference icon tests passed. A temporary upgrade from 1.47.0.7 preserved literal addresses and link labels in the offline chat. The original SingleFile 1.47.0 and the fork each saved an ordinary page in the same profile. The fork also saved all 24 messages in that profile.
+- The 500-message and 217-message conversations reopened in order. In the 500-message case Firefox kept at most six messages in the live document at a time. The order recovery tests, 75-line table, ordinary pages, selections, frames, keyboard shortcuts, attachments, deletions, chart bars, 30 PNGs, delayed graphics and drawings in separate frames passed. Firefox measured the same positions for 28 elements at both widths in each theme.
+- All 256 checks in the pinned Firefox suite passed against the built checkout and again against the Firefox ZIP. Use `node extension/run.mjs --browser=firefox --release --shards=3` in the companion test directory to exercise the ZIP. Check that the output names `singlefile-extension-firefox.zip` for every group.
+- The keyless build, ESLint and all 101 Node.js tests passed. Both downloads linked from the README matched the local ZIPs. Rebuilding the downloaded source reproduced all 263 entries of the Firefox package and passed ESLint and the 101 tests again. The two unversioned download addresses use the same bytes. This verification record is the only change after packaging.
+
+| Package for version 1.47.0.8 | SHA-256 |
+| --- | --- |
+| Firefox | `3228f664a5e1970db2b144f3df32ae314578abdab72892b5c9b407b4d37b3a4b` |
+| Source | `bea928f25960bf90616aec8114bfdf103a15e37d1e4c4e2c54192005fc61cb4c` |
 
 ### Media and history in version 1.47.0.7, December 15, 2026
 
