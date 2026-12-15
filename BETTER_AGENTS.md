@@ -86,6 +86,8 @@ ChatGPT can display code and fixed-width text in a scrolling element marked `dat
 
 The live page can declare several browser tab icons. Read the matching declarations in the background. Resolve relative addresses against each link’s base address. Ignore touch icons, duplicates and inactive media conditions. At the end of collection, use the first available choice. Suppress the default tab-icon lookup for this save when none succeeds. The same address can also appear on an ordinary illustration in the conversation.
 
+Firefox can still display an icon after the site revokes its address. If the profile allows images without a byte limit, keep one backup per address of the pixels already displayed for a small icon. Limit that extra work to 9,216 pixels per icon. Prefer the downloaded data, including the original SVG, when available. A failed pixel read never causes a retry or a wait. This fallback applies only to images in messages. Keep the tab icon separate.
+
 Identify reference controls before removing their actions or looking for uploads, pictures or SVG drawings. A popover with a source badge can contain an image larger than the button. Keep its label even when the icon never loads. The optional icon reader shares one request per address, up to four at once. Each active request can use 1.5 seconds of background time. Finalization cancels outstanding requests immediately. Respect the profile’s image settings and its choice to link blocked pictures. Determine the missing count from the icons in the selected copies of the messages.
 
 ChatGPT uses buttons for both references in a prompt and commands such as Copy. `chatgpt-controls.js` builds static elements for their visible contents, including icons hidden from screen readers. New elements have no command, event handler, prompt destination or form submission. An inert native field lets Firefox draw a check mark or slider in its original state. Pass the current state to SingleFile when it rebuilds form fields. Copy a prompt reference even when ChatGPT marks the surrounding controls for exclusion from its own clipboard. For buttons with a prompt label but no text, use that label once.
@@ -182,6 +184,7 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-15 | A long conversation repeated just 18 SVG designs 1,003 times. | Reuse the shapes of identical simple icons in the finished document. Test labels, dimensions, colors and the size of the saved page. |
 | 2026-12-15 | Firefox could spend several seconds loading the capture code before giving any feedback. The gap reserved for Skip separated the other two buttons. | Version `1.47.0.10` opens the panel from the script already in the tab and passes the same controls to the collector. Keep Cancel at the far right and show Skip at the left only when useful. |
 | 2026-12-15 | Two completed replies displayed a title while an earlier copy still contained a loading box with no image address. The collector waited 20 seconds for each box. | Exclude empty boxes when comparing copies. Drop a vanished box immediately. Allow up to three active seconds for an address, including time spent on earlier visits. Preserve saved pictures when a neighboring box disappears. |
+| 2026-12-15 | The next picture could inherit the first picture’s report number when Firefox recognized the first as an icon. An interrupted save could also lose an icon Firefox had already displayed. | Keep the picture’s original number with its clock. Back up the pixels of a loaded small icon when the profile allows it. Always prefer the original data when available. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
@@ -215,12 +218,14 @@ Firefox 162.0 with geckodriver 0.37.1 and Selenium 4.54.0 reproduced the delays 
 
 The new Firefox tests use a temporary profile, original sample conversations and a local HTTPS server. Hold the main script until the preparation panel is visible. Measure the image wait in the tab from the time Skip appears. Pause the save, replace the box and confirm the clock keeps the time already spent. Save a genuine image that arrives after more than three seconds. Reopen the downloaded HTML offline in a separate profile and verify the text, links and pictures.
 
-The keyless build, ESLint, 107 Node.js tests, package integrity checks and README link checks passed. The focused Firefox checks passed on a trial build. Before publication, verify the downloaded ZIPs, rebuild from the corresponding source, run all Firefox checks and record any GitHub Actions run numbers here.
+The first full run exposed two timing problems. When an image changed into a small SVG icon, the next image could take its number in debug reports. Stagger the two waits by 750 milliseconds to force another inspection between them. Also try navigating away while Firefox displays a small icon whose second request has stalled. Check the original icon’s dimensions and color in the saved page even when its address no longer works.
+
+The keyless build, ESLint, 108 Node.js tests, package integrity checks and README link checks passed. The staggered debug reports and the fallback for an icon with a revoked address passed in Firefox on a trial build. Delaying the request for a displayed icon also reproduced the original navigation failure and verified the correction. Before publication, verify the downloaded ZIPs, rebuild from the corresponding source, run all Firefox checks and record any GitHub Actions run numbers here.
 
 | Package for version 1.47.0.10 | SHA-256 |
 | --- | --- |
-| Firefox | `14d8d2e345fb3b1c56283eb64709427f51d743208f3f913ce9b0d8d3f1f3930c` |
-| Source | `2a67147695741cecdbc4751771e81335d65af401c7f43a2c74172614a304d0b6` |
+| Firefox | `b8fd65d96dae0b6fbdd98647deb2efa2ff5327f3222b47513d8ccf1fcbcd96ad` |
+| Source | `013364fccab3b4f01334fdac0385da932ebe38be2cf7232f222292c837ce0a6c` |
 
 ### Photographs, links and repeated drawings in version 1.47.0.9, December 15, 2026
 
@@ -555,7 +560,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/content/chatgpt-page.js` | Recognizes supported ChatGPT addresses and message layouts for the background, the script in the tab and the conversation collector. |
 | `src/core/content/chatgpt-conversation.js` | Collects messages in reading order, checks earlier history, rechecks changed image components, coordinates media waits and prepares archive notes and panel warnings. |
 | `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits, limits the wait for an address and formats warning counts. |
-| `src/core/content/chatgpt-icons.js` | Copies tab and website icons without blocking the save. Preserves their boxes and removes unavailable icons. |
+| `src/core/content/chatgpt-icons.js` | Copies tab and website icons without holding up the save. Preserves their boxes and backs up small icons that Firefox can already display. Removes unavailable icons. |
 | `src/core/content/chatgpt-shared-icons.js` | Identifies identical icon drawings among the final messages and stores their shapes once when that reduces the size of the document. |
 | `src/core/content/chatgpt-history.js` | Recognizes errors loading older messages, checks which Retry control belongs to the error and tracks recovery. |
 | `src/core/content/chatgpt-order.js` | Identifies individual messages, orders them from overlapping views and turn numbers, and determines which sections need another visit. |
@@ -566,7 +571,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/content/chatgpt-visualizations.js` | Classifies SVGs by size and context, locates frames, follows pending drawings and captures stills in their original positions. |
 | `src/core/content/chatgpt-generated-images.js` | Recognizes deleted generated images, identifies the image and loading cover in an illustrated reply, and checks whether Firefox has loaded each visible picture. |
 | `src/core/content/chatgpt-image-layout.js` | Fits a picture’s background to its visible area, places labels and credits, and releases a missing thumbnail’s column for the description. |
-| `src/core/content/chatgpt-attachments.js` | Keeps each picture’s identity, bytes and clock through changes of position. Checks originals and previews, discards vanished empty boxes and supplies readable labels for unavailable images. |
+| `src/core/content/chatgpt-attachments.js` | Keeps each picture’s identity, report number, bytes and clock through changes of position. Checks originals and previews, discards vanished empty boxes and supplies readable labels for unavailable images. |
 | `src/core/bg/archive-store.js` | IndexedDB storage for archive pages, binary data, failures, titles and ordering. |
 | `src/core/bg/archive.js` | Handles archive UI messages and assembles archive metadata and filenames for saves. |
 | `src/core/bg/autosave-tabs.js` | Updates the set of autosaved tabs and responds to browser tab-group changes. |
@@ -725,19 +730,19 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-graphic-colors.html` | Supplies charts with full-graphic fades and deliberately translucent colors, including nested renderers and a separately positioned frame. |
 | `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |
-| `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, repeated visits to a prompt with uploads and failed requests. |
+| `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, persistent report numbers, repeated visits to a prompt with uploads and failed requests. |
 | `test/chatgpt-media.test.js` | Checks how the three-second and 20-second limits share a clock, along with cancellation, simultaneous waits, Skip and grouped warnings. |
 | `test/chatgpt-visualizations.test.js` | Checks SVG size boundaries and the distinction between icons, pictures and visualizations. |
 | `test/firefox-chatgpt-startup.py` | Checks the panel before and after Firefox loads the main script. Exercises Pause, Cancel, script failure, navigation, selections and regular pages. |
 | `test/firefox-chatgpt-placeholders.py` | Compares the live reply with its saved copy after a title replaces an image box. Checks active time, pictures that arrive later, uploads and neighboring photos. |
-| `test/firefox-chatgpt-media.py` | Checks button placement, keyboard operation, references, image failures, individual skips, replacement nodes, concurrent deadlines for real image requests and drawings and offline display. |
+| `test/firefox-chatgpt-media.py` | Checks button placement, keyboard operation, references, an icon with a revoked address, image failures and Skip. Tests simultaneous image and drawing deadlines and offline display. |
 | `test/firefox-chatgpt-image-layout.py` | Checks the distance between each picture and its caption, the position of labels over a photograph, the width of text beside missing pictures and the placement of a working thumbnail. |
 | `test/firefox-chatgpt-history.py` | Counts actual clicks on replacement and original buttons, times retries, verifies the effect of Skip and reopens complete and partial copies offline. |
 | `test/chatgpt-history.test.js` | Tests which errors and controls belong to an earlier-message failure and when recovery can be confirmed. |
 | `test/firefox-chatgpt-fixed-width.py` | Compares the exact text with its offline copy and measures all three borders of a 75-line plain-text table in Firefox. |
 | `test/chatgpt-code-blocks.test.js` | Checks the presentation and preservation of text inside code blocks. |
 | `test/chatgpt-order.test.js` | Verifies that repeated identifiers, delayed speaker labels, changes to the layout and repeated visits preserve one record per displayed message. Tests how the collector identifies gaps and cycles, preserves debug evidence and confirms corrections. |
-| `test/firefox-chatgpt-debug.py` | Exercises the real Firefox context menu, clipboard permissions, table layers, image changes during a pause, an empty reply with a toolbar, cancellation, continuation, archive resource errors including a genuine missing image at the conventional icon address, a refused WebDAV write, startup errors and the offline result. |
+| `test/firefox-chatgpt-debug.py` | Exercises the real Firefox context menu, clipboard permissions, table layers, numbered reports for pictures whose waits start at different times, image changes during a pause, an empty reply with a toolbar, cancellation, continuation, archive resource errors including a genuine missing image at the conventional icon address, a refused WebDAV write, startup errors and the offline result. |
 | `test/firefox-chatgpt-references.py` | Compares ordinary reply links, inert controls, long names and source positions before and after saving. |
 | `test/firefox-chatgpt-shared-icons.py` | Generates 18 original icon designs, repeats them in two messages and checks file size and appearance offline. |
 | `test/firefox-chatgpt-controls.py` | Checks reference-only prompts, visible controls, inactive links and exact URL text, including shortened labels. |

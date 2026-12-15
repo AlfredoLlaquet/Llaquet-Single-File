@@ -137,6 +137,29 @@ test("A photo keeps its own copy when a skipped box before it turns into text", 
 	media.close();
 });
 
+test("The second missing picture keeps its report number if the first turns into an icon", () => {
+	let time = 0;
+	const media = mediaWaits(globalThis, () => time);
+	const entry = { key: "reply" }, view = { top: 0, size: 600 };
+	const empty = { localName: "img", currentSrc: "", getAttribute: () => null, closest: () => null,
+		getBoundingClientRect: () => ({ top: 20, bottom: 60, width: 140, height: 40 }) };
+	const second = { ...empty, alt: "Lake" }, target = { setAttribute() {} };
+	const record = { entry, media, state: { imageByteLimit: Infinity }, imageSlots: [] };
+	stageImage(empty, target, record);
+	assert.ok(checkImageProgress(entry, record, view).waiting);
+	time = 750;
+	stageImage(second, target, record);
+	assert.ok(checkImageProgress(entry, record, view).waiting);
+	time = 3000;
+	assert.deepEqual(checkImageProgress(entry, record, view).loadingPictures.map(slot => slot.index), [0]);
+	const next = { entry, media, state: record.state, imageSlots: [], previous: record };
+	stageImage(second, target, next);
+	assert.ok(checkImageProgress(entry, next, view).waiting);
+	time = 3750;
+	assert.deepEqual(checkImageProgress(entry, next, view).loadingPictures.map(slot => slot.index), [1]);
+	media.close();
+});
+
 test("A prompt that returns twice without its attachments keeps only the usable thumbnail", () => {
 	const url = "https://example.org/bay.png";
 	function group() {
@@ -159,7 +182,7 @@ test("A prompt that returns twice without its attachments keeps only the usable 
 		assert.equal(attachments.group.children.length, 1);
 		assert.equal(context.imageSlots.length, 1);
 		assert.equal(context.imageSlots[0].target, attachments.group.children[0].firstElementChild);
-		assert.equal(context.imageSlots[0].index, 0);
+		assert.equal(context.imageSlots[0].index, 1);
 		previous = { attachments };
 	}
 });

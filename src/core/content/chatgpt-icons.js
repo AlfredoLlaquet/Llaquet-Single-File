@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Firefox can collect icons while the conversation is being read. Neither the
 // message copier nor the final save waits for one of these requests to finish.
-import { imageURL, readImageData } from "./chatgpt-attachments.js";
+import { imageURL, mountedPixels, readImageData } from "./chatgpt-attachments.js";
 
 const ICONS = new WeakMap();
 const SVG = "http://www.w3.org/2000/svg";
+// Limit the synchronous backup to small bitmaps. A reference can point to
+// a very large photo even when Firefox displays it in a tiny square.
+const MAX_ICON_PIXELS = 96 * 96;
 
 export function startIcons(doc, archive, maximumBytes, linkBlockedImages) {
 	ICONS.set(archive, {
@@ -109,7 +112,16 @@ export function copyIcon(source, target, context) {
 		const local = src?.startsWith("#") || address == state.doc.URL.split("#")[0];
 		state.copies.set(target, { fragment, icon: local ? { symbols: state.doc } : readIcon(state, address, signal) });
 	} else {
-		state.copies.set(target, { icon: readIcon(state, url, signal) });
+		const icon = readIcon(state, url, signal);
+		// If the tab changes during a save, the icon request can still be
+		// pending when collection ends. Keep the pixels Firefox already has.
+		// Prefer the original bytes and respect all image size restrictions.
+		if (image && url && source.complete && source.currentSrc == url && source.naturalWidth &&
+			source.naturalWidth * source.naturalHeight <= MAX_ICON_PIXELS && state.maximumBytes == Infinity &&
+			!icon.data && !Object.hasOwn(icon, "pixels")) {
+			icon.pixels = mountedPixels(source);
+		}
+		state.copies.set(target, { icon });
 	}
 }
 
@@ -204,9 +216,10 @@ export function finishCitationIcons(archive) {
 			continue;
 		}
 		const { icon, fragment } = copy;
-		if (target.localName == "use" ? installSymbol(target, icon, fragment, state) : icon.data) {
+		const data = icon.data || (target.localName == "img" && icon.pixels);
+		if (target.localName == "use" ? installSymbol(target, icon, fragment, state) : data) {
 			if (target.localName == "img") {
-				target.src = icon.data;
+				target.src = data;
 			} else if (target.localName == "image") {
 				target.removeAttribute("xlink:href");
 				target.setAttribute("href", icon.data);

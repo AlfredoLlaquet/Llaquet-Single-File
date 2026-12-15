@@ -155,7 +155,7 @@ function blobDataURL(blob, win) {
 	});
 }
 
-function mountedPixels(source) {
+export function mountedPixels(source) {
 	if (source.naturalWidth && source.naturalHeight) {
 		const canvas = source.ownerDocument.createElement("canvas");
 		canvas.width = source.naturalWidth;
@@ -248,8 +248,8 @@ function startRead(url, label, source, item, state) {
 }
 
 // When ChatGPT replaces an empty box with text, the next picture moves up
-// one place. Keep that picture's own clock, bytes and Skip decision.
-function pictureItem(context, source, address, attachment, index) {
+// one place. Keep its clock, Skip decision and original debug report number.
+function pictureIdentity(context, source, address, attachment, position) {
 	const { previous, imageSlots, media, entry } = context;
 	const earlier = previous?.imageSlots?.filter(slot => slot.attachment == attachment) || [];
 	let match = earlier.find(slot => slot.element.deref() == source);
@@ -260,23 +260,24 @@ function pictureItem(context, source, address, attachment, index) {
 		}
 	}
 	const prefix = attachment ? "upload/" : "picture/";
-	let item = (match || earlier[index])?.item || media.item(entry.key, "image", prefix + index);
+	match ||= earlier[position];
+	let index = match?.index ?? position;
+	let item = match?.item || media.item(entry.key, "image", prefix + index);
 	// Two occurrences of the same photo can be skipped independently.
-	let next = index;
 	while (imageSlots.some(slot => slot.item == item)) {
-		item = media.item(entry.key, "image", prefix + ++next);
+		item = media.item(entry.key, "image", prefix + ++index);
 	}
-	return item;
+	return { item, index };
 }
 
 function stage(source, target, context, { label, preview, original, status, attachment = false }) {
 	const { state, imageSlots } = context;
-	const index = attachment ? imageSlots.length : context.pictureIndex || 0;
+	const position = attachment ? imageSlots.length : context.pictureIndex || 0;
 	if (!attachment) {
-		context.pictureIndex = index + 1;
+		context.pictureIndex = position + 1;
 	}
 	const address = original || preview;
-	const item = pictureItem(context, source, address, attachment, index);
+	const { item, index } = pictureIdentity(context, source, address, attachment, position);
 	const slot = { target, label, item, index, attachment, status, element: new WeakRef(source), reads: [], address };
 	if (source.localName == "img" || source.localName == "a") {
 		// A temporary URL may disclose the format only in the response headers.
@@ -356,7 +357,7 @@ export function copyUserAttachments(turn, context, previous) {
 				const copy = box.cloneNode(true);
 				group.append(copy);
 				sources.push(earlier.sources[index]);
-				slots.push({ ...slot, index: slots.length, target: copy.firstElementChild });
+				slots.push({ ...slot, target: copy.firstElementChild });
 			}
 			if (slots.length) {
 				context.imageSlots.push(...slots);

@@ -181,7 +181,7 @@ Each image or drawing gets up to 20 seconds of active waiting across all visits 
 
 ChatGPT can replace an empty image box with the title of the illustration. The collector once counted the box as a picture and preferred the earlier copy of the reply because it seemed to contain more pictures. The collector now excludes empty boxes from that comparison and drops obsolete waits. A title alone tells us nothing about whether someone deleted the file.
 
-The collector keeps a usable still while it waits for a fade to finish. Intentional transparency and pastel colors remain part of the artwork. An icon can load in the background while collection continues. When collection ends, the extension uses the available icons and cancels outstanding requests.
+The collector keeps a usable still while it waits for a fade to finish. Intentional transparency and pastel colors remain part of the artwork. An icon can load in the background while collection continues. When collection ends, the extension uses the available icons and cancels outstanding requests. If an address has expired, the extension can often keep the small icon Firefox already displays.
 
 The panel counts only detected SVG visualizations. ChatGPT does not supply a reliable total. A graphic that ChatGPT never inserts or signals while its message is visible can escape detection.
 
@@ -246,7 +246,7 @@ python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 
 The [shortcut test](test/firefox-chatgpt-startup.py) holds back the main capture script in a temporary Firefox profile. It presses the keyboard shortcut and checks that the panel is already visible. It then lets the script run and checks the same panel during a pause, a wait and a change of window contents. It also checks cancellation, a failed start, selected text and an ordinary website.
 
-The [image placeholder tests](test/firefox-chatgpt-placeholders.py) reproduce two completed replies that replace an empty box with an illustration title. They measure how long **Skip** stays visible and reopen the saved conversation offline to check the text, links and working pictures. Separate cases cover a box that never receives an image address and a real download that takes longer than three seconds. The [media tests](test/firefox-chatgpt-media.py) keep two image requests and one SVG drawing pending at the same time and check the 20-second limit.
+The [image placeholder tests](test/firefox-chatgpt-placeholders.py) reproduce two completed replies that replace an empty box with an illustration title. They measure how long **Skip** stays visible and reopen the saved conversation offline to check the text, links and working pictures. Separate cases cover a box that never receives an image address and a real download that takes longer than three seconds. The [media tests](test/firefox-chatgpt-media.py) keep two image requests and one SVG drawing pending at the same time and check the 20-second limit. They also check the size and color of a small icon after its address stops working. The [debug test](test/firefox-chatgpt-debug.py) checks that the second missing picture keeps its report number if the first turns out to be an icon.
 
 #### Version 1.47.0.9
 

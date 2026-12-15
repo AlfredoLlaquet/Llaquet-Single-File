@@ -133,14 +133,29 @@ def main():
 
             driver.get(url)
             driver.execute_script("""
-                document.querySelector("section").insertAdjacentHTML("beforeend", '<div data-d-component="image" style="height:40px"><img alt="Late picture"></div><div data-d-component="image" style="height:40px"><img alt="Second missing picture"></div>');
+                document.querySelector("section").insertAdjacentHTML("beforeend", '<div data-d-component="image" style="height:40px"><img alt="Late picture"></div>');
             """)
             start(driver)
             permission_prompt(driver, True)
+            # Start the second wait later so the collector has to inspect the
+            # reply again after Firefox recognizes the first picture as an icon.
+            WebDriverWait(driver, 10, poll_frequency=0.05).until(lambda d: d.execute_script("""
+                const panel = document.querySelector("singlefile-conversation-progress")?.shadowRoot;
+                return panel && [...panel.querySelectorAll("button")].some(b => b.textContent === "Skip" && !b.hidden);
+            """))
+            driver.execute_async_script("""
+                const ready = arguments[0];
+                setTimeout(() => {
+                    document.querySelector("section").insertAdjacentHTML("beforeend",
+                        '<div data-d-component="image" style="height:40px"><img alt="Second missing picture"></div>');
+                    ready();
+                }, 750);
+            """)
             stop(driver, 1)
             first_report = WebDriverWait(driver, 8).until(lambda d: (value if "Full live page HTML at the stop" in (value := clipboard(d)) else None))
             state = report_state(first_report)
             assert state["reason"] == "reply-image-loading" and state["details"]["pictureNumber"] == 1, state["reason"]
+            assert state["details"]["waitedMilliseconds"] == 3000, state["details"]
             driver.execute_script("""
                 const image = document.querySelector("section img");
                 image.src = "/fixture.svg";
@@ -174,6 +189,8 @@ def main():
             stop(driver, 2)
             state = report_state(clipboard(driver))
             assert state["reason"] == "reply-image-loading" and state["details"]["pictureNumber"] == 2, state["reason"]
+            assert state["details"]["waitedMilliseconds"] == 3000, state["details"]
+            assert "Second missing picture" in state["details"]["pictureHTML"]
             driver.execute_script('document.querySelector("section").dataset.turnId = "replacement-turn";')
             button(driver, "Continue").click()
             stop(driver, 3)

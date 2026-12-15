@@ -17,7 +17,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 
 common = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt.py")))
-CASES = ("boundaries", "missing", "skip-image", "skip-visualization", "deadline")
+CASES = ("boundaries", "loaded-icon", "missing", "skip-image", "skip-visualization", "deadline")
 ADDRESS = "https://example.org/map.png?scale=2&name=A%2FB#coast"
 ICONS = [(24, 24), (64, 64), (95, 36), (36, 95), (96, 35), (35, 96), (800, 12)]
 VISUALIZATIONS = [(96, 36), (36, 96), (280, 76)]
@@ -59,6 +59,8 @@ def conversation(case):
         # Neither an empty rectangle nor a large gap between paragraphs is a chart.
         content += ('<div style="width:290px;height:80px"></div>'
                     '<p>High tide</p><p style="margin-top:100px">Low tide</p>')
+    elif case == "loaded-icon":
+        content = '<img data-mime-type="image/svg+xml" width="8" height="8" alt="Harbor marker">'
     elif case == "missing":
         icon = '<img width="12" height="12" draggable="false" src="/missing-icon.png">'
         pending_icon = '<img width="160" height="80" data-markdown-media-loading="true">'
@@ -159,6 +161,17 @@ def verify_buttons(layouts):
 
 def capture(driver, extension_id, url, downloads, case):
     driver.get(url + "?case=" + case)
+    if case == "loaded-icon":
+        # Firefox can still display the icon after its address stops working.
+        assert driver.execute_async_script("""
+            const done = arguments[0], image = document.querySelector('img[alt="Harbor marker"]');
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="navy"/></svg>';
+            image.src = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"}));
+            image.decode().then(() => {
+                URL.revokeObjectURL(image.src);
+                done(image.naturalWidth === 8);
+            }, () => done(false));
+        """)
     before = set(downloads.glob("*.html"))
     watch_panel(driver, case.startswith("skip-"))
     started = time.monotonic()
@@ -218,11 +231,13 @@ def capture(driver, extension_id, url, downloads, case):
         assert elapsed < 28, (case, elapsed, panel)
     else:
         assert elapsed < 11, (case, elapsed, panel)
-    if case in ("boundaries", "missing"):
+    if case in ("boundaries", "loaded-icon", "missing"):
         assert "started" not in panel, (case, panel)
     if case.startswith("skip-"):
         verify_buttons(panel["layouts"])
-    if case == "boundaries":
+    if case == "loaded-icon":
+        assert not panel["summary"] and not panel["counts"], panel
+    elif case == "boundaries":
         assert not panel["summary"], panel
         assert panel["counts"] and "4 of 4" in panel["counts"][-1], panel
     else:
@@ -251,7 +266,16 @@ def verify_offline(reader, saved, case):
     """)
     assert len(result["text"]) == 4 and result["text"][-1] == "The ferry is on time.", result
     assert not result["broken"], result
-    if case == "boundaries":
+    if case == "loaded-icon":
+        assert not result["notes"], result
+        assert reader.execute_script("""
+            const image = document.querySelector('article img[alt="Harbor marker"]');
+            if (!image || image.naturalWidth !== 8 || image.naturalHeight !== 8) return false;
+            const canvas = document.createElement('canvas'), ctx = canvas.getContext("2d");
+            ctx.drawImage(image, 0, 0);
+            return ctx.getImageData(4, 4, 1, 1).data.join() === "0,0,128,255";
+        """), result
+    elif case == "boundaries":
         assert result["text"][0] == f"Compare {ADDRESS} with Coast survey.", result
         assert not result["notes"], result
         graphics = reader.execute_script("""
