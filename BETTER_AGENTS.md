@@ -200,7 +200,9 @@ Firefox 162.0 can report the size of the alternative text when an SVG fails to l
 | Firefox | `febe505065d801c6bedaa324dbb2eefad3d60570fdce7e917042b1fa277d3d79` |
 | Source | `b70668e3966a90ceb541642ba9267eeb0bda8df73476fcae9510fdb52d7603f6` |
 
-Verification checkpoint. GitHub reported no push workflow at `d2cfe13`. The package now includes the correction for broken SVG dimensions. Check the versioned download with Firefox, including a mixed warning, the five media cases, reference buttons, attachments, earlier messages and the pinned functional tests. Rebuild the downloaded source and compare each entry in the Firefox ZIP. Record any workflow run number and resolve failures before fast-forwarding main. Verify both public links again after promotion.
+The final checks used Firefox 162.0, geckodriver 0.37.1 and Selenium 4.54.0. After the last change to SVG sizing, the versioned Firefox ZIP passed all five media cases, the controls and icon tests, all ten history cases, the upload, deletion and reply-image cases, the graphics and bar chart checks, message ordering, fixed-width text, both themes and the debug suite. The three groups of the pinned functional suite passed all 256 tests again on the packaged software. Rebuilding the source downloaded from GitHub reproduced the contents of all 262 entries of the Firefox ZIP. ESLint and all 101 Node.js tests passed again in that separate build.
+
+GitHub reported no push workflows for `b64a607`, `d2cfe13` or `7ce36d6`. The runs above took place locally against isolated Firefox profiles. All five implementation and packaging commits are in the fork. The links in the README at `7ce36d6` returned the two packages with the checksums above. Publication uses a fast-forward to the verified software with this record of the checks. Verify the two public downloads again after promotion.
 
 ### Tables and citation icons in version 1.47.0.6, December 14, 2026
 
