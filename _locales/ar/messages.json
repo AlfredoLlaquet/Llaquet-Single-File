@@ -1725,6 +1725,10 @@
 		"message": "رسائل ChatGPT",
 		"description": "Number of conversation messages captured so far"
 	},
+	"chatCapturePreparing": {
+		"message": "جارٍ التحضير للحفظ…",
+		"description": "Shown while Firefox prepares to save the conversation"
+	},
 	"chatCaptureSeeking": {
 		"message": "الانتقال إلى بداية المحادثة",
 		"description": "Shown while moving toward the first message"

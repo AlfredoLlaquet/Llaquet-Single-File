@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       -
         name: Checkout sources
@@ -79,7 +79,9 @@ jobs:
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-references.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-shared-icons.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-startup.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-media.py singlefile-extension-firefox.zip
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-placeholders.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-image-layout.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt.py singlefile-extension-firefox.zip lazy-visuals-30 portal-visuals graphic-colors renderer-content reply-images reply-images-unavailable bar-chart attachments deleted-images
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip light dark

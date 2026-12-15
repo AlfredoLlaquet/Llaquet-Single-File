@@ -24,6 +24,7 @@
 /* global browser */
 
 import { showDebugStartupError } from "./../../ui/bg/chatgpt-debug-start.js";
+import { canCaptureConversation } from "../content/chatgpt-page.js";
 import * as config from "./config.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
 import * as editor from "./editor.js";
@@ -373,6 +374,17 @@ async function saveTabs(tabs, options = {}, archive) {
 					runTask(taskInfo);
 				}
 			} else {
+				let preparation;
+				if (tab.active && !tab.discarded && !archive && !tabOptions.silent && !tabOptions.conversationDebug &&
+					canCaptureConversation(tabOptions, tab.url)) {
+					// Tabs opened before the extension was installed can lack the bootstrap.
+					preparation = await browser.tabs.sendMessage(tabId, {
+						method: "content.prepareConversation", optionallySelected: tabOptions.optionallySelected
+					}, { frameId: 0 }).catch(() => undefined);
+					if (preparation?.busy) {
+						return;
+					}
+				}
 				ui.onStart(tabId, INJECT_SCRIPTS_STEP);
 				if (tab.status == TAB_UNLOADED_STATUS) {
 					await loadTabAndWaitUntilComplete(async () => {
@@ -403,10 +415,12 @@ async function saveTabs(tabs, options = {}, archive) {
 						tab: tabData,
 						options: tabOptions,
 						method: "content.save",
+						preparationId: preparation?.id,
 						archive,
 						archiveSaveOptions
 					};
 				} else {
+					dismissPreparation(tabId, preparation?.id);
 					if (options.conversationDebug) {
 						throw new Error("Firefox could not start the capture script in the conversation tab.");
 					}
@@ -433,6 +447,12 @@ async function saveTabs(tabs, options = {}, archive) {
 	}
 	addedTasks.forEach(addTask);
 	runTasks();
+}
+
+function dismissPreparation(tabId, id) {
+	if (id) {
+		browser.tabs.sendMessage(tabId, { method: "content.dismissPreparation", id }, { frameId: 0 }).catch(() => { });
+	}
 }
 
 async function captureTab(tab, options = {}) {
@@ -502,6 +522,7 @@ function addTask(info) {
 		status: info.status,
 		tab: info.tab,
 		options: info.options,
+		preparationId: info.preparationId,
 		method: info.method,
 		resolve: info.resolve,
 		reject: info.reject,
@@ -686,7 +707,9 @@ async function runTask(taskInfo) {
 		if (processInForeground && !taskInfo.options.silent) {
 			await browser.tabs.update(taskInfo.tab.id, { active: true });
 		}
-		const response = await browser.tabs.sendMessage(taskInfo.tab.id, { method: taskInfo.method, options: taskInfo.options });
+		const response = await browser.tabs.sendMessage(taskInfo.tab.id, {
+			method: taskInfo.method, options: taskInfo.options, preparationId: taskInfo.preparationId
+		});
 		// tasks saving a page are removed when the download ends, tasks returning the page
 		// data to the caller are done as soon as the content script replies
 		if (taskInfo.resolve && !taskInfo.cancelled) {
@@ -694,10 +717,14 @@ async function runTask(taskInfo) {
 			taskInfo.done();
 		} else if (taskInfo.method == AUTOSAVE_METHOD && (!response || response.pageAutoSaved)) {
 			endAutoSaveTask(taskInfo);
-		} else if (taskInfo.archive || (response && response.taskEnded)) {
+		} else if (taskInfo.archive || response?.taskEnded || (taskInfo.preparationId && !response)) {
+			if (!response) {
+				dismissPreparation(taskInfo.tab.id, taskInfo.preparationId);
+			}
 			taskInfo.done();
 		}
 	} catch (error) {
+		dismissPreparation(taskInfo.tab.id, taskInfo.preparationId);
 		// the caller is waiting for a result, it must always be settled
 		if (taskInfo.reject) {
 			if (!taskInfo.cancelled) {
@@ -718,7 +745,7 @@ async function runTask(taskInfo) {
 			taskInfo.done();
 		} else if (taskInfo.method == AUTOSAVE_METHOD) {
 			endAutoSaveTask(taskInfo);
-		} else if (taskInfo.archive) {
+		} else if (taskInfo.archive || taskInfo.preparationId) {
 			taskInfo.done();
 		}
 	}
@@ -891,6 +918,7 @@ function cancel(taskInfo, runNextTasks) {
 	const tabId = taskInfo.tab.id;
 	taskInfo.cancelled = true;
 	if (tabId) {
+		dismissPreparation(tabId, taskInfo.preparationId);
 		browser.tabs.sendMessage(tabId, {
 			method: "content.cancelSave",
 			options: {

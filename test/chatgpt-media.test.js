@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mediaWaits, mediaWarnings } from "../src/core/content/chatgpt-media.js";
+import { IMAGE_ADDRESS_WAIT_LIMIT, mediaWaits, mediaWarnings } from "../src/core/content/chatgpt-media.js";
 
 test("Only a visible wait starts the clock, and a later visit keeps the original deadline", () => {
 	let time = 0, current;
@@ -23,6 +23,46 @@ test("Only a visible wait starts the clock, and a later visit keeps the original
 	assert.equal(first.wait(), false);
 	assert.ok(first.expired && first.signal.aborted && !first.skipped);
 	assert.equal(current, undefined);
+});
+
+test("A missing address gets three seconds across visits without canceling a later download", () => {
+	let time = 0, current;
+	const media = mediaWaits(globalThis, () => time, undefined, next => { current = next; });
+	const picture = media.item("reply", "image", "picture/0");
+	assert.equal(IMAGE_ADDRESS_WAIT_LIMIT, 3000);
+	media.beginPass();
+	assert.ok(picture.wait("The inlet", IMAGE_ADDRESS_WAIT_LIMIT));
+	time += 2900;
+	assert.equal(media.nextCheckIn(160), 100);
+	media.beginPass();
+	media.endPass();
+	assert.equal(current, undefined);
+	time += 100;
+	const revisit = media.item("reply", "image", "picture/0");
+	assert.equal(revisit.wait("The inlet", IMAGE_ADDRESS_WAIT_LIMIT), false);
+	assert.equal(revisit.signal.aborted, false);
+	assert.ok(revisit.wait("The inlet"));
+	assert.equal(current.label, "The inlet");
+	assert.equal(revisit.remaining(), 17000);
+	time += 17000;
+	assert.equal(revisit.wait("The inlet"), false);
+	assert.equal(current, undefined);
+	media.close();
+});
+
+test("Finishing a placeholder wait reveals the next picture without skipping it", () => {
+	let time = 0, current;
+	const media = mediaWaits(globalThis, () => time, undefined, next => { current = next; });
+	const missing = media.item("first", "image", 0), slow = media.item("second", "image", 0);
+	missing.wait("The hill", IMAGE_ADDRESS_WAIT_LIMIT);
+	slow.wait("The coast");
+	time += 3000;
+	assert.equal(missing.wait("The hill", IMAGE_ADDRESS_WAIT_LIMIT), false);
+	assert.equal(current.label, "The coast");
+	assert.ok(!missing.skipped && !slow.skipped);
+	assert.ok(slow.wait());
+	assert.equal(slow.remaining(), 17000);
+	media.close();
 });
 
 test("Each click skips only the current item, even if a browser operation is still pending", async () => {

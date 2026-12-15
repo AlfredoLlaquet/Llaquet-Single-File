@@ -2,7 +2,7 @@
 // Llaquetian Get Single File, 2026-12-01.
 /* global URL */
 
-import { copyUserAttachments, stageImage, stageImageNotice } from "./chatgpt-attachments.js";
+import { awaitingImageAddress, copyUserAttachments, stageImage, stageImageNotice } from "./chatgpt-attachments.js";
 import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
 import { CONTROL, controlKind, isActionArea, isEmptyReferenceIcon, isPromptLink, isReferenceButton, isReferenceIcon, isReplyLink, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
 import { generatedImageStatus, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
@@ -767,10 +767,16 @@ export async function snapshot(entry, archive, signal, previous, visualMarks, pr
 	prepareImageFrames(context);
 	const copy = copyNode(entry.node, context);
 	const textLength = Math.max(0, (copy ? messageText(copy).trim().length : 0) - context.statusLength);
-	const mediaCount = copy ? Array.from(copy.querySelectorAll(MEDIA + ",input[inert]")).filter(media => !media.closest(ACTION_AREA)).length : 0;
-	if (!uploads && (!copy || !textLength && !context.removedImages && !visualMarks.size && !copy.matches(MEDIA) && !mediaCount)) {
+	const mediaNodes = copy ? Array.from(copy.querySelectorAll(MEDIA + ",input[inert]")).filter(media => !media.closest(ACTION_AREA)) : [];
+	if (!uploads && (!copy || !textLength && !context.removedImages && !visualMarks.size && !copy.matches(MEDIA) && !mediaNodes.length)) {
 		return;
 	}
+	// A loading box can be the only content of a message. Keep it long
+	// enough to see the picture arrive, but never let it outweigh the
+	// completed reply when ChatGPT replaces the box with a description.
+	const placeholders = new Set(context.imageSlots.filter(awaitingImageAddress).map(slot => slot.target));
+	const mediaCount = mediaNodes.filter(node => !placeholders.has(node)).length +
+		(uploads ? uploads.slots.filter(slot => !awaitingImageAddress(slot)).length : 0);
 	const article = archive.createElement("article");
 	article.setAttribute("data-message-author-role", entry.role);
 	article.setAttribute("aria-label", { user: "You", assistant: "ChatGPT" }[entry.role] || entry.role);
@@ -801,5 +807,6 @@ export async function snapshot(entry, archive, signal, previous, visualMarks, pr
 	appendControls(adjacent?.after);
 	positionProjectedStills(context);
 	await Promise.all(context.images);
-	return { article, imageSlots: context.imageSlots, textLength, mediaCount: mediaCount + (uploads ? uploads.group.querySelectorAll(MEDIA).length : 0), missingReplyPictures: context.missingReplyPictures, removedImages: context.removedImages, attachments: uploads, missingAttachments: context.missingAttachments, pendingAttachments: context.pendingAttachments };
+	return { article, imageSlots: context.imageSlots, textLength, mediaCount, missingReplyPictures: context.missingReplyPictures,
+		removedImages: context.removedImages, attachments: uploads, missingAttachments: context.missingAttachments, pendingAttachments: context.pendingAttachments };
 }

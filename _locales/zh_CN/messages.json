@@ -1101,6 +1101,10 @@
 		"message": "ChatGPT 消息",
 		"description": "Number of conversation messages captured so far"
 	},
+	"chatCapturePreparing": {
+		"message": "正在准备保存…",
+		"description": "Shown while Firefox prepares to save the conversation"
+	},
 	"chatCaptureSeeking": {
 		"message": "Scrolling to chat start",
 		"description": "Shown while moving toward the first message"

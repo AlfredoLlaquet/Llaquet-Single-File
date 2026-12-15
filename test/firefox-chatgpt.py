@@ -68,6 +68,11 @@ class FixtureHandler(BaseHTTPRequestHandler):
             mime, data = "text/html; charset=utf-8", fixture.read_bytes()
         elif path in self.server.resources:
             mime, data = self.server.resources[path]
+            # A test can delay a real download or wait until Firefox cancels it.
+            if callable(data):
+                data = data(path)
+                if data is None:
+                    return
         elif path == "/ordinary-page":
             mime = "text/html; charset=utf-8"
             data = (b'<!doctype html><title>Ordinary fixture</title><p>First ordinary paragraph</p>'

@@ -12,13 +12,9 @@ import { checkImageProgress, finishImages } from "./chatgpt-attachments.js";
 import { mediaWaits, mediaWarnings } from "./chatgpt-media.js";
 import { shareRepeatedIcons } from "./chatgpt-shared-icons.js";
 
-const TIMELINE = "[data-app-action-timeline-scroll]";
-const SEARCH_UNITS = "[data-content-search-unit-key],[data-chatgpt-search-unit-key],[data-chatgpt-search-message-ids]";
-const UNITS = [
-	SEARCH_UNITS,
-	"[data-testid^='conversation-turn-']", "[data-turn-id][data-turn]", "li[data-message-role]", "[data-message-author-role]",
-	"[data-user-message-bubble]", "[data-response-body]", "[data-assistant-markdown]"
-].join(",");
+import { conversationRoot, getNodes, isDisplayed, TIMELINE, UNITS } from "./chatgpt-page.js";
+export { isChatGPTConversation } from "./chatgpt-page.js";
+
 const STREAMING = [
 	"[data-testid='stop-button']", "[data-testid='stop-generating-button']", "[data-talvt-turn-state='streaming']",
 	"[data-message-streaming='true']", "[data-is-streaming='true']"
@@ -33,66 +29,6 @@ const REPEATED_EMPTY_WAIT = 4500;
 const TEXT_SETTLE_TIME = 550;
 const NO_PROGRESS_LIMIT = 60 * 60 * 1000;
 const UNFINISHED = "[aria-busy='true'],[data-message-complete='false'],[data-is-streaming='true'],[data-message-streaming='true'],[data-talvt-turn-state='streaming']";
-
-export function isChatGPTConversation(value, doc) {
-	try {
-		const url = new URL(value);
-		if (url.protocol != "https:" || !["chatgpt.com", "chat.openai.com"].includes(url.hostname)) {
-			return false;
-		}
-		if (/^\/(?:(?:uc|c|share)\/[^/]+|g\/[^/]+\/c\/[^/]+)\/?$/.test(url.pathname)) {
-			return true;
-		}
-		if (doc && /^\/(?:g\/[^/]+\/?)?$/.test(url.pathname)) {
-			const root = conversationRoot(doc);
-			return root != doc.body && getNodes(root).some(node => node.matches(UNITS) && isDisplayed(node) && (describe(node).key || node.textContent.trim()));
-		}
-		return false;
-	} catch {
-		return false;
-	}
-}
-
-function isDisplayed(element) {
-	return !element.closest("[hidden],[inert],[aria-hidden='true']") && element.getClientRects().length > 0 &&
-		element.ownerDocument.defaultView.getComputedStyle(element).visibility == "visible";
-}
-
-function conversationRoot(doc) {
-	const mains = Array.from(doc.querySelectorAll("main,[role='main']")).filter(isDisplayed);
-	const main = mains.find(node => node.matches("[data-slot='conversation']")) || mains[0] || doc.body;
-	const timelines = Array.from(main.querySelectorAll(TIMELINE)).filter(isDisplayed);
-	return timelines.find(node => node.getAttribute("role") == "region") || timelines[0] ||
-		Array.from(main.querySelectorAll("ol[data-conversation-transcript]")).find(isDisplayed) || main;
-}
-
-function getNodes(root) {
-	if (root.matches("ol[data-conversation-transcript]")) {
-		return Array.from(root.children).filter(node => node.matches("li") && (node.matches(UNITS) || node.querySelector(UNITS)));
-	}
-	const units = Array.from(root.querySelectorAll(UNITS)).filter(node =>
-		!node.parentElement.closest(UNITS) && !node.closest("aside,nav,form,dialog,[role='navigation'],[role='dialog']"));
-	// A virtualizer can reserve a turn before it inserts the prompt or answer units.
-	for (const shell of root.querySelectorAll("[data-turn-key]")) {
-		if (!shell.matches(UNITS) && !shell.parentElement.closest(UNITS) && !shell.querySelector(UNITS) &&
-			!shell.closest("aside,nav,form,dialog,[role='navigation'],[role='dialog']")) {
-			units.push(shell);
-		}
-	}
-	// A turn wrapper can itself match an older message selector. When it
-	// encloses separate search units, read each one, without counting its
-	// nested text and controls as additional messages.
-	return units.flatMap(node => {
-		if (node.hasAttribute("data-turn-key") && !node.matches(SEARCH_UNITS)) {
-			const children = Array.from(node.querySelectorAll(SEARCH_UNITS)).filter(child =>
-				!child.parentElement.closest(SEARCH_UNITS) && !child.closest("aside,nav,form,dialog,[role='navigation'],[role='dialog']"));
-			if (children.length > 1) {
-				return children;
-			}
-		}
-		return node;
-	});
-}
 
 function getScroller(doc, root, first) {
 	let fallback;
@@ -414,6 +350,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			"aria-label", "data-testid", "data-message-id", "data-turn-id", "data-turn", "data-content-search-unit-key", "data-chatgpt-search-unit-key",
 			"data-chatgpt-search-message-ids", "data-chatgpt-selection-message-id", "data-accepted-prompt-id", "data-turn-key",
 			"data-message-role", "data-message-author-role", "data-conversation-role", "data-talvt-turn-state", "data-image-status", "data-state", "data-markdown-media-loading",
+			"data-d-component", "data-d-image-loading", "data-image-deleted",
 			"data-visualization-frame-anchor", "data-response-widget-pending", "data-response-body", "data-internal-render-app-block-state", "inert",
 			"hidden", "class", "alt", "title", "data-prompt-link-label", "aria-expanded", "checked", "open", "selected"] });
 
@@ -537,7 +474,9 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 					record.height = node.getBoundingClientRect().height;
 					sequence.push(key);
 				}
-				if (entry.onScreen && waitForMessages && record?.imageSlots?.length) {
+				if (!record?.imageSlots?.length) {
+					delayedReplyImages.delete(key);
+				} else if (entry.onScreen && waitForMessages) {
 					const progress = checkImageProgress(entry, record, view);
 					waiting ||= progress.waiting;
 					if (progress.timedOut) {
@@ -612,7 +551,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 				return { sequence, step };
 			}
 			reportPhase(waitingForVisuals ? "waitingForVisuals" : "waitingForMessages");
-			await wait(160);
+			await wait(media.nextCheckIn(160));
 		}
 	}
 

@@ -2,9 +2,8 @@
 // Llaquetian Get Single File, 2026-12-01.
 /* global browser, document */
 
-import { createElement, getMessage, showInTopLayer } from "./content-ui.js";
-
 const phaseMessages = {
+	preparing: "chatCapturePreparing",
 	seeking: "chatCaptureSeeking",
 	waitingAtStart: "chatCaptureWaitingAtStart",
 	retryingHistory: "chatCaptureCheckingHistory",
@@ -14,20 +13,42 @@ const phaseMessages = {
 	waitingForVisuals: "chatCaptureWaitingForVisuals",
 	finalizing: "chatCaptureFinalizing"
 };
-let summaryHost;
+
+function getMessage(key, fallback) {
+	return browser.i18n.getMessage(key) || fallback;
+}
 
 export function clearConversationSummary() {
-	summaryHost?.remove();
-	summaryHost = undefined;
+	globalThis.singlefileBootstrap.conversationSummary?.remove();
+	globalThis.singlefileBootstrap.conversationSummary = undefined;
+}
+
+// The bootstrap can show the panel before the main script and its UI helpers
+// have loaded. Raise the same panel above the page mask when capture begins.
+function showPanel(host) {
+	if (host.showPopover) {
+		try {
+			if (host.matches(":popover-open")) {
+				host.hidePopover();
+			}
+			host.setAttribute("popover", "manual");
+			host.showPopover();
+		} catch {
+			host.removeAttribute("popover");
+		}
+	}
 }
 
 function createPanel(tagName, mode = "open") {
-	const host = createElement(tagName, document.documentElement);
-	showInTopLayer(host);
+	const host = document.createElement(tagName);
+	host.className = "single-file-ui-element";
+	host.style.cssText = "all: initial !important; position: fixed !important; top: 0 !important; left: 0 !important; z-index: 2147483647 !important;";
 	const root = host.attachShadow({ mode });
 	const style = document.createElement("style");
 	style.textContent = `
-		aside { position: fixed; inset-block-start: 3.25rem; inset-inline-end: .75rem;
+		:host::backdrop { background: transparent !important; backdrop-filter: none !important; }
+		:host::before, :host::after { content: none !important; }
+		aside { position: fixed; top: 3.25rem; right: .75rem;
 			box-sizing: border-box; width: max-content; max-width: min(25rem, calc(100vw - 1.5rem));
 			max-height: 80vh; overflow: auto; padding: 12px 16px; border: 1px solid GrayText; border-radius: 8px;
 			z-index: 2147483647; color-scheme: light dark; color: CanvasText; background: Canvas;
@@ -40,21 +61,22 @@ function createPanel(tagName, mode = "open") {
 		button { margin-block-start: .5rem; margin-inline-end: .5rem; font: inherit; }
 		.progress { display: flex; flex-direction: column; }
 		.progress section { overflow: auto; }
-		header { flex: none; display: grid; grid-template-areas: "pause skip cancel";
+		header { flex: none; display: grid; direction: ltr; grid-template-areas: "skip pause cancel";
 			justify-content: end; gap: .5rem; margin-block-end: .5rem; }
-		header button, header::before, header::after {
+		header:has(button:first-child[hidden]) { grid-template-areas: "pause cancel"; }
+		header button, header::before {
 			margin: 0; padding: 2px 8px; border-width: 2px; overflow-wrap: anywhere; }
-		/* Reserve space for Skip and the wider of the translated Pause and Resume labels. */
-		header::before, header::after { visibility: hidden; border-style: solid; }
-		header::before { grid-area: pause; content: attr(data-alternate-label); }
-		header::after { grid-area: skip; content: attr(data-skip); }
-		header button:first-child { grid-area: pause; }
-		header button:nth-child(2) { grid-area: skip; }
+		/* Keep the wider of the translated Pause and Resume labels in the same column. */
+		header::before { grid-area: pause; content: attr(data-alternate-label); visibility: hidden; border-style: solid; }
+		header button:first-child { grid-area: skip; }
+		header button:nth-child(2) { grid-area: pause; }
 		header button:last-child { grid-area: cancel; }
 	`;
 	const panel = document.createElement("aside");
 	panel.dir = getMessage("@@bidi_dir", "ltr");
 	root.append(style, panel);
+	document.documentElement.append(host);
+	showPanel(host);
 	return { host, panel };
 }
 
@@ -66,7 +88,7 @@ function makeButton(labelKey, action) {
 	return button;
 }
 
-export function startConversationProgress(signal, onCancel, debugging = false) {
+export function startConversationProgress(signal, onCancel, { debugging = false, preparing = false } = {}) {
 	const { host, panel } = createPanel("singlefile-conversation-progress");
 	const controls = document.createElement("header");
 	const updates = document.createElement("section");
@@ -74,6 +96,7 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	status.setAttribute("role", "status");
 	const count = document.createElement("div");
 	count.dataset.count = "";
+	count.hidden = preparing;
 	const visualCount = document.createElement("div");
 	visualCount.dataset.visualizations = "";
 	visualCount.hidden = true;
@@ -85,7 +108,7 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	details.open = true;
 	details.append(heading, list);
 	const warnings = new Set();
-	let phase = "seeking", attempt, limit, seconds, historyWarning, currentWait, pause, resume;
+	let phase = preparing ? "preparing" : "seeking", attempt, limit, seconds, historyWarning, currentWait, pause, resume;
 	let pausedAt, totalPaused = 0;
 	const clock = () => document.defaultView.performance.now();
 	const skipButton = makeButton("chatCaptureSkip", () => {
@@ -160,8 +183,8 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	}
 
 	signal.addEventListener("abort", releasePause, { once: true });
-	controls.dataset.skip = skipButton.textContent;
-	controls.append(pauseButton, skipButton, makeButton("optionsCancelButton", onCancel));
+	const cancelButton = makeButton("optionsCancelButton", onCancel);
+	controls.append(skipButton, pauseButton, cancelButton);
 	if (debugging) {
 		updates.append(getMessage("chatDebugActive"));
 	}
@@ -171,6 +194,13 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	displayPhase();
 	onProgress(0);
 	return {
+		beginCapture(cancelSave) {
+			cancelButton.onclick = cancelSave;
+			count.hidden = false;
+			phase = "seeking";
+			displayPhase();
+			showPanel(host);
+		},
 		onProgress,
 		onVisualProgress,
 		onWarning,
@@ -215,7 +245,7 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 			host.remove();
 			if (completed && warnings.size) {
 				const summary = createPanel("singlefile-conversation-summary");
-				summaryHost = summary.host;
+				globalThis.singlefileBootstrap.conversationSummary = summary.host;
 				summary.panel.append(details, makeButton("chatCaptureDismiss", clearConversationSummary));
 			}
 		}

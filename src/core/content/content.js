@@ -30,6 +30,7 @@ import * as ui from "./../../ui/content/content-ui.js";
 import { onError, getOpenFileBar, openFile, setLabels } from "./../../ui/common/common-content-ui.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
 import { collectChatGPTConversation, isChatGPTConversation } from "./chatgpt-conversation.js";
+import { canCaptureConversation } from "./chatgpt-page.js";
 import { createConversationDebug } from "./chatgpt-debug.js";
 import { clearConversationSummary, showConversationDebugStop, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
@@ -199,6 +200,22 @@ async function onMessage(message) {
 }
 
 async function savePage(message) {
+	const preparation = bootstrap?.preparingConversation;
+	if (message.preparationId) {
+		// A cancelled save or a different conversation must never claim a newer panel.
+		if (preparation?.id != message.preparationId) {
+			if (!preparation && !processing) {
+				browser.runtime.sendMessage({ method: "ui.processCancelled" });
+			}
+			return true;
+		}
+		if (!preparation.sameConversation() || processing || bootstrap.pageInfo.processing) {
+			preparation.dismiss();
+			return true;
+		}
+	} else if (preparation) {
+		return true;
+	}
 	const pingInterval = setInterval(() => {
 		browser.runtime.sendMessage({ method: "ping" }).then(() => { });
 	}, 15000);
@@ -217,6 +234,11 @@ async function savePage(message) {
 				bootstrap.pageInfo.processing = true;
 			}
 			processing = true;
+			if (preparation) {
+				const { controller, progress } = preparation.claim();
+				conversationController = controller;
+				conversationProgress = progress;
+			}
 			if (options.conversationDebug) {
 				processor = undefined;
 				conversationController = new globalThis.AbortController();
@@ -389,15 +411,16 @@ async function processPage(options) {
 
 async function getPage(options) {
 	const frames = singlefile.processors.frameTree;
-	const captureConversation = !options.selected && !options.frameId && !options.selectedElementsSelector && !options.saveRawPage &&
-		browser.runtime.getURL("").startsWith(MOZ_EXTENSION_PROTOCOL) && isChatGPTConversation(location.href, document);
+	const captureConversation = canCaptureConversation(options, location.href) && isChatGPTConversation(location.href, document);
 	if (options.conversationDebug && !captureConversation) {
 		throw new Error("Open a ChatGPT conversation before starting a debug capture.");
 	}
 	if (!captureConversation) {
+		closeConversationProgress(false);
 		singlefile.helper.initDoc(document);
 	}
 	ui.onStartPage(options, cancelSave, !captureConversation);
+	conversationProgress?.beginCapture(cancelSave);
 	lastStep = undefined;
 	const manifest = browser.runtime.getManifest();
 	options.applicationName = manifest.name;
@@ -517,8 +540,8 @@ async function prepareChatGPTConversation(options) {
 	conversationController ||= new globalThis.AbortController();
 	const { signal } = conversationController;
 	try {
-		if (!options.silent) {
-			conversationProgress = startConversationProgress(signal, cancelSave, !!conversationDebug);
+		if (!conversationProgress && !options.silent) {
+			conversationProgress = startConversationProgress(signal, cancelSave, { debugging: !!conversationDebug });
 		}
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;

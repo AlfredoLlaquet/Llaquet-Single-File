@@ -8,6 +8,7 @@ import html
 import runpy
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -37,9 +38,10 @@ def reference(label, icon):
             f'{icon}</span><span data-d-component="text">{label}</span></span></span>')
 
 
-def pending_image(label):
+def pending_image(label, address=""):
+    source = f' data-src="{address}"' if address else ""
     return (f'<div data-d-component="image" style="height:80px"><img width="220" height="80" '
-            f'data-markdown-media-loading="true" alt="{label}"></div>')
+            f'data-markdown-media-loading="true" alt="{label}"{source}></div>')
 
 
 def conversation(case):
@@ -75,7 +77,10 @@ def conversation(case):
     elif case == "skip-visualization":
         content = PENDING_CHART
     elif case == "deadline":
-        content = pending_image("Cliff path") + PENDING_CHART + pending_image("Tide pools")
+        # data-src lets the document finish loading before the extension
+        # requests these pictures. The local server holds both requests open.
+        content = (pending_image("Cliff path", "/cliff.png") + PENDING_CHART
+                   + pending_image("Tide pools", "/pools.png"))
     else:
         raise ValueError(f"Unknown media test {case!r}")
     last_reply = "The ferry is on time."
@@ -114,6 +119,7 @@ def watch_panel(driver, measure_buttons):
                 if (waiting) probe.started ??= performance.now();
                 else if (probe.waiting) probe.ended = performance.now();
                 probe.waiting = waiting;
+                if (panel.querySelector("details:not([hidden]) li")) probe.warningAt ??= performance.now();
                 if (measure && buttons.length) {
                     const box = panel.querySelector("aside").getBoundingClientRect();
                     const positions = {};
@@ -148,7 +154,7 @@ def verify_buttons(layouts):
             original.setdefault(label, box)
             assert original[label] == box, (original, row)
     assert original["Pause"] == original["Resume"], original
-    assert original["Pause"][0] < original["Skip"][0] < original["Cancel"][0], original
+    assert original["Skip"][0] < original["Pause"][0] < original["Cancel"][0], original
 
 
 def capture(driver, extension_id, url, downloads, case):
@@ -205,6 +211,8 @@ def capture(driver, extension_id, url, downloads, case):
     """)
     if case == "deadline":
         assert panel["remounted"] and "started" in panel and "ended" in panel, panel
+        # The chart must not conceal an early timeout for either picture.
+        assert panel["warningAt"] - panel["started"] >= 19000, panel
         # Allow for the final polling interval and contention on a shared test machine.
         assert 19000 <= panel["ended"] - panel["started"] < 22000, panel
         assert elapsed < 28, (case, elapsed, panel)
@@ -300,10 +308,26 @@ def main():
             server.resources["/drawing"] = ("image/svg+xml", (
                 b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">'
                 b'<rect width="100" height="50" fill="navy"/></svg>'))
+            requests = set()
+            release = threading.Event()
+
+            def hold_picture(path):
+                requests.add(path)
+                release.wait(35)
+
+            for path in ("/cliff.png", "/pools.png"):
+                server.resources[path] = ("image/png", hold_picture)
             for case in sys.argv[2:] or CASES:
                 driver.set_window_size(500 if case == "skip-visualization" else 1280, 960)
                 fixture.write_text(conversation(case), encoding="utf-8")
-                saved, elapsed = capture(driver, extension_id, url, downloads, case)
+                requests.clear()
+                release.clear()
+                try:
+                    saved, elapsed = capture(driver, extension_id, url, downloads, case)
+                finally:
+                    release.set()
+                if case == "deadline":
+                    assert requests == {"/cliff.png", "/pools.png"}, requests
                 verify_offline(reader, saved, case)
                 print(f"PASS {case} in {elapsed:.1f} seconds. Reopened the saved conversation offline.", flush=True)
 

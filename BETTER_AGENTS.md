@@ -28,8 +28,8 @@ Design and implement for performance, reliability and robustness. Replace an exi
 - **Keep Google Drive and Dropbox out of this fork.** The application registrations belong to the original SingleFile extension. After each upstream merge, exclude both clients, their application credentials, sign-in and upload paths, Firefox identity permission, controls, translations and help. Keep other save destinations available. Rebuild the runtime and run the destination checks before publishing. The profile migration must continue to recognize the obsolete setting names so it can delete them. The capture engine also lists those names to exclude them from saved pages. Neither use signs in to a service.
 - Treat a reported failure to load earlier messages as evidence that the start of the chat is uncertain. Only retry an identifiable control for that failure. Preserve the available conversation and flag an unresolved failure both in the panel and at the start and end of the archive. Keep automatic retries subject to pause, resume, cancellation and navigation checks.
 - Decide what a picture is before starting work on it. Artwork inside a reference is always an icon. Measure the displayed SVG in CSS pixels. Both the longer side (96 or more) and shorter side (36 or more) must qualify for a visualization. Keep ordinary bitmap images at any size. A blank rectangle supplies no evidence of missing media.
-- Never hold the conversation for an icon. Give each image or visualization one 20-second limit across visits. Keep simultaneous waits independent. Skip ends only the wait shown in the panel. Keep confirmed deletions distinct from failures. Count final occurrences in the existing warning panel and leave a clean save free of a report.
-- Anchor the saving controls above the status and warnings. Keep a place for Skip and use the wider of the two translated labels for Pause and Resume. Measure button positions before and after the panel changes size.
+- Never hold a save for an icon or a confirmed unavailable or deleted image. Give each genuine image or visualization up to 20 seconds of active waiting across visits. An image box with no address can use only the first three seconds. Stop waiting as soon as a completed reply replaces the box with text. Keep simultaneous waits independent. Skip ends only the wait shown in the panel. Keep confirmed deletions distinct from failures. Count final occurrences in the existing warning panel and leave a clean save free of a report.
+- Show Preparing to save… in the active conversation before loading the main capture script. Keep the same panel and any pause in effect when collection starts. Anchor Cancel at the right edge, with Pause or Resume directly to its left. Give Pause and Resume the same width. Show Skip to their left only during a wait. Measure button positions before and after the panel changes size.
 - Measure each overlay separately. An empty control, a visible credit and a caption can all belong to one picture. Compare the edges of the photograph, its background and the next line of text in the reopened document.
 - Keep source labels inline even when the live page inserts block elements inside a paragraph. Preserve a link’s own destination in a reply when it has a preview. Leave the preview inactive.
 - Share only simple, identical icon drawings selected from the finished conversation. Check rendered pixels offline as well as file size. Never use a saved private conversation or its artwork as a public test fixture.
@@ -51,6 +51,7 @@ Design and implement for performance, reliability and robustness. Replace an exi
 | --- | --- |
 | Firefox toolbar and commands | Firefox calls the handlers in `src/ui/bg/ui-button.js` or `ui-commands.js`. They pass the selected tabs and save options to `src/core/bg/business.js`. |
 | Background job | The background selects a profile, injects the content scripts, starts a save, and handles cancellation. The content script runs in the tab that owns the rendered conversation. |
+| Conversation startup | The script Firefox loads when opening a tab recognizes a conversation and shows the controls. The background sends a unique identifier with the save request. Only that request can take over the panel. An older request cannot restart a canceled save or close a newer panel. |
 | Conversation capture | ChatGPT can discard messages once they leave the viewport. The collector reads successive rendered windows, remembers individual messages by identity, and assembles their contents into an ordered document. A conversation turn can contain both the prompt and the reply. |
 | Single-file output | The content save path supplies the assembled HTML and its source URL to SingleFile. The existing processor handles resource embedding, filenames and output according to the active profile. Download code handles the completed archive. |
 | Browser runtime | Firefox loads the compiled bundles listed in `manifest.json` or injected by the background. Rollup maps the content entry point to `lib/single-file-extension.js`. The top-level `lib/` also includes the pinned upstream capture engine. |
@@ -60,6 +61,8 @@ In `src/core/content/content.js`, `processPage` selects the conversation path fo
 The HTTPS hosts are `chatgpt.com` and `chat.openai.com`. Supported paths include `/c/<id>`, the guest-chat route `/uc/<id>`, `/g/<gpt-or-project>/c/<id>` and `/share/<id>`. At `/` or `/g/<id>`, visible message markup is also required because an empty start page uses the same URL.
 
 The collector recognizes numbered conversation turns and the timeline layout that gives the prompt and answer separate search-unit keys. It finds the scrolling ancestor and accounts for negative offsets in a reverse-flex list. It copies the starting window before seeking the top, then waits for older batches and moves by at most 55% of the visible viewport. The next reply or graphic can call for a shorter step. IDs, numbered turns, neighboring identities and measured positions preserve distinct messages, including repeated prompts. Mutations invalidate the cached snapshot for the affected node. A completed turn supersedes a provisional copy. Busy indicators on feedback controls have no bearing on whether the reply itself is ready. If a rich snapshot fails, a readable text copy can stand in for it. Gaps, unresolved text and fallback copies are reported. The active message and its scroll offset anchor the reading position.
+
+For a normal save in the active Firefox tab, the background asks the existing tab script to show the panel before loading the capture code. The tab script also handles Pause and Cancel during preparation. The main script checks the conversation address again before accepting the controls. The tab script may be missing in a tab opened before installation. In that case the main script can still create the panel. A selection, a frame, a raw page or a silent save must never open the preparation panel. Debug mode has its own startup checks.
 
 ### Loading earlier messages
 
@@ -110,6 +113,10 @@ A native app block can start as an inert iframe inside a visible reply and a cha
 Read an identified visualization in its own frame when Firefox permits it. Follow a single full-size drawing frame through the sandbox, wait for actual content and fonts, and rasterize its HTML, SVG, decoded images and canvas. The same on-demand module can read a native drawing. Allow an isolated frame to copy its computed styles without depending on access to a second origin. Bind requests to the sending tab and match the drawing to its live anchor again after the asynchronous read. Ambiguous matches stay pending. Keep a readable empty frame pending even when there is a decorated placeholder behind it. The existing verified viewport-band capture supports inaccessible and composite renderers.
 
 Wait for whole-graphic fades and check the raster for actual paint. Keep a usable pale picture for the file and recheck it on the recovery pass. Only a real settled rendering can supply a color update. Any additional visit uses only the time left in the original 20 seconds. A final chart can otherwise be revisited before its full colors arrive. Preserve authored transparency, pastel palettes and surrounding text. For a retained frame mounted outside a translucent text wrapper, split only the cloned wrappers around its marker. The offline image then occupies its place in ordinary document flow. Always verify the displayed archive as well as the embedded pixels.
+
+When two copies of a reply compete, count pictures with usable sources or previously saved data. Keep an empty loading box eligible for inspection even when the box is the entire reply. Give the empty box no weight when comparing the copies. A completed reply can replace the box with ordinary text. Discard its wait, keep the caption and links, and require explicit evidence before reporting a deletion.
+
+Start the wait when the box is visible. Without an image address, wait at most three active seconds. A real request can use the time left in the original 20 seconds. Replacing a node or revisiting the message cannot restart either interval. Match the same element or a unique address before falling back to position. A photo can move up one place when a box disappears. A previously skipped box must never make that photo disappear. If an upload strip vanishes, keep the actual thumbnails and notices together with their matching sources.
 
 Recognize generated-image tombstones at the tile or status level. Keep the site’s label in that position, and keep sibling images, captions, and later turns independently. Recheck a mounted row on both image load and image error. Read available generated image bytes while the URL is still valid. A persistent media failure should reach the capture notes when it affects the saved file.
 
@@ -173,6 +180,8 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-15 | In version 1.47.0.8 a small credit could prevent the removal of an invisible full-size button. A wider window could expose strips alongside an image. | Version 1.47.0.9 measures the picture and each layer independently. The offline tests include narrow and wide backgrounds, a credit and neighboring descriptions. |
 | 2026-12-15 | Nine missing website icons appeared as unavailable pictures. Firefox separated references from paragraphs and the collector disconnected ordinary links in previews. | Identify source buttons before reading their icons. Store the source boxes as inline elements. Preserve genuine reply destinations and leave commands and prompt links inactive. |
 | 2026-12-15 | A long conversation repeated just 18 SVG designs 1,003 times. | Reuse the shapes of identical simple icons in the finished document. Test labels, dimensions, colors and the size of the saved page. |
+| 2026-12-15 | Firefox could spend several seconds loading the capture code before giving any feedback. The gap reserved for Skip separated the other two buttons. | Version `1.47.0.10` opens the panel from the script already in the tab and passes the same controls to the collector. Keep Cancel at the far right and show Skip at the left only when useful. |
+| 2026-12-15 | Two completed replies displayed a title while an earlier copy still contained a loading box with no image address. The collector waited 20 seconds for each box. | Exclude empty boxes when comparing copies. Drop a vanished box immediately. Allow up to three active seconds for an address, including time spent on earlier visits. Preserve saved pictures when a neighboring box disappears. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
@@ -189,6 +198,8 @@ For changes predating the fork, the upstream commit above and its ancestors cont
 | `python3 test/firefox-chatgpt-fixed-width.py ./singlefile-extension-firefox.zip` | Reopens saved code blocks offline and verifies the characters, alignment of the columns, scrolling, wrapping and neighboring text. |
 | `python3 test/firefox-chatgpt-debug.py ./singlefile-extension-firefox.zip` | Tests the context menu, clipboard, numbered pauses, cancellation, startup and delivery. Run in an isolated desktop session because the test replaces the system clipboard. |
 | `python3 test/firefox-chatgpt-controls.py ./singlefile-extension-firefox.zip` | Saves a conversation in debug mode, reopens it offline in a fresh profile and checks the contents, dimensions and behavior of controls. Run in an isolated desktop session. |
+| `python3 test/firefox-chatgpt-startup.py ./singlefile-extension-firefox.zip` | Delays the main script in a temporary profile, presses the real shortcut and checks the panel, pause, cancellation, navigation, a failed start and ordinary saves. |
+| `python3 test/firefox-chatgpt-placeholders.py ./singlefile-extension-firefox.zip` | Replaces empty boxes with text, remounts prompts, moves a photo past a skipped box and tests a late address. Measures active waits and reopens the archive offline. |
 | `python3 test/firefox-chatgpt-media.py ./singlefile-extension-firefox.zip` | Measures active waits, replaces pending pictures, skips individual items and checks the final warnings and the offline conversation. |
 | `python3 test/firefox-chatgpt-image-layout.py ./singlefile-extension-firefox.zip` | Measures frames, labels, captions and the space available for descriptions at three widths in each theme. |
 | `python3 test/firefox-chatgpt-references.py ./singlefile-extension-firefox.zip` | Tests ordinary reply links, prompt text, inactive actions, inline badges and a long source name. |
@@ -197,6 +208,19 @@ For changes predating the fork, the upstream commit above and its ancestors cont
 | `python3 test/firefox-chatgpt-appearance.py ./singlefile-extension-firefox.zip` | Compares the live conversation with the reopened offline archive in Firefox using the same browser and window size. |
 
 On the downloaded HTML, check the first and last messages, a message from the middle, order, repeated wording from distinct messages, and the rendering of rich content. Check that the open conversation returns to its reading position after the capture.
+
+### Startup and image waits in version 1.47.0.10, December 15, 2026
+
+Firefox 162.0 with geckodriver 0.37.1 and Selenium 4.54.0 reproduced the delays on version 1.47.0.9. Two synthetic replies changed from empty image boxes to ordinary text. The previous version waited 20.1 seconds and reported two failed images. Another test held the main capture script until the keyboard shortcut had been pressed. The previous version displayed no controls during that interval.
+
+The new Firefox tests use a temporary profile, original sample conversations and a local HTTPS server. Hold the main script until the preparation panel is visible. Measure the image wait in the tab from the time Skip appears. Pause the save, replace the box and confirm the clock keeps the time already spent. Save a genuine image that arrives after more than three seconds. Reopen the downloaded HTML offline in a separate profile and verify the text, links and pictures.
+
+The keyless build, ESLint, 107 Node.js tests, package integrity checks and README link checks passed. The focused Firefox checks passed on a trial build. Before publication, verify the downloaded ZIPs, rebuild from the corresponding source, run all Firefox checks and record any GitHub Actions run numbers here.
+
+| Package for version 1.47.0.10 | SHA-256 |
+| --- | --- |
+| Firefox | `14d8d2e345fb3b1c56283eb64709427f51d743208f3f913ce9b0d8d3f1f3930c` |
+| Source | `2a67147695741cecdbc4751771e81335d65af401c7f43a2c74172614a304d0b6` |
 
 ### Photographs, links and repeated drawings in version 1.47.0.9, December 15, 2026
 
@@ -491,7 +515,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `.github/FUNDING.yml` | Upstream funding links recognized by GitHub. |
 | `.github/ISSUE_TEMPLATE/bug_report.md` | GitHub template for reporting a reproducible defect. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | GitHub template for proposing a feature. |
-| `.github/workflows/ci.yml` | Installs dependencies, lints, tests, builds, and checks committed output and package invariants. Uses the packaged Firefox add-on to test earlier-message recovery, fixed-width text, message order, debug reports, optional tab icons, inactive message controls, fixed button positions, picture and caption placement, Skip, simultaneous 20-second waits, attachments, deletions, delayed graphics, detached frames, fading pictures within replies, missing images, the size and color of HTML chart bars, archived colors and the painted thickness of dividers. Runs the pinned upstream functional suite with the fork’s archive identity assertion. |
+| `.github/workflows/ci.yml` | Installs dependencies, lints, tests, builds, and checks committed output and package invariants. Uses the packaged Firefox add-on to test earlier-message recovery, fixed-width text, message order, debug reports, optional tab icons, inactive message controls, fixed button positions, picture and caption placement, Skip, early startup, three-second waits for an address, simultaneous 20-second waits, attachments, deletions, delayed graphics, detached frames, fading pictures within replies, missing images, the size and color of HTML chart bars, archived colors and the painted thickness of dividers. Runs the pinned upstream functional suite with the fork’s archive identity assertion. |
 | `.github/workflows/publish.yml` | Inherited Firefox publishing workflow with credential checks, validation and store-submission steps. |
 
 ### Firefox translations
@@ -499,24 +523,24 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | File | Purpose |
 | --- | --- |
 | `_locales/ar/messages.json` | Arabic Firefox commands, conversation progress and debug report controls. |
-| `_locales/az/messages.json` | Azerbaijani strings for Firefox localization keys. |
-| `_locales/de/messages.json` | German strings for Firefox localization keys. |
-| `_locales/en/messages.json` | English (default catalog) strings for Firefox localization keys. |
-| `_locales/es/messages.json` | Spanish strings for Firefox localization keys. |
-| `_locales/fr/messages.json` | French strings for Firefox localization keys. |
-| `_locales/it/messages.json` | Italian strings for Firefox localization keys. |
-| `_locales/ja/messages.json` | Japanese strings for Firefox localization keys. |
-| `_locales/nl_NL/messages.json` | Dutch (Netherlands) strings for Firefox localization keys. |
-| `_locales/pl/messages.json` | Polish strings for Firefox localization keys. |
-| `_locales/pt_PT/messages.json` | Portuguese (Portugal) strings for Firefox localization keys. |
-| `_locales/pt_br/messages.json` | Portuguese (Brazil) strings for Firefox localization keys. |
-| `_locales/ru/messages.json` | Russian strings for Firefox localization keys. |
-| `_locales/sv/messages.json` | Swedish strings for Firefox localization keys. |
-| `_locales/tr/messages.json` | Turkish strings for Firefox localization keys. |
-| `_locales/uk/messages.json` | Ukrainian strings for Firefox localization keys. |
-| `_locales/vi/messages.json` | Vietnamese strings for Firefox localization keys. |
-| `_locales/zh_CN/messages.json` | Chinese (simplified) strings for Firefox localization keys. |
-| `_locales/zh_TW/messages.json` | Chinese (traditional) strings for Firefox localization keys. |
+| `_locales/az/messages.json` | Azerbaijani strings for Firefox localization keys, including the preparation message. |
+| `_locales/de/messages.json` | German strings for Firefox localization keys, including the preparation message. |
+| `_locales/en/messages.json` | English (default catalog) strings for Firefox localization keys, including the preparation message. |
+| `_locales/es/messages.json` | Spanish strings for Firefox localization keys, including the preparation message. |
+| `_locales/fr/messages.json` | French strings for Firefox localization keys, including the preparation message. |
+| `_locales/it/messages.json` | Italian strings for Firefox localization keys, including the preparation message. |
+| `_locales/ja/messages.json` | Japanese strings for Firefox localization keys, including the preparation message. |
+| `_locales/nl_NL/messages.json` | Dutch (Netherlands) strings for Firefox localization keys, including the preparation message. |
+| `_locales/pl/messages.json` | Polish strings for Firefox localization keys, including the preparation message. |
+| `_locales/pt_PT/messages.json` | Portuguese (Portugal) strings for Firefox localization keys, including the preparation message. |
+| `_locales/pt_br/messages.json` | Portuguese (Brazil) strings for Firefox localization keys, including the preparation message. |
+| `_locales/ru/messages.json` | Russian strings for Firefox localization keys, including the preparation message. |
+| `_locales/sv/messages.json` | Swedish strings for Firefox localization keys, including the preparation message. |
+| `_locales/tr/messages.json` | Turkish strings for Firefox localization keys, including the preparation message. |
+| `_locales/uk/messages.json` | Ukrainian strings for Firefox localization keys, including the preparation message. |
+| `_locales/vi/messages.json` | Vietnamese strings for Firefox localization keys, including the preparation message. |
+| `_locales/zh_CN/messages.json` | Chinese (simplified) strings for Firefox localization keys, including the preparation message. |
+| `_locales/zh_TW/messages.json` | Chinese (traditional) strings for Firefox localization keys, including the preparation message. |
 
 ### Capture and background source
 
@@ -524,24 +548,25 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | --- | --- |
 | `src/index.js` | Public bridge for injecting capture scripts and obtaining page data with the extension fetch adapters. |
 | `src/core/common/download.js` | Handles foreground saves, sharing and transfers to the background. Reports failed transfers before retrying in smaller pieces during a debug save. |
-| `src/core/content/content-bootstrap.js` | Initializes per-tab state, handles autosave lifecycle and shortcuts, and recognizes saved pages. |
+| `src/core/content/content-bootstrap.js` | Initializes each tab, manages autosave and shortcuts, recognizes saved pages and opens the preparation panel for a conversation. |
 | `src/core/content/content-frames.js` | Registers extension fetch support in page frames. Routes direct capture to the identified renderer on demand and reports fades for the tab fallback. |
-| `src/core/content/content.js` | Handles save and capture messages in the top-level tab, gathers capture input, applies the profile’s tab-icon and image settings to a conversation save, calls SingleFile and handles progress or cancellation. |
+| `src/core/content/content.js` | Takes over the matching preparation panel, handles save and capture messages in the top-level tab, gathers capture input, applies the profile’s tab-icon and image settings to a conversation save, calls SingleFile and handles progress or cancellation. |
 | `src/core/content/chatgpt-debug.js` | Freezes each diagnostic report, collects readable live documents, preserves both messages when identifiers overlap, records the observed views, and distinguishes resizes from other changes during a pause. |
-| `src/core/content/chatgpt-conversation.js` | Recognizes chats, collects messages in reading order, checks earlier history, coordinates media waits and prepares separate archive notes and panel warnings. |
-| `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits and formats the warning counts. |
+| `src/core/content/chatgpt-page.js` | Recognizes supported ChatGPT addresses and message layouts for the background, the script in the tab and the conversation collector. |
+| `src/core/content/chatgpt-conversation.js` | Collects messages in reading order, checks earlier history, rechecks changed image components, coordinates media waits and prepares archive notes and panel warnings. |
+| `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits, limits the wait for an address and formats warning counts. |
 | `src/core/content/chatgpt-icons.js` | Copies tab and website icons without blocking the save. Preserves their boxes and removes unavailable icons. |
 | `src/core/content/chatgpt-shared-icons.js` | Identifies identical icon drawings among the final messages and stores their shapes once when that reduces the size of the document. |
 | `src/core/content/chatgpt-history.js` | Recognizes errors loading older messages, checks which Retry control belongs to the error and tracks recovery. |
 | `src/core/content/chatgpt-order.js` | Identifies individual messages, orders them from overlapping views and turn numbers, and determines which sections need another visit. |
 | `src/core/content/chatgpt-controls.js` | Distinguishes references, preview links, prompt text and toolbar commands. Creates inactive copies of controls and form fields. |
-| `src/core/content/chatgpt-appearance.js` | Reads tab and citation icons for offline display, copies the live message presentation and control styles, checks for message content separately from toolbar text and icons, places uploads above their prompt and preserves the color of reply illustrations, the dimensions of chart bars, the painted thickness of dividers and the layout of surrounding text. |
+| `src/core/content/chatgpt-appearance.js` | Reads tab and citation icons for offline display, copies the live message presentation and control styles, excludes empty image boxes when comparing replies, checks for message content separately from toolbar text and icons, places uploads above their prompt and preserves the color of reply illustrations, the dimensions of chart bars, the painted thickness of dividers and the layout of surrounding text. |
 | `src/core/content/chatgpt-code-blocks.js` | Preserves the spacing, type and wrapping of fixed-width text inside messages. |
 | `src/core/content/chatgpt-renderer.js` | Inspects a drawing document, identifies an active nested frame and rasterizes authored HTML, SVG, decoded images and canvas using the pinned modern-screenshot distribution. |
 | `src/core/content/chatgpt-visualizations.js` | Classifies SVGs by size and context, locates frames, follows pending drawings and captures stills in their original positions. |
 | `src/core/content/chatgpt-generated-images.js` | Recognizes deleted generated images, identifies the image and loading cover in an illustrated reply, and checks whether Firefox has loaded each visible picture. |
 | `src/core/content/chatgpt-image-layout.js` | Fits a picture’s background to its visible area, places labels and credits, and releases a missing thumbnail’s column for the description. |
-| `src/core/content/chatgpt-attachments.js` | Stages uploaded and inline pictures, checks the bytes Firefox can display, prefers originals when available and replaces unavailable pictures with readable labels. |
+| `src/core/content/chatgpt-attachments.js` | Keeps each picture’s identity, bytes and clock through changes of position. Checks originals and previews, discards vanished empty boxes and supplies readable labels for unavailable images. |
 | `src/core/bg/archive-store.js` | IndexedDB storage for archive pages, binary data, failures, titles and ordering. |
 | `src/core/bg/archive.js` | Handles archive UI messages and assembles archive metadata and filenames for saves. |
 | `src/core/bg/autosave-tabs.js` | Updates the set of autosaved tabs and responds to browser tab-group changes. |
@@ -550,7 +575,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/bg/background.html` | Loads the scripts that run the extension background page. |
 | `src/core/bg/bookmarks.js` | Registers bookmark listeners and saves pages when configured bookmark events occur. |
 | `src/core/bg/bootstrap.js` | Supplies initial profile, tab and autosave information to an opening content script. |
-| `src/core/bg/business.js` | Schedules and cancels capture jobs, injects scripts, and coordinates single tabs, groups, URLs and archives. |
+| `src/core/bg/business.js` | Schedules and cancels capture jobs, requests the preparation panel before injecting scripts, and coordinates single tabs, groups, URLs and archives. |
 | `src/core/bg/companion.js` | Delivers save data to the optional native SingleFile companion. |
 | `src/core/bg/config.js` | Defines defaults, clears obsolete sign-ins and destination settings, resolves URL rules and manages profiles and menu layout. |
 | `src/core/bg/devtools.js` | Relays stylesheet and script edits made through developer tools to the target tab. |
@@ -590,7 +615,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/common/filename-replacement.js` | Filename-character replacement rules and formatting shared by UI previews and settings. |
 | `src/ui/common/menu-layout.js` | Default menu tree, entry creation and layout normalization. |
 | `src/ui/content/content-ui-editor-web.js` | Runs inside the editable document and implements annotations, highlighting, cuts, formatting and import. |
-| `src/ui/content/chatgpt-progress.js` | Shows messages, SVG counts and the history countdown. Keeps Pause, Resume, Skip and Cancel above the scrolling messages, provides debug controls and retains a panel only for warnings. |
+| `src/ui/content/chatgpt-progress.js` | Shows one panel from preparation through collection. Keeps the controls in place, shows counts and history retries, provides debug controls and retains a panel only for warnings. |
 | `src/ui/content/content-ui.js` | Shows progress and prompts. Marks selected content, including text inside a shadow root, and removes the marks after capture. |
 | `src/ui/pages/archive.html`, `src/ui/pages/archive.css` | Archive manager markup and its presentation. |
 | `src/ui/pages/batch-save-urls.html`, `src/ui/pages/batch-save-urls.css` | Batch URL entry and queue interface and its presentation. |
@@ -647,7 +672,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `lib/single-file-background.js` | Built engine-to-extension background adapters for capture. |
 | `lib/single-file-bootstrap.js` | Upstream document-start initialization for capture. |
 | `lib/single-file-extension-background.js` | Production extension background bundle from src/core/bg/index.js. |
-| `lib/single-file-extension-bootstrap.js` | Built extension content bootstrap, including autosave initialization. |
+| `lib/single-file-extension-bootstrap.js` | Initializes autosave and provides the early conversation panel in the tab. |
 | `lib/single-file-extension-core.js` | Built public extension integration entry point from src/index.js. |
 | `lib/single-file-extension-editor-helper.js` | Upstream editor helper bundle used to display and manipulate saved documents. |
 | `lib/single-file-extension-editor.js` | Built editor script injected into an editable document. |
@@ -698,12 +723,14 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-reply-images.html` | Generates 30 original PNGs to check reply images at different stages of their fade, plus a three-picture case in which the middle image never loads. |
 | `test/fixtures/chatgpt-renderer-content.html` | Supplies covered, late and empty drawings and a 30-chart variation with distinct colors. |
 | `test/fixtures/chatgpt-graphic-colors.html` | Supplies charts with full-graphic fades and deliberately translucent colors, including nested renderers and a separately positioned frame. |
-| `test/firefox-chatgpt.py` | Runs the packaged extension against isolated HTTPS conversation fixtures and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
+| `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |
-| `test/chatgpt-images.test.js` | Checks failed requests, duplicate image addresses and a picture that returns without its source. |
-| `test/chatgpt-media.test.js` | Checks deadlines, cancellation, concurrent items and grouped warning text. |
+| `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, repeated visits to a prompt with uploads and failed requests. |
+| `test/chatgpt-media.test.js` | Checks how the three-second and 20-second limits share a clock, along with cancellation, simultaneous waits, Skip and grouped warnings. |
 | `test/chatgpt-visualizations.test.js` | Checks SVG size boundaries and the distinction between icons, pictures and visualizations. |
-| `test/firefox-chatgpt-media.py` | Checks button placement, keyboard operation, references, image failures, individual skips, replacement nodes, concurrent deadlines and offline display. |
+| `test/firefox-chatgpt-startup.py` | Checks the panel before and after Firefox loads the main script. Exercises Pause, Cancel, script failure, navigation, selections and regular pages. |
+| `test/firefox-chatgpt-placeholders.py` | Compares the live reply with its saved copy after a title replaces an image box. Checks active time, pictures that arrive later, uploads and neighboring photos. |
+| `test/firefox-chatgpt-media.py` | Checks button placement, keyboard operation, references, image failures, individual skips, replacement nodes, concurrent deadlines for real image requests and drawings and offline display. |
 | `test/firefox-chatgpt-image-layout.py` | Checks the distance between each picture and its caption, the position of labels over a photograph, the width of text beside missing pictures and the placement of a working thumbnail. |
 | `test/firefox-chatgpt-history.py` | Counts actual clicks on replacement and original buttons, times retries, verifies the effect of Skip and reopens complete and partial copies offline. |
 | `test/chatgpt-history.test.js` | Tests which errors and controls belong to an earlier-message failure and when recovery can be confirmed. |

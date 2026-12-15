@@ -5,7 +5,7 @@
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { deletedImage, generatedImageStatus, REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
 import { collapseEmptyFrame, replaceWithNotice } from "./chatgpt-image-layout.js";
-import { isSvg, visualizationSize, WAIT_LIMIT } from "./chatgpt-media.js";
+import { IMAGE_ADDRESS_WAIT_LIMIT, isSvg, visualizationSize, WAIT_LIMIT } from "./chatgpt-media.js";
 
 const IMAGE_TILE = "[class~='group/message-image'],[data-testid='image-thumbnail-static-wrapper']";
 const FILE_CARD = "[class~='group/file-tile'],[data-attachment-id],[data-file-id],[data-testid='attachment-card'],[data-testid='file-attachment']";
@@ -247,14 +247,37 @@ function startRead(url, label, source, item, state) {
 	}
 }
 
+// When ChatGPT replaces an empty box with text, the next picture moves up
+// one place. Keep that picture's own clock, bytes and Skip decision.
+function pictureItem(context, source, address, attachment, index) {
+	const { previous, imageSlots, media, entry } = context;
+	const earlier = previous?.imageSlots?.filter(slot => slot.attachment == attachment) || [];
+	let match = earlier.find(slot => slot.element.deref() == source);
+	if (!match && address) {
+		const candidates = earlier.filter(slot => slot.address == address);
+		if (candidates.length == 1) {
+			match = candidates[0];
+		}
+	}
+	const prefix = attachment ? "upload/" : "picture/";
+	let item = (match || earlier[index])?.item || media.item(entry.key, "image", prefix + index);
+	// Two occurrences of the same photo can be skipped independently.
+	let next = index;
+	while (imageSlots.some(slot => slot.item == item)) {
+		item = media.item(entry.key, "image", prefix + ++next);
+	}
+	return item;
+}
+
 function stage(source, target, context, { label, preview, original, status, attachment = false }) {
-	const { entry, state, media, imageSlots } = context;
+	const { state, imageSlots } = context;
 	const index = attachment ? imageSlots.length : context.pictureIndex || 0;
 	if (!attachment) {
 		context.pictureIndex = index + 1;
 	}
-	const item = media.item(entry.key, "image", (attachment ? "upload/" : "picture/") + index);
-	const slot = { target, label, item, index, attachment, status, element: new WeakRef(source), reads: [] };
+	const address = original || preview;
+	const item = pictureItem(context, source, address, attachment, index);
+	const slot = { target, label, item, index, attachment, status, element: new WeakRef(source), reads: [], address };
 	if (source.localName == "img" || source.localName == "a") {
 		// A temporary URL may disclose the format only in the response headers.
 		// Measure the live picture now, while Firefox can still see the message.
@@ -294,6 +317,12 @@ function stage(source, target, context, { label, preview, original, status, atta
 	return slot;
 }
 
+// A remounted thumbnail may have no address of its own but still have a
+// successful read from the previous visit. Keep those bytes in the archive.
+export function awaitingImageAddress(slot) {
+	return !slot.address && !slot.status && !slot.reads.length;
+}
+
 export function stageImage(source, target, context) {
 	const preview = imageURL(source.currentSrc || source.getAttribute("data-src") || source.getAttribute("src"), source.baseURI);
 	stage(source, target, context, { label: source.alt || source.getAttribute("aria-label") || source.title, preview });
@@ -316,11 +345,23 @@ export function copyUserAttachments(turn, context, previous) {
 	const earlier = previous?.attachments;
 	if (!uploads.length) {
 		if (earlier) {
-			// A virtualizer can remount the text before restoring its file strip.
-			const group = earlier.group.cloneNode(true);
-			const slots = earlier.slots.map((slot, index) => ({ ...slot, target: group.children[index].firstElementChild }));
-			context.imageSlots.push(...slots);
-			return { group, sources: earlier.sources, slots };
+			// The prompt can return before its attachments. Carry forward only
+			// pictures and notices, keeping each source beside its own copy.
+			const group = earlier.group.cloneNode(false), sources = [], slots = [];
+			for (const [index, slot] of earlier.slots.entries()) {
+				const box = earlier.group.children[index];
+				if (awaitingImageAddress(slot) || !box?.firstElementChild) {
+					continue;
+				}
+				const copy = box.cloneNode(true);
+				group.append(copy);
+				sources.push(earlier.sources[index]);
+				slots.push({ ...slot, index: slots.length, target: copy.firstElementChild });
+			}
+			if (slots.length) {
+				context.imageSlots.push(...slots);
+				return { group, sources, slots };
+			}
 		}
 		return;
 	}
@@ -410,15 +451,27 @@ export function checkImageProgress(entry, record, view) {
 			continue;
 		}
 		if (result == "loading") {
+			const placeholder = awaitingImageAddress(slot);
+			// A richer earlier copy can still contain a loading box that the
+			// completed message no longer has. Its old rectangle is meaningless.
+			if (placeholder && !record.busy && (!element || element.isConnected === false || entry.node && !entry.node.contains(element))) {
+				item.done();
+				if (slot.target && record.article.contains(slot.target)) {
+					collapseEmptyFrame(slot.target);
+					slot.target.remove();
+				}
+				continue;
+			}
 			const box = element?.closest(REPLY_IMAGE_COMPONENT + "," + FILE_TILE) || element || entry.node;
 			const rect = box.getBoundingClientRect();
 			if (rect.bottom < view.top || rect.top > view.top + view.size) {
 				continue;
 			}
-			if (item.wait(slot.label)) {
+			const limit = placeholder ? IMAGE_ADDRESS_WAIT_LIMIT : WAIT_LIMIT;
+			if (item.wait(slot.label, limit)) {
 				waiting = true;
-			} else if (item.expired) {
-				loadingPictures.push({ index, element: box, attachment, waitedMilliseconds: WAIT_LIMIT });
+			} else if (!item.skipped && !item.remaining(limit)) {
+				loadingPictures.push({ index, element: box, attachment, waitedMilliseconds: limit });
 			}
 		} else {
 			item.done();

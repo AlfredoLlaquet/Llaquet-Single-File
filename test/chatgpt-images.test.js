@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
-import { checkImageProgress, finishImages, stageImage } from "../src/core/content/chatgpt-attachments.js";
+import { awaitingImageAddress, checkImageProgress, copyUserAttachments, finishImages, stageImage, stageImageNotice } from "../src/core/content/chatgpt-attachments.js";
 import { deletedImage } from "../src/core/content/chatgpt-generated-images.js";
 import { mediaWaits } from "../src/core/content/chatgpt-media.js";
 
@@ -68,7 +68,98 @@ test("A remounted picture with no address can keep a matching earlier copy", () 
 	stageImage(source, target, previous);
 	const current = { entry, media, state, imageSlots: [], previous, article: { contains: () => true } };
 	stageImage({ ...source, currentSrc: "", naturalWidth: 0 }, target, current);
+	assert.equal(awaitingImageAddress(current.imageSlots[0]), false);
 	assert.deepEqual(finishImages(current), { failed: 0, deleted: 0, skipped: 0 });
 	assert.equal(target.src, url);
 	media.close();
+});
+
+test("A completed reply drops a detached loading box even if the earlier copy has more text", () => {
+	let time = 0, current, removed = false;
+	const media = mediaWaits(globalThis, () => time, undefined, next => { current = next; });
+	const source = { localName: "div", getAttribute: () => null, closest: () => null, isConnected: true,
+		getBoundingClientRect: () => ({ top: 20, bottom: 60 }) };
+	const entry = { key: "reply", node: { contains: () => source.isConnected } };
+	const archive = { createElement: () => ({ setAttribute() {}, remove() { removed = true; } }) };
+	const record = { entry, media, archive, state: { imageByteLimit: Infinity }, imageSlots: [], article: { contains: () => !removed } };
+	stageImageNotice(source, undefined, record);
+	const view = { top: 0, size: 600 };
+	assert.ok(awaitingImageAddress(record.imageSlots[0]));
+	assert.ok(checkImageProgress(entry, record, view).waiting);
+	assert.equal(current.kind, "image");
+	time += 100;
+	source.isConnected = false;
+	const progress = checkImageProgress(entry, record, view);
+	assert.ok(removed && !progress.waiting && !progress.timedOut);
+	assert.equal(current, undefined);
+	assert.deepEqual(finishImages(record), { deleted: 0, skipped: 0, failed: 0 });
+	media.close();
+});
+
+test("The debug report identifies the three-second wait when no image address ever appears", () => {
+	let time = 0;
+	const media = mediaWaits(globalThis, () => time);
+	const entry = { key: "reply" }, view = { top: 0, size: 600 };
+	const source = { localName: "img", currentSrc: "", getAttribute: () => null, closest: () => null,
+		getBoundingClientRect: () => ({ top: 20, bottom: 60, width: 180, height: 100 }) };
+	const record = { entry, media, state: { imageByteLimit: Infinity }, imageSlots: [] };
+	stageImage(source, { setAttribute() {} }, record);
+	assert.ok(checkImageProgress(entry, record, view).waiting);
+	time = 3000;
+	const progress = checkImageProgress(entry, record, view);
+	assert.ok(progress.timedOut && !progress.waiting);
+	assert.equal(progress.loadingPictures[0].waitedMilliseconds, 3000);
+	assert.equal(record.imageSlots[0].item.kind, "image");
+	media.close();
+});
+
+test("A photo keeps its own copy when a skipped box before it turns into text", () => {
+	let current;
+	const media = mediaWaits(globalThis, () => 0, undefined, next => { current = next; });
+	const entry = { key: "reply" };
+	const state = { imageByteLimit: Infinity, attachmentData: new Map() };
+	const empty = { localName: "div", getAttribute: () => null, closest: () => null, getBoundingClientRect: () => ({ top: 10, bottom: 60 }) };
+	const photo = { ...empty, localName: "img", currentSrc: "data:image/png;base64,abc", alt: "The inlet", naturalWidth: 100 };
+	const archive = { createElement: () => ({ setAttribute() {}, removeAttribute() {} }) };
+	const previous = { entry, media, archive, state, imageSlots: [] };
+	stageImageNotice(empty, undefined, previous);
+	stageImage(photo, archive.createElement(), previous);
+	assert.ok(checkImageProgress(entry, previous, { top: 0, size: 600 }).waiting);
+	current.skip();
+	for (const source of [photo, { ...photo }]) {
+		const next = { entry, media, state, previous, imageSlots: [], article: { contains: () => true } };
+		const target = archive.createElement();
+		stageImage(source, target, next);
+		assert.equal(next.imageSlots[0].item, previous.imageSlots[1].item);
+		assert.deepEqual(finishImages(next), { failed: 0, deleted: 0, skipped: 0 });
+		assert.equal(target.src, photo.currentSrc);
+	}
+	media.close();
+});
+
+test("A prompt that returns twice without its attachments keeps only the usable thumbnail", () => {
+	const url = "https://example.org/bay.png";
+	function group() {
+		return { children: [], append(box) { this.children.push(box); }, cloneNode: group };
+	}
+	function box() {
+		return { firstElementChild: {}, cloneNode: box };
+	}
+	const strip = group();
+	strip.append(box());
+	strip.append(box());
+	const turn = { querySelectorAll: () => [] };
+	let previous = { attachments: { group: strip, sources: [undefined, url], slots: [
+		{ reads: [], index: 0 }, { address: url, reads: [{ data: "data:image/png;base64,abc" }], index: 1 }
+	] } };
+	for (let visit = 0; visit < 2; visit++) {
+		const context = { imageSlots: [] };
+		const attachments = copyUserAttachments(turn, context, previous);
+		assert.deepEqual(attachments.sources, [url]);
+		assert.equal(attachments.group.children.length, 1);
+		assert.equal(context.imageSlots.length, 1);
+		assert.equal(context.imageSlots[0].target, attachments.group.children[0].firstElementChild);
+		assert.equal(context.imageSlots[0].index, 0);
+		previous = { attachments };
+	}
 });

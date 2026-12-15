@@ -2,6 +2,7 @@
 // One clock per picture or drawing, even when ChatGPT replaces its elements.
 // The collector supplies a clock that stops during pauses and diagnostic stops.
 export const WAIT_LIMIT = 20000;
+export const IMAGE_ADDRESS_WAIT_LIMIT = 3000;
 
 export function isSvg(node) {
 	if (node.localName == "svg") {
@@ -52,11 +53,11 @@ export function mediaWaits(win, now, signal, onWait) {
 			return items.get(id);
 		}
 		const controller = new win.AbortController();
-		let deadline, skipped = false;
+		let started, skipped = false;
 		const task = {
 			kind,
 			signal: controller.signal,
-			remaining: () => deadline === undefined ? WAIT_LIMIT : Math.max(0, deadline - now()),
+			remaining: (limit = WAIT_LIMIT) => started === undefined ? limit : Math.max(0, started + limit - now()),
 			get skipped() { return skipped; },
 			get expired() { return !skipped && task.remaining() == 0; },
 			get stopped() {
@@ -66,11 +67,18 @@ export function mediaWaits(win, now, signal, onWait) {
 				}
 				return controller.signal.aborted;
 			},
-			wait(label) {
+			wait(label, limit = WAIT_LIMIT) {
 				if (task.stopped) {
 					return false;
 				}
-				deadline ??= now() + WAIT_LIMIT;
+				// An empty image box gets only the first three seconds of the
+				// picture's clock. A later address can use the remaining time.
+				started ??= now();
+				if (!task.remaining(limit)) {
+					task.done();
+					return false;
+				}
+				task.limit = limit;
 				if (label) {
 					task.label = label;
 				}
@@ -141,6 +149,12 @@ export function mediaWaits(win, now, signal, onWait) {
 	signal?.addEventListener("abort", close, { once: true });
 	return {
 		item, close,
+		nextCheckIn(delay) {
+			for (const task of pending) {
+				delay = Math.min(delay, task.remaining(task.limit));
+			}
+			return delay;
+		},
 		beginPass() { pass++; },
 		endPass() {
 			// A completed item might no longer have a corresponding live node.

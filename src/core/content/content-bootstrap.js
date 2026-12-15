@@ -23,6 +23,9 @@
 
 /* global browser, document, location, setTimeout, addEventListener, XMLHttpRequest, Node, DOMParser, Blob, URL, Image, OffscreenCanvas, CustomEvent, TextDecoder */
 
+import { isChatGPTConversation } from "./chatgpt-page.js";
+import { clearConversationSummary, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
+
 const MAX_CONTENT_SIZE = 32 * (1024 * 1024);
 const ARCHIVE_SCAN_LENGTH = 1024 * 1024;
 
@@ -52,6 +55,8 @@ browser.runtime.sendMessage({ method: "bootstrap.init" }).then(message => {
 });
 browser.runtime.onMessage.addListener(message => {
 	if ((autoSaveEnabled && message.method == "content.autosave") ||
+		message.method == "content.prepareConversation" ||
+		message.method == "content.dismissPreparation" ||
 		message.method == "content.maybeInit" ||
 		message.method == "content.init" ||
 		message.method == "content.openEditor" ||
@@ -123,6 +128,15 @@ function executeBootstrap(data) {
 }
 
 async function onMessage(message) {
+	if (message.method == "content.prepareConversation") {
+		return prepareConversation(message.optionallySelected);
+	}
+	if (message.method == "content.dismissPreparation") {
+		if (singlefile.preparingConversation && singlefile.preparingConversation.id == message.id) {
+			singlefile.preparingConversation.dismiss();
+		}
+		return {};
+	}
 	if (autoSaveEnabled && message.method == "content.autosave") {
 		const response = { pageAutoSaved: Boolean(pageAutoSaved) };
 		initAutoSavePage(message);
@@ -148,6 +162,45 @@ async function onMessage(message) {
 	}
 	if (message.method == "singlefile.fetchResponse") {
 		return await onFetchResponse(message);
+	}
+}
+
+// This script already runs in the tab. Keep the controls here until the main
+// capture script claims them, even when Firefox takes time to load that script.
+function prepareConversation(optionallySelected) {
+	if (singlefile.pageInfo.processing || singlefile.preparingConversation) {
+		return { busy: true };
+	}
+	if (optionallySelected) {
+		const selection = globalThis.getSelection();
+		if (!selection.isCollapsed || ["img", "video"].includes(selection.anchorNode?.localName)) {
+			return;
+		}
+	}
+	if (!document.documentElement || !isChatGPTConversation(location.href, document)) {
+		return;
+	}
+	const id = globalThis.crypto.randomUUID();
+	const address = location.pathname + location.search;
+	const sameConversation = () => address == location.pathname + location.search;
+	const controller = new globalThis.AbortController();
+	clearConversationSummary();
+	const progress = startConversationProgress(controller.signal, dismiss, { preparing: true });
+	singlefile.preparingConversation = { id, sameConversation, dismiss, claim };
+	singlefile.cancelSave = dismiss;
+	addEventListener("pagehide", dismiss, { once: true });
+	return { id };
+
+	function claim() {
+		globalThis.removeEventListener("pagehide", dismiss);
+		singlefile.preparingConversation = singlefile.cancelSave = undefined;
+		return { controller, progress };
+	}
+
+	function dismiss() {
+		claim();
+		controller.abort();
+		progress.close(false);
 	}
 }
 
@@ -179,6 +232,9 @@ async function onFetchResponse(message) {
 }
 
 function init() {
+	if (singlefile.preparingConversation && !singlefile.preparingConversation.sameConversation()) {
+		singlefile.preparingConversation.dismiss();
+	}
 	const legacyInfobarElement = document.querySelector("singlefile-infobar");
 	if (legacyInfobarElement) {
 		legacyInfobarElement.remove();
