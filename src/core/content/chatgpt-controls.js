@@ -10,8 +10,10 @@ const CITATION = "[data-testid='webpage-citation-pill']";
 const FILE = "[data-attachment-id],[data-file-id],[data-testid='attachment-card'],[data-testid='file-attachment'],[class~='group/file-tile']";
 const POPOVER = "[data-d-component='popover-trigger'],[data-w-component='popover-trigger']";
 const BADGE = "[data-d-component='badge'],[data-w-component='badge'],[data-pill]";
+const BUTTON = "button,[role='button'],[aria-haspopup],[aria-expanded],[popovertarget]," + POPOVER;
+const DECORATIVE = "[role='presentation'],[role='none'],[aria-hidden='true']";
 export const CONTROL = [
-	REFERENCE, "button", "input", "select", "textarea", "summary", "label", "[role='button']", "[role='checkbox']",
+	REFERENCE, POPOVER, "button", "input", "select", "textarea", "summary", "label", "[role='button']", "[role='checkbox']",
 	"[role='switch']", "[role='radio']", "[role='tab']", "[role='combobox']", "[role='textbox']",
 	"[role='slider']", "[role='menuitem']", "[role='option']", "[aria-haspopup]", "[aria-expanded]", "[popovertarget]"
 ].join(",");
@@ -19,25 +21,42 @@ const GROUP = "form,details,nav,dialog,[role='navigation'],[role='menu'],[role='
 const ADJACENT = CONTROL + "," + ACTIONS;
 const OUTSIDE_MESSAGE = "aside,nav,form,dialog,[role='navigation'],[role='dialog'],[contenteditable='true'],textarea,#prompt-textarea";
 
-// Check the live reference before deciding how to save its artwork. The same
-// image can be a source icon here and an illustration elsewhere in the chat.
+// Older citations put the name and web address in the button's accessible
+// label. Their only visible contents may be an unmarked picture and a name.
+// A button that opens a photograph has no source name beside the picture.
+export function isReferenceButton(source) {
+	if (source.matches(REFERENCE)) {
+		return true;
+	}
+	if (!source.matches(BUTTON)) {
+		return false;
+	}
+	return !!(source.closest(CITATION) || source.querySelector(BADGE + "," + FAVICON) ||
+		source.textContent.trim() && (source.matches(POPOVER) || /(?:^|[\s,])https?:\/\/\S+/i.test(source.getAttribute("aria-label"))));
+}
+
+// Check each occurrence before deciding whether to wait for an image. An
+// illustration elsewhere in the conversation can have the same address.
 export function isReferenceIcon(node) {
 	if (node.closest(FAVICON + "," + REFERENCE)) {
 		return true;
 	}
-	const button = node.closest("button,[role='button']," + POPOVER);
-	if (button && (button.closest(CITATION + "," + ACTIONS) || button.querySelector(BADGE + "," + FAVICON))) {
-		return true;
-	}
-	// Older reference buttons contain a decorative icon and a source name.
-	// A button that opens an uploaded picture can look similar but has no label beside it.
-	if (button && button.textContent.trim() && (button.matches(POPOVER) || node.closest("[role='presentation'],[aria-hidden='true']"))) {
+	const button = node.closest(BUTTON);
+	if (button && (isReferenceButton(button) || button.closest(ACTIONS) || button.textContent.trim() && node.closest(DECORATIVE))) {
 		return true;
 	}
 	// In an ordinary citation link a picture with its own description can
 	// illustrate the reply. Keep it separate from decorative source icons.
 	return !!node.closest(CITATION) && !(node.localName == "img" && node.alt.trim() &&
-		!node.matches("[role='presentation'],[role='none'],[aria-hidden='true'],[draggable='false']"));
+		!node.matches(DECORATIVE + ",[draggable='false']"));
+}
+
+// A failed icon can leave an empty image component in the reference. Require
+// an explicit marker and count a nested placeholder only once.
+export function isEmptyReferenceIcon(source, target) {
+	return source.matches("div,span") && (source.matches(FAVICON) ||
+		source.matches("[role='img'],[data-d-component='image'],[data-w-component='image']") && isReferenceIcon(source)) &&
+		!target.querySelector("img,svg,canvas,[data-chatgpt-icon]") && !target.textContent.trim();
 }
 
 // Keep links to attached files distinct from the words a writer typed or
@@ -182,4 +201,21 @@ export function staticControl(source, archive, group) {
 		target.textContent = Array.from(source.selectedOptions, option => option.label).join(", ");
 	}
 	return target;
+}
+
+// ChatGPT can put a link preview around a real hyperlink, or make the
+// preview part of the link label. Only preserve the anchor's own address.
+// The preview, prompt references and commands such as Share stay inactive.
+export function isReplyLink(source, turn) {
+	if (!source.matches("a[href]") || !source.getAttribute("href").trim() || !turn.contains(source) ||
+		source.matches("[role]:not([role='link'])") || source.closest(GROUP + "," + REFERENCE + ",[data-user-message-bubble]")) {
+		return false;
+	}
+	const preview = POPOVER + ",[aria-haspopup='dialog']";
+	for (let element = source; element && element != turn; element = element.parentElement) {
+		if (element.matches(CONTROL) && !element.matches(preview)) {
+			return false;
+		}
+	}
+	return Array.from(source.querySelectorAll(CONTROL)).every(child => child.matches(preview));
 }

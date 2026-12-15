@@ -10,6 +10,7 @@ import { describe, rowIdentities, analyzeOrder, confirmOrder, missingTurns, revi
 import { conversationVisualizations } from "./chatgpt-visualizations.js";
 import { checkImageProgress, finishImages } from "./chatgpt-attachments.js";
 import { mediaWaits, mediaWarnings } from "./chatgpt-media.js";
+import { shareRepeatedIcons } from "./chatgpt-shared-icons.js";
 
 const TIMELINE = "[data-app-action-timeline-scroll]";
 const SEARCH_UNITS = "[data-content-search-unit-key],[data-chatgpt-search-unit-key],[data-chatgpt-search-message-ids]";
@@ -1033,6 +1034,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		}
 		appendWarnings(archive, Array.from(warnings.values()), warnings.get("history"));
 		totals.icons += finishCitationIcons(archive) + (tabIconReady?.missing ? 1 : 0);
+		shareRepeatedIcons(archive);
 		const hasTabIcon = !!tabIconReady?.ready;
 		panel.push(...mediaWarnings(totals, panel.length));
 		signal?.throwIfAborted();

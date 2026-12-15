@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Archive catalog</title>
+<style>
+body { margin: 0; color: #242323; background: #fcfcfc; font: 16px/26px system-ui }
+body.dark { color-scheme: dark; color: #f0f0f0; background: #202020 }
+main { max-width: 680px; box-sizing: border-box; padding: 0 20px; margin: auto }
+p, ul { margin: 10px 0 }
+a { color: inherit; text-decoration: none }
+.link { text-decoration: underline dotted }
+.arrow { display: inline-block; vertical-align: middle; margin-left: 4px }
+.preview { display: inline; border: 0; padding: 0; color: inherit; background: transparent; font: inherit }
+.source { display: inline-flex; height: 26px; align-items: center; vertical-align: top; max-width: 100% }
+.box { display: flex; flex-direction: column }
+.badge { display: flex; align-items: center; gap: 4px; max-width: 100px; padding: 4px 6px 4px 4px;
+         border-radius: 9999px; color: #555; background: #efefef; font: 10px/12px system-ui; white-space: nowrap }
+.dark .badge { color: #efefef; background: #444 }
+.icon { display: flex; width: 12px; height: 12px }
+.label { display: flex }
+#long-badge .label { min-width: 0 }
+#long-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1;
+              font: 9px/9px system-ui; overflow: hidden; text-overflow: ellipsis; white-space: normal }
+#long-paragraph, #next-line { margin: 0 }
+</style>
+<main>
+  <section data-testid="conversation-turn-1" data-turn="user">
+    <div data-message-author-role="user" data-message-id="reader" id="prompt">
+      <p>Find <span data-d-component="popover-trigger" role="button" aria-haspopup="dialog"><a href="/unused"><span>https://catalog.example/a%20b</span>?year=1920&amp;room=4#entry-2</a></span> and <a href="/unused">the visitor guide</a>.</p>
+    </div>
+  </section>
+  <section data-testid="conversation-turn-2" data-turn="assistant">
+    <div data-message-author-role="assistant" data-message-id="catalog" id="reply">
+      <div id="entries"></div>
+      <p id="long-paragraph">Read <span id="long-source" class="source" role="button" data-d-component="popover-trigger" aria-haspopup="dialog"></span> <span id="following">before your visit.</span></p>
+      <p id="next-line">The museum opens at noon.</p>
+      <div role="toolbar"><span role="button" data-d-component="popover-trigger" aria-haspopup="dialog"><a href="/feedback">Rate this answer</a></span></div>
+      <p><button><a href="/copy">Copy entry</a></button> <a role="button" href="/share">Share entry</a>
+        <span data-d-component="popover-trigger"><a href="">Unknown destination</a></span>
+        <a href=" ">No address</a></p>
+    </div>
+  </section>
+</main>
+<script>
+// These numbers reproduce the counts from a saved conversation. All names,
+// destinations and drawings in this catalog are synthetic.
+function reference(number) {
+    const component = number % 2 ? "data-d-component" : "data-w-component";
+    const count = number % 3 ? "" : '<span aria-hidden="true">+2</span>';
+    return `<span><span class="source" role="button" tabindex="0" ${component}="popover-trigger" aria-haspopup="dialog">
+        <span class="box" ${component}="box"><div class="badge" id="badge-${number}" ${component}="badge" data-pill>
+        <span><div class="icon" role="presentation" ${component}="favicon">
+        <svg width="12" height="12" viewBox="0 0 12 12"><circle fill="currentColor" cx="6" cy="6" r="5"/></svg>
+        </div></span><span class="label"><span ${component}="text">Index ${number}</span></span>${count}
+        </div></span></span></span>`;
+}
+
+function catalogLink(number) {
+    const address = number % 2 ? "https://museum.example" : "";
+    const href = `${address}/collection/west%20hall?item=${number}&amp;year=1920#room-4`;
+    const anchor = `<a href="${href}" target="_blank" rel="noopener noreferrer">`;
+    const label = `<span class="link">Entry ${number}</span><svg class="arrow" width="16" height="16" viewBox="0 0 16 16"><path d="M3 13L13 3M5 3H13V11" stroke="currentColor" fill="none"/></svg>`;
+    const trigger = 'class="preview" data-d-component="popover-trigger" aria-haspopup="dialog"';
+    switch (number % 4) {
+        case 0: return `<span role="button" ${trigger}>${anchor}${label}</a></span>`;
+        case 1: return `<span role="button" data-w-component="popover-trigger"><span>${anchor}${label}</a></span></span>`;
+        case 2: return `<button ${trigger}>${anchor}${label}</a></button>`;
+        case 3: return `${anchor}<span role="button" aria-haspopup="dialog">${label}</span></a>`;
+    }
+}
+
+document.body.className = new URLSearchParams(location.search).get("theme");
+const entries = document.getElementById("entries");
+for (let number = 1; number <= 88; number++) {
+    const paragraph = document.createElement("p");
+    const link = number <= 52 ? catalogLink(number) : `Entry ${number}`;
+    const description = number % 3 ? " was donated to the museum in 1920." : " dates to 1920.";
+    paragraph.innerHTML = `${link}<span id="before-${number}">${description}</span> <span id="after-${number}"> See the catalog.</span>`;
+    // Let one sentence reserve enough room to wrap its badge in the narrow
+    // window even on systems whose default font uses less horizontal space.
+    if (number === 88) paragraph.querySelector("#before-88").style.cssText = "display:inline-block;width:355px";
+    // ChatGPT inserts its badge into a mounted paragraph. If the archive
+    // stores the nested divs literally, Firefox ends the paragraph early.
+    const source = document.createElement("span");
+    source.innerHTML = reference(number);
+    paragraph.lastElementChild.before(source.firstElementChild);
+    if (number % 2) {
+        const list = document.createElement("ul");
+        const item = document.createElement("li");
+        item.append(paragraph);
+        list.append(item);
+        entries.append(list);
+    } else {
+        entries.append(paragraph);
+    }
+}
+document.getElementById("long-source").innerHTML = `<span class="box" data-d-component="box">
+    <div id="long-badge" class="badge" data-d-component="badge" data-pill>
+        <span class="label"><span id="long-label" data-d-component="text" data-d-truncate="true" data-d-clamp-lines="true">Illustrated catalog of historic railway stations</span></span>
+    </div></span>`;
+</script>
+</html>

@@ -4,6 +4,8 @@
 import { isReferenceIcon } from "./chatgpt-controls.js";
 
 const descriptions = new WeakMap();
+const photoLabels = new WeakSet();
+const ON_PHOTO = Symbol("label over a picture");
 const MEDIA = "[data-chatgpt-image],[data-capture-visualization],video,canvas";
 const FRAME = "div,span,figure,picture,a";
 const FIT = { "min-height": "0", height: "auto", "min-width": "0", "max-width": "100%" };
@@ -14,70 +16,148 @@ function hasDirectText(box) {
 
 // Allow for borders and fractional pixels when Firefox stretches a layer
 // across a picture. A caption below the picture occupies a different area.
-function coversFrame(layer, box) {
-	const cover = layer.getBoundingClientRect();
-	return box.width > 0 && box.height > 0 && Math.abs(cover.width - box.width) <= 2 && Math.abs(cover.height - box.height) <= 2 &&
-		Math.abs(cover.left - box.left) <= 2 && Math.abs(cover.top - box.top) <= 2;
+function coversPhoto(rect, photo) {
+	return Math.abs(rect.left - photo.left) <= 2 && Math.abs(rect.right - photo.right) <= 2 &&
+		Math.abs(rect.top - photo.top) <= 2 && Math.abs(rect.bottom - photo.bottom) <= 2;
 }
 
-function emptyOverlay(layer, win) {
-	const content = "[role='separator'],[role='img'],[data-image-status],[data-prompt-link-label]";
-	if (layer.textContent.trim() || layer.matches(content) || layer.querySelector(":not(div,span,button,a)," + content)) {
+function contains(box, rect) {
+	return rect.left >= box.left - 2 && rect.top >= box.top - 2 && rect.right <= box.right + 2 && rect.bottom <= box.bottom + 2;
+}
+
+function visibleContent(layer, win) {
+	const style = win.getComputedStyle(layer);
+	if (style.display == "none" || style.visibility != "visible" || style.opacity == "0") {
 		return false;
 	}
-	for (const element of [layer, ...layer.querySelectorAll("*")]) {
-		for (const pseudo of ["::before", "::after"]) {
-			if (!["none", "normal", "\"\"", "''"].includes(win.getComputedStyle(element, pseudo).content)) {
-				return false;
-			}
+	if (hasDirectText(layer) || layer.matches(":not(div,span,button,a),[role='separator'],[role='img'],[data-image-status],[data-prompt-link-label]")) {
+		return true;
+	}
+	for (const pseudo of ["::before", "::after"]) {
+		if (!["none", "normal", "\"\"", "''"].includes(win.getComputedStyle(layer, pseudo).content)) {
+			return true;
 		}
 	}
-	return true;
+	return Array.from(layer.children).some(child => visibleContent(child, win));
 }
 
-// The empty button that opens a photograph and its shade can each add a
-// full picture height below it if the archive places them in ordinary rows.
-// Preserve visible labels over the photo and let the photo set the height.
+// Keep a small credit beside the same corner when the picture shrinks.
+// Zero margins avoid counting the gap measured from the edge twice.
+function placeLabel(rect, frame) {
+	const left = rect.left - frame.left, right = frame.right - rect.right;
+	const top = rect.top - frame.top, bottom = frame.bottom - rect.bottom;
+	const horizontal = left <= right ? "left" : "right", vertical = top <= bottom ? "top" : "bottom";
+	return { ...FIT, [ON_PHOTO]: true, position: "absolute", inset: "auto", margin: "0", "box-sizing": "border-box",
+		[horizontal]: Math.min(left, right) + "px", [vertical]: Math.min(top, bottom) + "px",
+		width: rect.width + "px", "min-height": rect.height + "px", transform: "none", translate: "none" };
+}
+
+// The background can be wider than the photo now or only after resizing.
+// Avoid changing the width of the message, a padded card or a whole column.
+function backdrop(node, photo, win, turn) {
+	if (!node?.matches(FRAME) || node == turn || node.matches("[data-message-author-role],[data-message-role],[data-turn],[data-response-body]")) {
+		return false;
+	}
+	const rect = node.getBoundingClientRect(), style = win.getComputedStyle(node);
+	return contains(rect, photo) && Math.abs(rect.height - photo.height) <= 2 && style.padding == "0px" &&
+		!/^rgba\(.*?,\s*0\)$/.test(style.backgroundColor);
+}
+
+// An invisible Open button, sharing controls and a small source link can
+// coexist on the same photo. Only elements that actually overlap it belong
+// on it. A caption, adjacent picture or unrelated text stays in normal flow.
+function measureLayers(frame, picture, photo, win) {
+	const grid = win.getComputedStyle(frame).display.includes("grid");
+	const bounds = frame.getBoundingClientRect(), layers = [], neighbors = [];
+	for (const child of frame.children) {
+		if (child == picture || child.hidden) {
+			continue;
+		}
+		const style = win.getComputedStyle(child);
+		if (style.display == "none") {
+			continue;
+		}
+		const rect = child.getBoundingClientRect();
+		if ((grid || style.position == "absolute") && child.matches("div,span,button,a") && rect.width && rect.height &&
+			(contains(photo, rect) || coversPhoto(rect, bounds) && contains(bounds, photo))) {
+			layers.push({ child, rect });
+		} else {
+			neighbors.push(child);
+		}
+	}
+	const text = hasDirectText(frame);
+	const isolated = !neighbors.length && !text;
+	const caption = grid && !text && neighbors.length == 1 && neighbors[0].matches("figcaption") &&
+		neighbors[0].getBoundingClientRect().top >= photo.bottom - 2;
+	return { bounds, layers, isolated, caption };
+}
+
 export function prepareImageFrames({ turn, win, omitted, layoutStyles }) {
 	const checked = new Set();
 	for (const image of turn.querySelectorAll("img")) {
 		const picture = image.parentElement.matches("picture") ? image.parentElement : image;
 		const frame = picture.parentElement;
-		if (!frame?.matches(FRAME) || frame.childElementCount < 2 || checked.has(frame) || omitted.has(image) || isReferenceIcon(image)) {
+		if (!frame?.matches(FRAME) || frame == turn || checked.has(frame) || omitted.has(image) || isReferenceIcon(image)) {
 			continue;
 		}
 		checked.add(frame);
-		const layers = Array.from(frame.children).filter(child => child != picture && !child.hidden && win.getComputedStyle(child).display != "none");
-		if (!layers.length || hasDirectText(frame) || layers.some(child => !child.matches("div,span,button,a"))) {
+		const photo = image.getBoundingClientRect();
+		if (!photo.width || !photo.height) {
 			continue;
 		}
-		const grid = win.getComputedStyle(frame).display.includes("grid");
-		const box = frame.getBoundingClientRect();
-		if (!layers.every(layer => (grid || win.getComputedStyle(layer).position == "absolute") && coversFrame(layer, box))) {
+		const { bounds, layers, isolated, caption } = measureLayers(frame, picture, photo, win);
+		const outer = frame.parentElement;
+		const background = isolated && outer?.childElementCount == 1 && !hasDirectText(outer) && backdrop(outer, photo, win, turn);
+		if (!layers.length && !(isolated && (background || backdrop(frame, photo, win, turn)))) {
 			continue;
 		}
-		const frameWidth = win.getComputedStyle(frame).maxWidth;
-		layoutStyles.set(frame, { ...FIT, display: "block", position: "relative", "max-width": frameWidth == "none" ? "100%" : frameWidth });
-		layoutStyles.set(image, { ...FIT, display: "block" });
-		for (const layer of layers) {
-			if (emptyOverlay(layer, win)) {
-				omitted.add(layer);
-			} else {
-				layoutStyles.set(layer, { ...FIT, position: "absolute", inset: "0", width: "auto" });
-				for (const button of layer.querySelectorAll("button,[role='button']")) {
-					if (coversFrame(button, box)) {
+		// In a figure with a caption below the photo, let Firefox resize the
+		// two rows independently. Keep the floating labels in the first row.
+		const cell = caption ? { "grid-area": "1 / 1 / 2 / 2" } : {};
+		if (isolated) {
+			const size = { ...FIT, width: photo.width + "px" };
+			layoutStyles.set(frame, { ...size, display: "block", position: "relative" });
+			if (background) {
+				layoutStyles.set(outer, size);
+			}
+		} else if (caption) {
+			layoutStyles.set(frame, { ...FIT, position: "relative", "grid-template-columns": "minmax(0, 1fr)", "grid-template-rows": "auto" });
+			if (picture != image) {
+				layoutStyles.set(picture, cell);
+			}
+		} else {
+			layoutStyles.set(frame, { position: "relative" });
+		}
+		layoutStyles.set(image, { ...FIT, display: "block", ...(picture == image ? cell : {}) });
+		const box = isolated || caption ? photo : bounds;
+		for (const { child, rect } of layers) {
+			if (!visibleContent(child, win)) {
+				omitted.add(child);
+			} else if (coversPhoto(rect, box) || coversPhoto(rect, bounds)) {
+				layoutStyles.set(child, { ...FIT, ...cell, [ON_PHOTO]: true, position: "absolute", inset: "0", width: "auto" });
+				for (const button of child.querySelectorAll("button,[role='button']")) {
+					if (coversPhoto(button.getBoundingClientRect(), rect)) {
 						layoutStyles.set(button, { width: "100%", height: "100%", "box-sizing": "border-box" });
 					}
 				}
+			} else {
+				layoutStyles.set(child, { ...cell, ...placeLabel(rect, box) });
 			}
 		}
 	}
 }
 
+// Retain the identity of labels so they can move if a download fails.
 // The browser resolves grid columns to pixels. Remember the two-column
 // layout while the live message is still available. Keep successful images
 // beside their descriptions and leave ordinary columns and tables alone.
-export function rememberImageRow(target, style) {
+export function rememberImageLayout(layout, target, style) {
+	if (layout?.[ON_PHOTO]) {
+		photoLabels.add(target);
+	}
+	if (!/flex|grid/.test(style.display)) {
+		return;
+	}
 	if (target.childElementCount != 2 || !target.matches("div,span,section,figure") || hasDirectText(target)) {
 		return;
 	}
@@ -97,11 +177,18 @@ export function rememberImageRow(target, style) {
 	}
 }
 
-// Stop at the first sibling or piece of text. Captions, table cells and
-// neighboring pictures have their own dimensions.
+// Move a floating credit into the text flow beside a notice. Stop at
+// captions, table cells and neighboring pictures, which have their own size.
 export function collapseEmptyFrame(target) {
 	let frame = target;
-	while (frame.parentElement?.matches(FRAME) && frame.parentElement.childElementCount == 1 && !hasDirectText(frame.parentElement)) {
+	while (frame.parentElement?.matches(FRAME) && !hasDirectText(frame.parentElement)) {
+		const siblings = Array.from(frame.parentElement.children).filter(node => node != frame);
+		if (siblings.some(node => !photoLabels.has(node))) {
+			break;
+		}
+		for (const label of siblings) {
+			label.style.cssText = "position:static;display:block;width:auto;height:auto;min-height:0;max-width:100%";
+		}
 		frame = frame.parentElement;
 		frame.style.cssText = "min-height:0;height:auto;min-width:0;max-width:100%;aspect-ratio:auto;opacity:1;overflow:visible;grid-template-rows:auto";
 	}

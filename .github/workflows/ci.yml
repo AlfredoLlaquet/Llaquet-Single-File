@@ -76,6 +76,8 @@ jobs:
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-fixed-width.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-debug.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-controls.py singlefile-extension-firefox.zip
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-references.py singlefile-extension-firefox.zip
+          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-shared-icons.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-media.py singlefile-extension-firefox.zip
           "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-image-layout.py singlefile-extension-firefox.zip

@@ -4,10 +4,11 @@
 
 import { copyUserAttachments, stageImage, stageImageNotice } from "./chatgpt-attachments.js";
 import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
-import { CONTROL, FAVICON, controlKind, isActionArea, isPromptLink, isReferenceIcon, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
+import { CONTROL, controlKind, isActionArea, isEmptyReferenceIcon, isPromptLink, isReferenceButton, isReferenceIcon, isReplyLink, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
 import { generatedImageStatus, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
 import { copyIcon, startIcons } from "./chatgpt-icons.js";
-import { prepareImageFrames, rememberImageRow } from "./chatgpt-image-layout.js";
+import { prepareImageFrames, rememberImageLayout } from "./chatgpt-image-layout.js";
+import { rememberIconDrawing } from "./chatgpt-shared-icons.js";
 import { isSvgIcon, nativeVisualization, svgHasDrawing, visualizationMarker } from "./chatgpt-visualizations.js";
 
 export { copyTabIcon, finishCitationIcons } from "./chatgpt-icons.js";
@@ -314,6 +315,19 @@ function authoredSize(source, style, dimension, logicalDimension, component) {
 	return inline && (/var\(/i.test(inline) ? style.getPropertyValue(dimension) : inline);
 }
 
+// A source name can run to several lines once its live ellipsis is gone.
+// The parent elements get their styles after their children. Let just the
+// boxes between the label and its button grow to accommodate the full name.
+function fitReferenceName(source, citation, context) {
+	for (let box = source.parentElement; box && citation.contains(box); box = box.parentElement) {
+		const layout = { ...context.layoutStyles.get(box), height: "auto", "max-height": "none", "min-width": "0" };
+		if (box == citation) {
+			layout["min-height"] = getStyle(box, context).height;
+		}
+		context.layoutStyles.set(box, layout);
+	}
+}
+
 function appearance(source, target, context, math, citation, control, insideControl, code) {
 	const style = getStyle(source, context), properties = new Map();
 	addProperties(properties, style, TEXT);
@@ -340,8 +354,9 @@ function appearance(source, target, context, math, citation, control, insideCont
 		addProperties(properties, style, ["min-height"]);
 	}
 	inlineMargins(properties, style, source);
+	const layout = context.layoutStyles.get(source);
+	rememberImageLayout(layout, target, style);
 	if (/flex|grid/.test(style.display)) {
-		rememberImageRow(target, style);
 		addProperties(properties, style, FLEX);
 		if (style.display.includes("grid")) {
 			addProperties(properties, style, ["grid-auto-flow", "grid-template-columns", "grid-template-rows", "justify-items"]);
@@ -451,21 +466,24 @@ function appearance(source, target, context, math, citation, control, insideCont
 		}
 		// A cropped reference can reveal the rest of its label on hover in
 		// the live chat. The saved button has no popup, so let its text wrap.
-		if ((source.matches("[data-d-truncate='true'],[data-d-clamp-lines='true']") ||
-			style.textOverflow == "ellipsis" || control == "promptLink") &&
-			(source.closest("[data-prompt-link-label],[data-prompt-link-href],[data-d-component='popover-trigger']") || context.entry.role == "user")) {
+		if ((source.matches("[data-d-truncate='true'],[data-d-clamp-lines='true'],[data-w-truncate='true'],[data-w-clamp-lines='true']") ||
+			style.textOverflow == "ellipsis" || control == "promptLink") && (citation || context.entry.role == "user")) {
 			properties.set("white-space", "normal");
 			properties.set("overflow-wrap", "anywhere");
 			properties.set("overflow", "visible");
+			properties.set("min-width", "0");
 			properties.set("height", "auto");
 			properties.set("max-height", "none");
 			properties.set("text-overflow", "clip");
+			if (citation) {
+				fitReferenceName(source, citation, context);
+			}
 		}
 	}
 	if (style.display == "list-item" && source.matches("[data-message-role]")) {
 		properties.set("display", "block"); // The transcript list itself supplies no message numbering.
 	}
-	for (const [name, value] of Object.entries(context.layoutStyles.get(source) || {})) {
+	for (const [name, value] of Object.entries(layout || {})) {
 		properties.set(name, value);
 	}
 	target.classList.add(ruleClass(context.state, cssText(properties)));
@@ -496,21 +514,22 @@ function allowedURL(value, base, resource) {
 	} catch { /* Discard an invalid URL. */ }
 }
 
-function cleanAttributes(source, target, insideControl) {
+function cleanAttributes(source, target, insideControl, replyLink) {
 	for (const attr of Array.from(target.attributes)) {
 		const name = attr.name.toLowerCase();
 		// All visual style comes from the resolved rules. Never copy page-authored CSS, event
 		// handlers, iframe sources, form submissions, download tracking or editable state.
 		if (name == "style" || name == "class" || name.startsWith("on") || name == "accesskey" ||
-			insideControl && (["target", "download", "for", "command", "commandfor", "popovertargetaction", "aria-controls", "aria-expanded", "aria-pressed"].includes(name) ||
-				source.matches("a,area") && ["href", "xlink:href"].includes(name)) ||
+			(insideControl || replyLink) && (["download", "for", "command", "commandfor", "popovertargetaction", "aria-controls", "aria-expanded", "aria-pressed", "aria-haspopup"].includes(name) ||
+				!replyLink && (name == "target" || source.matches("a,area") && ["href", "xlink:href"].includes(name))) ||
 			["autofocus", "autoplay", "contenteditable", "form", "action", "formaction", "srcdoc", "srcset", "ping", "tabindex", "nonce", "is", "popovertarget", "aria-busy", "xml:base"].includes(name) ||
 			(name.startsWith("data-") && !/^(data-testid|data-message-id|data-message-author-role|data-user-message-bubble|data-assistant-markdown|data-response-body)$/.test(name))) {
 			target.removeAttributeNode(attr);
 		} else if (["href", "xlink:href", "src", "poster", "background"].includes(name)) {
 			const resource = !source.matches("a,area");
 			const value = attr.value.trim();
-			const url = value.startsWith("#") ? value : allowedURL(value, source.baseURI, resource);
+			// Resolving an empty address would invent a link to the conversation.
+			const url = value.startsWith("#") ? value : value && allowedURL(value, source.baseURI, resource);
 			if (url) {
 				attr.value = url;
 			} else {
@@ -559,10 +578,14 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		return;
 	}
 	const prompt = context.entry.role == "user";
-	const control = controlKind(source) || (prompt && isPromptLink(source) ? "promptLink" : undefined);
+	let control = controlKind(source) || (prompt && isPromptLink(source) ? "promptLink" : undefined);
+	const replyLink = source.localName == "a" && context.entry.role == "assistant" && (insideControl || control) && isReplyLink(source, context.turn);
+	if (replyLink) {
+		control = undefined;
+	}
 	insideControl ||= !!control;
 	const math = insideMath || source.matches("math,.katex,.katex-display");
-	const citation = insideCitation || source.matches(CITATION_PILL);
+	const citation = insideCitation || (source.matches(CITATION_PILL) || control && isReferenceButton(source) ? source : null);
 	// ChatGPT can hide a visible prompt URL or divider from screen readers.
 	// The display and visibility checks below still exclude hidden content.
 	if (!prompt && source.getAttribute("aria-hidden") == "true" && !insideControl && !math && !source.matches(DIVIDER) &&
@@ -580,10 +603,14 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 	if (!definition && (style.display == "none" || style.visibility != "visible")) {
 		return;
 	}
-	const target = control ? staticControl(source, archive, control == "group") :
+	// ChatGPT inserts divs into inline source buttons after parsing a paragraph.
+	// Reading the same HTML from disk would close the paragraph at the first
+	// div. A span accepts the original flex layout without splitting the text.
+	const inlineBox = source.localName == "div" && (citation || insideControl && source.closest("p"));
+	const target = control || inlineBox ? staticControl(source, archive, control == "group" && !inlineBox) :
 		source.localName == "article" ? archive.createElement("div") : archive.importNode(source, false);
 	if (!control) {
-		cleanAttributes(source, target, insideControl);
+		cleanAttributes(source, target, insideControl, replyLink);
 	}
 	if (source.matches("video[controls],audio[controls]")) {
 		target.inert = true;
@@ -633,18 +660,21 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		} else {
 			stageImage(source, target, context);
 		}
-	} else if (source.matches("svg[aria-busy='true'],svg[data-state='loading']") &&
-		(isReferenceIcon(source) || isSvgIcon(source)) && !svgHasDrawing(source)) {
-		// Treat an empty loading symbol like a missing favicon, even inside a large source button.
+	} else if (source.localName == "svg" && (isReferenceIcon(source) ||
+		source.matches("[aria-busy='true'],[data-state='loading']") && isSvgIcon(source)) && !svgHasDrawing(source)) {
+		// Some empty reference icons have no explicit loading indicator.
 		copyIcon(source, target, context);
 	} else if (source.matches("use,image") && source.ownerSVGElement &&
 		(isReferenceIcon(source) || isSvgIcon(source.ownerSVGElement))) {
 		copyIcon(source, target, context);
 	} else if (source.matches("input[type='image']") && target.firstElementChild) {
 		copyIcon(source, target.firstElementChild, context);
-	} else if (source.matches("div,span") && source.matches(FAVICON) && !target.querySelector("img,svg,canvas") && !target.textContent.trim()) {
+	} else if (isEmptyReferenceIcon(source, target)) {
 		// ChatGPT can leave an empty favicon box when the request fails.
 		copyIcon(source, target, context);
+	}
+	if (source.localName == "svg" && !math && !source.ownerSVGElement && isSvgIcon(source)) {
+		rememberIconDrawing(target);
 	}
 	appearance(source, target, context, math, citation, control, insideControl, code);
 	return target;

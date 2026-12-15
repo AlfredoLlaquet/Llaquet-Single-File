@@ -70,9 +70,27 @@ export function copyTabIcon(doc, archive, signal) {
 	return tab;
 }
 
-export function copyIcon(source, target, { archive, signal }) {
+// In older citations the image floats over an empty, rounded box. When
+// the size comes from a stylesheet, copying the image alone leaves the
+// box with no width and can clip the entire icon.
+function keepIconBox(source, { styles, layoutStyles }) {
+	const box = source.parentElement;
+	if (!box?.matches("span,div") || box.childElementCount != 1 || box.textContent.trim() || styles.get(source)?.position != "absolute") {
+		return;
+	}
+	const style = styles.get(box);
+	if (style && ["relative", "absolute"].includes(style.position) && parseFloat(style.width) > 0 && parseFloat(style.height) > 0) {
+		layoutStyles.set(box, { width: style.width, height: style.height, ...layoutStyles.get(box) });
+	}
+}
+
+export function copyIcon(source, target, context) {
+	const { archive, signal } = context;
 	const state = ICONS.get(archive);
 	const image = target.localName == "img";
+	if (image) {
+		keepIconBox(source, context);
+	}
 	const src = image ? source.currentSrc || source.getAttribute("data-src") || source.getAttribute("src") :
 		source.getAttribute("href") || source.getAttribute("xlink:href");
 	const url = imageURL(src, source.baseURI);
@@ -152,7 +170,7 @@ function removeIcon(target) {
 	// at the label, a neighboring graphic or the button itself.
 	let box = target.parentElement;
 	target.remove();
-	while (box && box.matches("span,div,g,svg") && !box.hasAttribute("data-chatgpt-control") &&
+	while (box && box.matches("span,div,picture,g,svg") && !box.hasAttribute("data-chatgpt-control") &&
 		!box.childElementCount && !box.textContent.trim()) {
 		const parent = box.parentElement;
 		box.remove();

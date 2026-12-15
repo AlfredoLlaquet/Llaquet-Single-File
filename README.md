@@ -22,6 +22,7 @@ Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleF
     - [Loading an extracted checkout](#loading-an-extracted-checkout)
     - [Building from source](#building-from-source)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.47.0.9](#version-14709)
     - [Version 1.47.0.8](#version-14708)
     - [Version 1.47.0.7](#version-14707)
     - [Version 1.47.0.6](#version-14706)
@@ -57,7 +58,7 @@ You’ll find **Llaquetian Get Single File** in Firefox’s **Extensions** menu.
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.47.0.8** keeps the buttons in place as the save panel changes size. It removes the extra gray space that could appear beneath a picture. If a thumbnail is missing, its description can use the full width of the reply.
+**Version 1.47.0.9** removes extra gray space around photographs, keeps source names in their paragraphs and preserves links in replies when ChatGPT wraps them in preview buttons. A missing website icon no longer puts “Picture unavailable” beside the source name. Conversations with many repeated icons take up less space.
 
 Versions before 1.47.0.5 could silently leave out the beginning of a conversation when ChatGPT failed to load older messages. They could also misalign columns in plain-text tables.
 
@@ -67,7 +68,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.8.zip?raw=true
+[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.9.zip?raw=true
 
 ## Save a conversation
 
@@ -90,7 +91,9 @@ A note about message order can mean two things. Firefox may never have shown eno
 
 The file contains the displayed exchange in reading order. It follows the chat's light or dark appearance, message alignment and spacing, typography, and prompt bubbles. Headings, code blocks, lists, tables, links and images within replies retain their place. Opening the file in a different-sized window can change where lines wrap. Its browser tab uses the conversation title and, when available, the site icon. Screen readers can identify each speaker without adding extra headings to the chat.
 
-You can read, search and copy web addresses and link labels in your messages. Clicking them in the saved page does nothing. Ordinary links in replies still work. The saved page keeps the names of sources even when their icons are missing. Reference buttons and controls such as **Copy**, **Edit** and **Read aloud** keep their appearance without performing any action.
+You can read, search and copy web addresses and link labels in your messages. Clicking them in the saved page does nothing. Ordinary links in replies still open their destinations. If ChatGPT shows only a button that opens a list of sources, the saved page shows the source name and any count of additional sources. The list cannot open offline. Controls such as **Copy**, **Edit** and **Read aloud** keep their appearance without performing any action.
+
+A website icon may be missing beside a source name. The extension leaves the name in place and counts the missing icon in the warning panel. A missing photograph gets a short notice where the picture would have appeared. The text beside the missing photograph can use the full width of the reply.
 
 Plain-text tables and code blocks keep their fixed-width lettering, spaces, tabs and line breaks. When word wrap is off, scroll sideways within a wide block to see the rest of each line.
 
@@ -173,7 +176,11 @@ Each image or drawing gets up to 20 seconds of active waiting across all visits 
 
 The panel counts only detected SVG visualizations. ChatGPT does not supply a reliable total. A graphic that ChatGPT never inserts or signals while its message is visible can escape detection.
 
-ChatGPT can stretch an invisible button over a picture so you can click anywhere on the picture to open it. In a saved page, that button and a layer of shading could each take up as much space below the picture as the picture itself. The collector checks which layers cover the frame, drops empty ones and keeps visible labels over the picture. The picture sets the height of the frame as the window changes size.
+ChatGPT can stretch an invisible button over a picture so you can click anywhere to open it. A photo credit may cover only one corner. The collector measures each of these elements separately while the photo is visible. It discards empty controls and positions the credit over the same corner. The photo sets the size of its frame. Captions keep their own space below it.
+
+ChatGPT can insert a source badge into a paragraph after Firefox has loaded the page. A block element inside the badge can cause Firefox to end the paragraph early when it reads the saved HTML. The extension uses inline elements for these boxes and copies their visual styles. Long source names can wrap so you can read them without opening a preview.
+
+The extension stores the shapes of repeated, identical SVG icons once when doing so saves space. Each visible icon keeps its size, colors and accessible label. Its drawing comes from the same HTML document, so Firefox can display it offline. The collector leaves formulas, visualizations and drawings with their own labels or complex effects intact.
 
 An explicit deletion label or a failed generated thumbnail is saved as text. Firefox can preserve available generated images from the same gallery while it is still mounted. Image load and error events cause the affected message to be read again, even if its text and HTML attributes stayed the same.
 
@@ -183,7 +190,7 @@ Firefox downloads pages to your computer by default. You can choose a different 
 
 ### Build, verification, and maintenance
 
-Fork version **1.47.0.8** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.8`. Firefox loads the checked-in runtime from `lib/`.
+Fork version **1.47.0.9** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.8`. Firefox loads the checked-in runtime from `lib/`.
 
 This distribution is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build of this fork. [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -193,7 +200,7 @@ The GitHub project ZIP includes the built extension inside a top-level folder. A
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.8.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.9.zip?raw=true).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -215,12 +222,23 @@ python3 test/firefox-chatgpt-fixed-width.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-order.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-debug.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-controls.py singlefile-extension-firefox.zip
+python3 test/firefox-chatgpt-references.py singlefile-extension-firefox.zip
+python3 test/firefox-chatgpt-shared-icons.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-media.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-image-layout.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.47.0.9
+
+The tests use local conversations and open the downloaded HTML in Firefox with networking disabled. They compare the same pages in light and dark themes at window widths of 500, 900 and 1,366 pixels.
+
+- The [picture tests](test/firefox-chatgpt-image-layout.py) reproduce a 360-pixel photograph in a 774-pixel frame and a 457-pixel landscape in a 520-pixel frame. They measure all four edges, the position of a linked credit and the space available when a picture is missing.
+- The [website icon tests](test/firefox-chatgpt-tab-icon.py) check ten compact sources with one available icon. The nine missing icons must leave their names in place without delaying the save.
+- The [reference tests](test/firefox-chatgpt-references.py) check 52 link destinations, 88 source badges and a long source name. They also check that the reader’s own web addresses remain ordinary text.
+- The [icon tests](test/firefox-chatgpt-shared-icons.py) save 1,003 icons drawn from 18 designs. They check the space saved, the names and dimensions of the icons and the colors Firefox actually paints.
 
 #### Version 1.47.0.8
 

@@ -1,4 +1,4 @@
-"""Open Firefox captures offline and verify tab icons, citations and all eight messages."""
+"""Open Firefox captures offline and verify tab icons, source buttons and illustrations."""
 
 import base64
 import html
@@ -11,6 +11,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
 debug = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt-debug.py")))
+watch_panel = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt-media.py")))["watch_panel"]
 common = debug["common"]
 MESSAGES = ["Reference to example instructions"] + [f"Message {n}" for n in range(2, 9)]
 ICON = '<link rel="icon" href="tab.png" sizes="48x48" type="image/png">'
@@ -39,6 +40,12 @@ def conversation(icons, icon_origin, references=False):
         if references and n == 3:
             content = (f'<button data-prompt-link-label="{label}"><span id="empty-icon" data-d-component="favicon" '
                        f'style="width:12px;height:12px"></span>{label}</button>')
+        if references and n == 5:
+            content = (f'<button aria-label="{label}, https://books.example/">'
+                       '<span id="nested-empty" data-w-component="favicon"><span role="img"></span></span>'
+                       '<span id="absent-image" data-d-component="image"></span>'
+                       '<svg id="empty-vector" width="160" height="48"></svg>'
+                       f'<img id="missing-address" alt="" width="160" height="48">{label}</button>')
         if references and n in (2, 4, 6):
             # The live popover identifies a favicon without naming its provider.
             # The oversized SVG and PNG must also stay out of the picture and chart counts.
@@ -56,17 +63,74 @@ def conversation(icons, icon_origin, references=False):
                        f'<span data-d-component="text" data-d-truncate="true">{label}</span></span></span></span>')
         rows.append(f'<section data-testid="conversation-turn-{n}" data-turn="{role}"><p>{content}</p></section>')
     return ('<!doctype html><meta charset="utf-8"><base href="/site/"><title>Eight messages</title>' +
-            icons + '<p id="menu-target">Test debug mode</p><main>' + ''.join(rows) + '''</main>
-            <script>
-            window.waitedForMedia = false;
-            setInterval(() => {
-                const panel = document.querySelector("singlefile-conversation-progress")?.shadowRoot;
-                if (panel) {
-                    window.waitedForMedia ||= [...panel.querySelectorAll("button")].some(b => b.textContent == "Skip" && !b.hidden)
-                        || !!panel.querySelector("[data-visualizations]:not([hidden])");
-                }
-            }, 20);
-            </script>''')
+            icons + '<p id="menu-target">Test debug mode</p><main>' + ''.join(rows) + '</main>')
+
+
+def compact_sources(theme):
+    # These older citations carry no badge, favicon or presentation markers.
+    # Three references share one missing icon. Each has its own place in the reply.
+    rows = []
+    for number in range(1, 11):
+        source = 2 if number in (3, 4) else number
+        url = "/site/tab.png" if number == 10 else f"/missing-{source}.png"
+        count = '<span aria-hidden="true">+1</span>' if number in (1, 5, 6, 8) else ""
+        tag = "span" if number == 5 else "button"
+        role = ' role="button"' if number == 5 else ""
+        rows.append(f'<p>Chapter {number} <{tag}{role} id="source-{number}" '
+                    f'aria-label="Press {source}: Chapter {number}, https://press{source}.example/story">'
+                    '<span><span class="group">'
+                    f'<span id="box-{number}" class="icon"><img alt="" decoding="async" draggable="false" '
+                    f'referrerpolicy="no-referrer" src="{url}"></span>'
+                    f'<span>Press {source}</span></span>{count}</span></{tag}></p>')
+    return f"""<!doctype html><meta charset="utf-8"><title>Chapter sources</title>
+        <style>
+        body {{color-scheme:{theme}; background:Canvas; color:CanvasText}}
+        button,[role=button] {{border-radius:12px; height:18px; border:0; font-size:9px}}
+        button,[role=button],button > span,[role=button] > span,.group {{display:inline-flex; align-items:center; gap:4px}}
+        .icon {{position:relative; border-radius:9999px; overflow:hidden; width:12px; height:12px; flex:none}}
+        .icon img {{position:absolute; inset:0; width:12px; height:12px}}
+        </style>
+        <main><section data-testid="conversation-turn-1" data-turn="assistant">{''.join(rows)}</section></main>"""
+
+
+def verify_compact_sources(driver, extension_id, fixture, origin, downloads):
+    for theme in ("light", "dark"):
+        fixture.write_text(compact_sources(theme))
+        driver.get(origin + common["CHAT"] + "?sources=" + theme)
+        watch_panel(driver, False)
+        files = set(downloads.glob("*.html"))
+        common["click_toolbar"](driver, extension_id)
+        wait = WebDriverWait(driver, 30)
+        saved = common["wait_for_file"](driver, downloads, files, wait, "compact references")
+        wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, "singlefile-conversation-progress"))
+        report = driver.execute_script("""
+            const panel = document.querySelector("singlefile-conversation-summary")?.shadowRoot;
+            return {waited: "started" in mediaProbe, charts: mediaProbe.counts,
+                    warnings: [...panel?.querySelectorAll("li") || []].map(item => item.textContent)};
+        """)
+        with driver.context("chrome"):
+            driver.execute_script("Services.io.offline = true")
+        try:
+            driver.get(saved.as_uri())
+            text = driver.find_element(By.TAG_NAME, "article").get_attribute("textContent")
+            assert "unavailable" not in text, (theme, text.count("Picture unavailable"), report)
+            assert report == {"waited": False, "charts": [], "warnings": ["9 icons failed to load."]}, (theme, report)
+            assert not driver.find_elements(By.CSS_SELECTOR, "footer[data-capture-warnings]")
+            assert [box.get_attribute("id") for box in driver.find_elements(By.CSS_SELECTOR, "[id^=box-]")] == ["box-10"]
+            names = driver.execute_script('return [...document.querySelectorAll("[id^=source-]")].map(b => b.textContent)')
+            assert names == ["Press 1+1", "Press 2", "Press 2", "Press 2", "Press 5+1", "Press 6+1",
+                             "Press 7", "Press 8+1", "Press 9", "Press 10"], names
+            for width in (500, 900, 1366):
+                driver.set_window_size(width, 850)
+                assert driver.execute_script("""
+                    const box = document.getElementById("box-10"), image = box.querySelector("img");
+                    return image.complete && image.naturalWidth && image.currentSrc.startsWith("data:image/") &&
+                        [box, image].every(node => node.offsetWidth === 12 && node.offsetHeight === 12);
+                """), (theme, width)
+        finally:
+            with driver.context("chrome"):
+                driver.execute_script("Services.io.offline = false")
+        print("PASS", theme, "theme with ten source names, one visible icon and nine missing icons without a wait", flush=True)
 
 
 def main():
@@ -85,6 +149,7 @@ def main():
             extension_id = driver.install_web_extension(str(package), permanent=False).id
             origin = f"https://chatgpt.com:{server.server_port}"
             icon_origin = f"https://chatgpt.com:{icons.server_port}"
+            verify_compact_sources(driver, extension_id, fixture, origin, downloads)
             previous_settings = {}
             icon_disabled = {"saveFavicon": False}
             images_blocked = {"blockImages": True}
@@ -110,6 +175,7 @@ def main():
                 references = name == "reference buttons"
                 fixture.write_text(conversation(declarations, icon_origin, references))
                 driver.get(origin + common["CHAT"] + f"?case={number}")
+                watch_panel(driver, False)
                 files = set(downloads.glob("*.html"))
                 if name == "ordinary conversation save":
                     common["click_toolbar"](driver, extension_id)
@@ -131,9 +197,10 @@ def main():
                 if name in ("ordinary conversation save", "unavailable icon", "reference buttons", "images blocked"):
                     report = driver.execute_script("""
                         const root = document.querySelector("singlefile-conversation-summary")?.shadowRoot;
-                        return {waited: window.waitedForMedia, messages: [...root?.querySelectorAll('li') || []].map(li => li.textContent)};
+                        return {waited: "started" in mediaProbe || !!mediaProbe.counts.length,
+                                messages: [...root?.querySelectorAll('li') || []].map(li => li.textContent)};
                     """)
-                    missing = {"ordinary conversation save": 3, "unavailable icon": 4, "reference buttons": 3, "images blocked": 0}[name]
+                    missing = {"ordinary conversation save": 3, "unavailable icon": 4, "reference buttons": 7, "images blocked": 0}[name]
                     assert not report["waited"], (name, report)
                     assert report["messages"] == ([f"{missing} icons failed to load."] if missing else []), (name, report)
                 with driver.context("chrome"):
@@ -151,7 +218,8 @@ def main():
                     expected_messages = MESSAGES.copy()
                     if references:
                         expected_messages[1] = "Cloudflare Pages docs"
-                        assert not driver.find_elements(By.CSS_SELECTOR, "#favicon-2,#empty-icon"), "A missing icon left its box behind."
+                        assert not driver.find_elements(By.CSS_SELECTOR, "#favicon-2,#empty-icon,#nested-empty," +
+                                                        "#absent-image,#empty-vector,#missing-address"), "A missing icon left its box behind."
                         assert driver.find_element(By.ID, "icon-4").tag_name == "svg"
                         driver.find_element(By.ID, "button-2").click()
                         assert not driver.execute_script("return window.activated || !!document.activeElement.closest('article')")
