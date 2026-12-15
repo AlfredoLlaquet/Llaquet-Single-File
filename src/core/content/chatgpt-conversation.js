@@ -381,8 +381,10 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 				numberedTurn: item.ordinal, turnId: item.turnId, messageId: item.messageId, position: item.position, followingMessages: Array.from(item.next),
 				savedHTML: item.article.outerHTML })) });
 	}
-	function reportVisuals() {
+	function reportVisuals({ captured = 0, detected = 0 } = {}) {
 		const counts = visuals.counts();
+		counts.captured += captured;
+		counts.detected += detected;
 		if (counts.captured != reportedVisuals?.captured || counts.detected != reportedVisuals?.detected) {
 			reportedVisuals = counts;
 			onVisualProgress?.(counts.captured, counts.detected);
@@ -996,9 +998,9 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 			await warn("initial", "Some messages visible before scrolling could not be collected.");
 		}
 		const ordered = await orderedMessages(records, ordinals, warn, debug);
-		const totals = { images: 0, deleted: 0, skippedImages: 0, visualizations: 0, skippedVisualizations: 0, graphics: 0, skippedGraphics: 0 };
+		const totals = { icons: 0, captured: 0, detected: 0, images: 0, deleted: 0, skippedImages: 0, visualizations: 0, skippedVisualizations: 0, graphics: 0, skippedGraphics: 0 };
 		for (const record of ordered) {
-			const images = finishImages(record);
+			const images = finishImages(record, totals);
 			const drawings = visuals.finish(record);
 			totals.images += images.failed + (drawings.imageFailed || 0);
 			totals.deleted += images.deleted;
@@ -1030,12 +1032,12 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 				" still loading. The archive keeps the available content.");
 		}
 		appendWarnings(archive, Array.from(warnings.values()), warnings.get("history"));
-		totals.icons = finishCitationIcons(archive) + (tabIconReady?.missing ? 1 : 0);
+		totals.icons += finishCitationIcons(archive) + (tabIconReady?.missing ? 1 : 0);
 		const hasTabIcon = !!tabIconReady?.ready;
 		panel.push(...mediaWarnings(totals, panel.length));
 		signal?.throwIfAborted();
 		return { content: "<!DOCTYPE html>\n" + archive.documentElement.outerHTML, url: url.href, turnCount: ordered.length,
-			warnings: panel, visualizationCounts: reportVisuals(), hasTabIcon };
+			warnings: panel, visualizationCounts: reportVisuals(totals), hasTabIcon };
 	} catch (error) {
 		await debug?.error(error, "Reading the conversation");
 		throw error;

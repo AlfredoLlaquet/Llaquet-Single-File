@@ -3,6 +3,23 @@
 // The collector supplies a clock that stops during pauses and diagnostic stops.
 export const WAIT_LIMIT = 20000;
 
+export function isSvg(node) {
+	if (node.localName == "svg") {
+		return true;
+	}
+	if (node.localName == "img") {
+		const source = node.currentSrc || node.getAttribute("data-src") || node.getAttribute("src") || "";
+		// A raster image can link to an SVG in its query string, or vice versa.
+		return /^image\/svg\+xml\b/i.test(node.getAttribute?.("data-mime-type") || node.getAttribute?.("type") || "") ||
+			/^data:image\/svg\+xml(?:;|,)/i.test(source) || /^[^?#]*\.svgz?(?:[?#]|$)/i.test(source);
+	}
+	return false;
+}
+
+export function visualizationSize({ width, height }) {
+	return Math.max(width, height) >= 96 && Math.min(width, height) >= 36;
+}
+
 export function mediaWaits(win, now, signal, onWait) {
 	const items = new Map(), pending = new Set();
 	let pass = 0, visible, visibleKind, visibleLabel;

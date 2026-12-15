@@ -50,6 +50,9 @@ def conversation(case):
                   f'<p id="request">Compare <a href="{address}">{address}</a> with '
                   + reference("Coast survey", drawing(120, 50)) + '.</p>')
         content = "".join(drawing(*size) for size in ICONS + VISUALIZATIONS)
+        # No filename or suffix tells Firefox the format of these two images.
+        content += ('<img src="/drawing" width="100" height="50" alt="Survey area">'
+                    '<img src="/drawing" width="18" height="18" alt="Coast marker">')
         # Neither an empty rectangle nor a large gap between paragraphs is a chart.
         content += ('<div style="width:290px;height:80px"></div>'
                     '<p>High tide</p><p style="margin-top:100px">Low tide</p>')
@@ -63,7 +66,8 @@ def conversation(case):
                    '<img src="/missing.png" alt="Cliff path" width="520" height="320"></div>'
                    '<div data-image-status="deleted">Image deleted</div>'
                    '<img src="/missing-small.png" alt="Tiny buoy" width="12" height="12">'
-                   + reference("Tide tables", pending_icon))
+                   + reference("Tide tables", pending_icon)
+                   + reference("Port authority", '<svg aria-busy="true" width="160" height="80"></svg>'))
     elif case == "skip-image":
         content = pending_image("Cliff path")
     elif case == "skip-visualization":
@@ -171,10 +175,10 @@ def capture(driver, extension_id, url, downloads, case):
         assert "started" not in panel, (case, panel)
     if case == "boundaries":
         assert not panel["summary"], panel
-        assert panel["counts"] and "3 of 3" in panel["counts"][-1], panel
+        assert panel["counts"] and "4 of 4" in panel["counts"][-1], panel
     else:
         expected = {
-            "missing": ["3 icons and 2 images failed to load.", "ChatGPT marked 1 image as deleted."],
+            "missing": ["4 icons and 2 images failed to load.", "ChatGPT marked 1 image as deleted."],
             "skip-image": ["You skipped 1 image."],
             "skip-visualization": ["You skipped 1 visualization."],
             "deadline": ["2 images and 1 visualization failed to load."],
@@ -215,12 +219,13 @@ def verify_offline(reader, saved, case):
             };
         """)
         assert not graphics["active"] and graphics["upload"] == 720 and graphics["icon"] == 120, graphics
-        assert graphics["drawings"] == [list(pair) for pair in ICONS + VISUALIZATIONS], graphics
+        assert graphics["drawings"] == [list(pair) for pair in ICONS + VISUALIZATIONS] + [[100, 50], [18, 18]], graphics
     else:
         assert 0 < result["gap"] < 110, (case, result)
         if case == "missing":
             assert result["text"][0] == "Coast survey and Weather service", result
-            for label in ("Image deleted", "Tiny buoy", "Tide tables"):
+            assert not reader.execute_script("return !!document.querySelector('article svg,article img')"), result
+            for label in ("Image deleted", "Tiny buoy", "Tide tables", "Port authority"):
                 assert result["text"][1].count(label) == 1, result
         if case != "skip-visualization":
             assert result["text"][1].count("Cliff path") == 1, result
@@ -252,6 +257,9 @@ def main():
                 reader.execute_script("Services.io.offline = true")
             extension_id = driver.install_web_extension(str(package), permanent=False).id
             url = f"https://chatgpt.com:{server.server_port}" + common["CHAT"]
+            server.resources["/drawing"] = ("image/svg+xml", (
+                b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">'
+                b'<rect width="100" height="50" fill="navy"/></svg>'))
             for case in sys.argv[2:] or CASES:
                 fixture.write_text(conversation(case), encoding="utf-8")
                 saved, elapsed = capture(driver, extension_id, url, downloads, case)

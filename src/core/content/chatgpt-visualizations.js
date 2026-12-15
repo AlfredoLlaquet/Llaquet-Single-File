@@ -3,6 +3,7 @@
 // Frames and canvases can contain other useful artwork. Preserve those too.
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { collapseEmptyFrame, FILE_TILE } from "./chatgpt-attachments.js";
+import { isSvg, visualizationSize } from "./chatgpt-media.js";
 import { generatedImageTile } from "./chatgpt-generated-images.js";
 
 const ANCHOR = "[data-visualization-frame-anchor]";
@@ -24,29 +25,12 @@ const PENDING = "[data-response-widget-pending]";
 const EXPLICIT = [ANCHOR, PENDING, "[data-internal-render-app-block-state='pending']", "[data-testid='inline-visualization']"].join(",");
 const TARGETS = [EXPLICIT, "svg", "img", "iframe", "canvas", "[data-wide-markdown-block-kind='visualization']"].join(",");
 
-function isSvg(node) {
-	if (node.localName == "svg") {
-		return true;
-	}
-	if (node.localName == "img") {
-		const source = node.currentSrc || node.getAttribute("data-src") || node.getAttribute("src") || "";
-		// A raster image can link to an SVG in its query string, or vice versa.
-		return /^data:image\/svg\+xml(?:;|,)/i.test(source) || /^[^?#]*\.svgz?(?:[?#]|$)/i.test(source);
-	}
-	return false;
-}
-
-function visualizationSize(node) {
-	const { width, height } = node.getBoundingClientRect();
-	return Math.max(width, height) >= 96 && Math.min(width, height) >= 36;
-}
-
 export function isVisualizationSvg(node) {
-	return isSvg(node) && !isReferenceIcon(node) && visualizationSize(node);
+	return isSvg(node) && !isReferenceIcon(node) && visualizationSize(node.getBoundingClientRect());
 }
 
 export function isSvgIcon(node) {
-	return isSvg(node) && (isReferenceIcon(node) || !visualizationSize(node));
+	return isSvg(node) && (isReferenceIcon(node) || !visualizationSize(node.getBoundingClientRect()));
 }
 
 export function svgHasDrawing(node) {

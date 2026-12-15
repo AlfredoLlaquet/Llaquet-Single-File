@@ -179,7 +179,15 @@ On the downloaded HTML, check the first and last messages, a message from the mi
 
 Firefox 162.0 with a fresh profile reproduced two missing reference icons counted as attachments on version 1.47.0.6. A development build of 1.47.0.7 saved the same example in 2.9 seconds instead of 17.5 seconds. The media tests also replaced three pending items after ten seconds. The measured wait ended at the original 20-second deadline. Firefox reopened the files offline. Ten simulated history cases covered a persistent notice, successful and repeated recovery, a disappearing banner, an unrelated quotation, a busy button, missing and ambiguous controls, Skip and a debug save.
 
-Development checkpoint. The code, build output, updated instructions and automated tests are on development. The public download links still serve the previous package. Finish the full Firefox checks, including the 30 delayed graphics and six separate frames, and run all three groups of the pinned functional suite. Resolve failures before packaging. Rebuild both keyless ZIPs, update the versioned download links and copies, record the test results and checksums here and verify the downloads before fast-forwarding main. Check GitHub for a push workflow and record any run number as soon as available.
+Two delayed drawings appeared only after Firefox showed at least 65 percent of each one. The collector now scrolls a loading marker into view before waiting. A frame with a hidden body also supplied a blank still. The renderer now checks the visibility of the body before treating its background as artwork. The 30 delayed graphics and all six separately mounted graphics passed the offline comparisons. GitHub reported no push workflow for `919b7ba`.
+
+An image address can lack a filename, particularly when ChatGPT creates a temporary address. `chatgpt-attachments.js` retains the displayed dimensions while it has access to the picture and checks the format returned by the server. Firefox recognized a 100 × 50 visualization and an 18 × 18 icon at the same address. `chatgpt-appearance.js` also removes an empty, busy SVG from a reference button while retaining the source label.
+
+The first sixteen scrolling and recovery cases passed, including 120 messages, missing turns, empty messages, late updates and a reversed list. The 500-message test kept all 500 in order with at most six mounted at once. The pinned Firefox suite passed all 256 checks in three groups of 77, 90 and 89. The later format checks passed separately, including four missing icons and two missing images in one warning.
+
+Firefox also saved all 500 messages from the reversed list in order with at most eight mounted at once.
+
+Verification checkpoint. Build both keyless ZIPs with the current README links, run the packaged Firefox tests, verify the checksums and publish the versioned downloads with their unversioned copies. Record any GitHub workflow run number as soon as available. Check both downloads again before fast-forwarding main.
 
 ### Tables and citation icons in version 1.47.0.6, December 14, 2026
 
@@ -403,7 +411,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `.github/FUNDING.yml` | Upstream funding links recognized by GitHub. |
 | `.github/ISSUE_TEMPLATE/bug_report.md` | GitHub template for reporting a reproducible defect. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | GitHub template for proposing a feature. |
-| `.github/workflows/ci.yml` | Installs dependencies, lints, tests, builds, and checks committed output and package invariants. Uses the packaged Firefox add-on to test earlier-message recovery, fixed-width text, message order, debug reports, optional tab icons, inactive message controls, delayed graphics, detached frames, fading pictures within replies, missing images, the size and color of HTML chart bars, archived colors and the painted thickness of dividers. Runs the pinned upstream functional suite with the fork’s archive identity assertion. |
+| `.github/workflows/ci.yml` | Installs dependencies, lints, tests, builds, and checks committed output and package invariants. Uses the packaged Firefox add-on to test earlier-message recovery, fixed-width text, message order, debug reports, optional tab icons, inactive message controls, Skip, simultaneous 20-second waits, attachments, deletions, delayed graphics, detached frames, fading pictures within replies, missing images, the size and color of HTML chart bars, archived colors and the painted thickness of dividers. Runs the pinned upstream functional suite with the fork’s archive identity assertion. |
 | `.github/workflows/publish.yml` | Inherited Firefox publishing workflow with credential checks, validation and store-submission steps. |
 
 ### Firefox translations
@@ -441,7 +449,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/content/content.js` | Handles save and capture messages in the top-level tab, gathers capture input, applies the profile’s tab-icon and image settings to a conversation save, calls SingleFile and handles progress or cancellation. |
 | `src/core/content/chatgpt-debug.js` | Freezes each diagnostic report, collects readable live documents, preserves both messages when identifiers overlap, records the observed views, and distinguishes resizes from other changes during a pause. |
 | `src/core/content/chatgpt-conversation.js` | Recognizes chats, collects messages in reading order, checks earlier history, coordinates media waits and prepares separate archive notes and panel warnings. |
-| `src/core/content/chatgpt-media.js` | Maintains active deadlines across message visits, cancels individual reads and formats the warning counts. |
+| `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits and formats the warning counts. |
 | `src/core/content/chatgpt-icons.js` | Reads tab and reference icons in the background, retains the available artwork and removes missing icons without waiting. |
 | `src/core/content/chatgpt-history.js` | Recognizes errors loading older messages, checks which Retry control belongs to the error and tracks recovery. |
 | `src/core/content/chatgpt-order.js` | Identifies individual messages, orders them from overlapping views and turn numbers, and determines which sections need another visit. |

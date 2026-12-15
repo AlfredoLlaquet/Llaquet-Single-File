@@ -4,7 +4,7 @@
 
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { deletedImage, generatedImageStatus, REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
-import { WAIT_LIMIT } from "./chatgpt-media.js";
+import { isSvg, visualizationSize, WAIT_LIMIT } from "./chatgpt-media.js";
 
 const IMAGE_TILE = "[class~='group/message-image'],[data-testid='image-thumbnail-static-wrapper']";
 const FILE_CARD = "[class~='group/file-tile'],[data-attachment-id],[data-file-id],[data-testid='attachment-card'],[data-testid='file-attachment']";
@@ -53,6 +53,9 @@ function findUploads(turn) {
 			continue;
 		}
 		const tile = source.closest(FILE_TILE), link = source.closest("a[href]");
+		if (isSvg(source) && (!tile || !visualizationSize(source.getBoundingClientRect()))) {
+			continue; // Copy this SVG with the surrounding text, including small file icons.
+		}
 		if (source.matches(IMAGE_TILE) && source.localName != "img") {
 			// A real upload has a tile even before its URL arrives. On failure ChatGPT replaces
 			// the spinner with a labeled status image. Keep the distinction without reading English UI text.
@@ -96,7 +99,7 @@ function findUploads(turn) {
 export async function readImageData(doc, url, label, { signal, cache, onStatus, onExcluded, maximumBytes = Infinity }) {
 	const win = doc.defaultView;
 	const response = await win.fetch(url, { signal, cache });
-	onStatus?.(response.status);
+	onStatus?.(response.status, response.ok && response.headers.get("Content-Type"));
 	if (response.status >= 500 || response.status == 408 || response.status == 429) {
 		throw new Error("The image server returned HTTP " + response.status);
 	}
@@ -222,7 +225,10 @@ function startRead(url, label, source, item, state) {
 				const data = await readImageData(doc, url, label, {
 					signal: item.signal, cache, maximumBytes: imageByteLimit,
 					onExcluded() { read.excluded = true; },
-					onStatus(status) { read.httpStatus = status; }
+					onStatus(status, type) {
+						read.httpStatus = status;
+						read.svg = /^image\/svg\+xml\b/i.test(type);
+					}
 				});
 				if (data && !item.stopped) {
 					read.data = data;
@@ -248,6 +254,12 @@ function stage(source, target, context, { label, preview, original, status, atta
 	}
 	const item = media.item(entry.key, "image", (attachment ? "upload/" : "picture/") + index);
 	const slot = { target, label, item, index, attachment, status, element: new WeakRef(source), reads: [] };
+	if (source.localName == "img" || source.localName == "a") {
+		// A temporary URL may disclose the format only in the response headers.
+		// Measure the live picture now, while Firefox can still see the message.
+		slot.large = visualizationSize(source.getBoundingClientRect());
+		slot.svg = isSvg(source);
+	}
 	imageSlots.push(slot);
 	// A picture with no URL yet can be the only content of the message.
 	target.setAttribute("data-chatgpt-image", "");
@@ -347,6 +359,10 @@ export function copyUserAttachments(turn, context, previous) {
 }
 
 function outcome(slot) {
+	const displayed = slot.reads.find(read => read.data || read.pending) || slot.reads[0];
+	if (slot.large !== undefined && (slot.svg || displayed?.svg || displayed?.data?.startsWith("data:image/svg+xml"))) {
+		slot.item.kind = slot.large ? "visualization" : "icon";
+	}
 	if (slot.item.skipped) {
 		return "skipped";
 	}
@@ -388,6 +404,10 @@ export function checkImageProgress(entry, record, view) {
 		const { item, index, attachment } = slot;
 		const element = slot.element.deref();
 		const result = outcome(slot);
+		if (item.kind == "icon") {
+			item.done();
+			continue;
+		}
 		if (result == "loading") {
 			const box = element?.closest(REPLY_IMAGE_COMPONENT + "," + FILE_TILE) || element || entry.node;
 			const rect = box.getBoundingClientRect();
@@ -422,8 +442,9 @@ function replacePicture(slot, result) {
 		note.href = address;
 	}
 	const reason = result == "skipped" ? "skipped" : result == "excluded" ? "omitted" : "unavailable";
+	const name = slot.item.kind == "visualization" ? "Visualization" : "Picture";
 	note.textContent = label && (slot.status || attachment && result == "failed") ? label :
-		label ? label + " (picture " + reason + ")" : "Picture " + reason;
+		label ? label + " (" + name.toLowerCase() + " " + reason + ")" : name + " " + reason;
 	note.style.cssText = "font-size:.9em;overflow-wrap:anywhere;opacity:.85";
 	collapseEmptyFrame(target);
 	target.replaceWith(note);
@@ -440,7 +461,7 @@ export function collapseEmptyFrame(target) {
 
 // Count the actual copies in the chosen messages, even after revisiting a
 // response or moving an attachment to the beginning of a prompt.
-export function finishImages(record) {
+export function finishImages(record, totals = {}) {
 	const counts = { failed: 0, deleted: 0, skipped: 0 };
 	record.missingReplyPictures = record.missingAttachments = 0;
 	for (const slot of record.imageSlots || []) {
@@ -451,13 +472,30 @@ export function finishImages(record) {
 		if (result == "loading") {
 			result = "failed";
 		}
+		const kind = slot.item.kind;
+		if (kind == "visualization" && result != "excluded") {
+			totals.detected++;
+			if (result == "saved") {
+				totals.captured++;
+			}
+		}
 		if (result == "saved" || slot.remote) {
 			slot.target.src = slot.data || slot.remote;
 			slot.target.removeAttribute("data-chatgpt-image");
 			continue;
 		}
+		if (kind == "icon") {
+			collapseEmptyFrame(slot.target);
+			slot.target.remove();
+			if (result != "excluded") {
+				totals.icons++;
+			}
+			continue;
+		}
 		replacePicture(slot, result);
-		if (result != "excluded") {
+		if (kind == "visualization" && (result == "failed" || result == "skipped")) {
+			totals[result == "failed" ? "visualizations" : "skippedVisualizations"]++;
+		} else if (result != "excluded") {
 			counts[result]++;
 			if (result == "failed") {
 				if (slot.attachment) {

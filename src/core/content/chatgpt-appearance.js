@@ -7,7 +7,7 @@ import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
 import { CONTROL, FAVICON, controlKind, isActionArea, isPromptLink, isReferenceIcon, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
 import { generatedImageStatus, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
 import { copyIcon, startIcons } from "./chatgpt-icons.js";
-import { isSvgIcon, nativeVisualization, visualizationMarker } from "./chatgpt-visualizations.js";
+import { isSvgIcon, nativeVisualization, svgHasDrawing, visualizationMarker } from "./chatgpt-visualizations.js";
 
 export { copyTabIcon, finishCitationIcons } from "./chatgpt-icons.js";
 
@@ -631,6 +631,10 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		} else {
 			stageImage(source, target, context);
 		}
+	} else if (source.matches("svg[aria-busy='true'],svg[data-state='loading']") &&
+		(isReferenceIcon(source) || isSvgIcon(source)) && !svgHasDrawing(source)) {
+		// Treat an empty loading symbol like a missing favicon, even inside a large source button.
+		copyIcon(source, target, context);
 	} else if (source.matches("use,image") && source.ownerSVGElement &&
 		(isReferenceIcon(source) || isSvgIcon(source.ownerSVGElement))) {
 		copyIcon(source, target, context);

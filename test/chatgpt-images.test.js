@@ -62,7 +62,7 @@ test("A remounted picture with no address can keep a matching earlier copy", () 
 	const state = { imageByteLimit: Infinity, attachmentData: new Map() };
 	const previous = { entry, media, state, imageSlots: [] };
 	const url = "data:image/png;base64,abc";
-	const source = { localName: "img", currentSrc: url, alt: "The inlet", naturalWidth: 100, getAttribute: () => null };
+	const source = { localName: "img", currentSrc: url, alt: "The inlet", naturalWidth: 100, getAttribute: () => null, getBoundingClientRect: () => ({ width: 100, height: 50 }) };
 	const target = { setAttribute() {}, removeAttribute() {} };
 	stageImage(source, target, previous);
 	const current = { entry, media, state, imageSlots: [], previous, article: { contains: () => true } };
