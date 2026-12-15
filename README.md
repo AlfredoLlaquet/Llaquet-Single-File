@@ -190,7 +190,7 @@ Firefox downloads pages to your computer by default. You can choose a different 
 
 ### Build, verification, and maintenance
 
-Fork version **1.47.0.9** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.8`. Firefox loads the checked-in runtime from `lib/`.
+Fork version **1.47.0.9** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.9`. Firefox loads the checked-in runtime from `lib/`.
 
 This distribution is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build of this fork. [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 

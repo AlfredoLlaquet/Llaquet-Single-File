@@ -204,12 +204,14 @@ The public tests use original sample text, local test addresses and synthetic im
 
 Version 1.47.0.8 reproduced a 774-pixel frame around a 360-pixel photograph, a 520-pixel background around a 457-pixel landscape, nine website icons reported as unavailable pictures, 52 links with no destination and 88 references outside their paragraphs. The first update restored all 52 links and 88 references. A longer source name exposed another issue. The text could wrap while its container kept the height of a single line. The collector now lets that container grow.
 
-The keyless build, ESLint, 101 Node.js tests, archive integrity checks and README link checks passed. The focused Firefox checks passed during development. The packaged Firefox tests are running. Before promotion, verify both downloaded ZIPs, rebuild from the downloaded source and check the full set of Firefox results. Record any GitHub Actions run numbers here.
+The Firefox test uses three window widths in both themes. The square picture and its frame both measure 360 pixels high. The landscape and its frame both measure 457 pixels wide. All 52 ordinary reply links keep their destinations and all 88 source badges stay in their paragraphs. Check the spelling and capitalization of the source name as well as the space it occupies. A missing site icon must leave the entire name readable.
+
+The keyless build, ESLint, all 101 Node.js tests, archive integrity checks and README link checks passed. The two archives now give the correct npm version in the README. Only README.md and BETTER_AGENTS.md changed inside them. Complete the remaining Firefox tests and verify both downloads by rebuilding the package from the published source before promotion. Record any GitHub Actions run numbers here.
 
 | Package for version 1.47.0.9 | SHA-256 |
 | --- | --- |
-| Firefox | `2a0c230f0b8cb205a306cde76704f674e05808556271673fe928f677955a02fc` |
-| Source | `5e75f16e3ebf6063f9ff22fac55e90ff3bd77c46700f9ecd89071560b627b7e5` |
+| Firefox | `6ad669ea39152287d048ec04d56acb064e4f2c62b2038bc184c50b1b6f212ed1` |
+| Source | `8f50685f7154d9f8e4acc3abb47ef790a872b02c2eb027c7742298d2aca5d7e4` |
 
 ### Picture layout and saving controls in version 1.47.0.8, December 15, 2026
 
