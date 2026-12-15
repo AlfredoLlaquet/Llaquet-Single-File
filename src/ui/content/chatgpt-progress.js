@@ -38,6 +38,19 @@ function createPanel(tagName, mode = "open") {
 		details { margin-block-start: .4rem; }
 		ul { margin: .35rem 0; padding-inline-start: 1.4rem; }
 		button { margin-block-start: .5rem; margin-inline-end: .5rem; font: inherit; }
+		.progress { display: flex; flex-direction: column; }
+		.progress section { overflow: auto; }
+		header { flex: none; display: grid; grid-template-areas: "pause skip cancel";
+			justify-content: end; gap: .5rem; margin-block-end: .5rem; }
+		header button, header::before, header::after {
+			margin: 0; padding: 2px 8px; border-width: 2px; overflow-wrap: anywhere; }
+		/* Reserve space for Skip and the wider of the translated Pause and Resume labels. */
+		header::before, header::after { visibility: hidden; border-style: solid; }
+		header::before { grid-area: pause; content: attr(data-alternate-label); }
+		header::after { grid-area: skip; content: attr(data-skip); }
+		header button:first-child { grid-area: pause; }
+		header button:nth-child(2) { grid-area: skip; }
+		header button:last-child { grid-area: cancel; }
 	`;
 	const panel = document.createElement("aside");
 	panel.dir = getMessage("@@bidi_dir", "ltr");
@@ -55,6 +68,8 @@ function makeButton(labelKey, action) {
 
 export function startConversationProgress(signal, onCancel, debugging = false) {
 	const { host, panel } = createPanel("singlefile-conversation-progress");
+	const controls = document.createElement("header");
+	const updates = document.createElement("section");
 	const status = document.createElement("div");
 	status.setAttribute("role", "status");
 	const count = document.createElement("div");
@@ -90,6 +105,7 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 		}
 		displayPhase();
 	});
+	const pauseLabel = pauseButton.textContent, resumeLabel = getMessage("pendingsResumeButton");
 
 	function releasePause() {
 		if (pause) {
@@ -111,7 +127,8 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 		} else {
 			status.textContent = getMessage(pause ? "chatCapturePaused" : phaseMessages[phase]);
 		}
-		pauseButton.textContent = getMessage(pause ? "pendingsResumeButton" : "pendingsPauseButton");
+		controls.dataset.alternateLabel = pause ? pauseLabel : resumeLabel;
+		pauseButton.textContent = pause ? resumeLabel : pauseLabel;
 	}
 
 	function onWarning(message, key) {
@@ -143,10 +160,14 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	}
 
 	signal.addEventListener("abort", releasePause, { once: true });
+	controls.dataset.skip = skipButton.textContent;
+	controls.append(pauseButton, skipButton, makeButton("optionsCancelButton", onCancel));
 	if (debugging) {
-		panel.append(getMessage("chatDebugActive"));
+		updates.append(getMessage("chatDebugActive"));
 	}
-	panel.append(status, count, visualCount, details, pauseButton, skipButton, makeButton("optionsCancelButton", onCancel));
+	updates.append(status, count, visualCount, details);
+	panel.className = "progress";
+	panel.append(controls, updates);
 	displayPhase();
 	onProgress(0);
 	return {

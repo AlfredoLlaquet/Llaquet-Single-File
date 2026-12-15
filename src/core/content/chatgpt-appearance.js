@@ -7,6 +7,7 @@ import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
 import { CONTROL, FAVICON, controlKind, isActionArea, isPromptLink, isReferenceIcon, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
 import { generatedImageStatus, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
 import { copyIcon, startIcons } from "./chatgpt-icons.js";
+import { prepareImageFrames, rememberImageRow } from "./chatgpt-image-layout.js";
 import { isSvgIcon, nativeVisualization, svgHasDrawing, visualizationMarker } from "./chatgpt-visualizations.js";
 
 export { copyTabIcon, finishCitationIcons } from "./chatgpt-icons.js";
@@ -277,7 +278,7 @@ function preserveTableRegion(table, context) {
 	while (region && !sizeContainer(getStyle(region, context))) {
 		region = region.parentElement;
 	}
-	const { state, tableStyles } = context;
+	const { state, layoutStyles } = context;
 	const main = region == state.mainRegion;
 	if (!main && (!region || Math.abs(contentWidth(region, context) - contentWidth(lane, context)) > 1)) {
 		return;
@@ -293,10 +294,10 @@ function preserveTableRegion(table, context) {
 	const gutters = 2 * parseFloat(getStyle(wrapper, context).getPropertyValue("margin-inline-end"));
 	const minimum = "max(0px,min(100cqi,calc(" + surface + " - " + gutters + "px)))";
 	const bleed = "max(0px,calc((" + surface + " - " + minimum + ")/2))";
-	tableStyles.set(lane, { "container-type": "inline-size" });
-	tableStyles.set(scroll, { "margin-inline": "calc(0px - " + bleed + ")" });
-	tableStyles.set(wrapper, { "margin-inline-start": bleed, width: "fit-content" });
-	tableStyles.set(table, { "min-width": minimum, width: "fit-content" });
+	layoutStyles.set(lane, { "container-type": "inline-size" });
+	layoutStyles.set(scroll, { "margin-inline": "calc(0px - " + bleed + ")" });
+	layoutStyles.set(wrapper, { "margin-inline-start": bleed, width: "fit-content" });
+	layoutStyles.set(table, { "min-width": minimum, width: "fit-content" });
 }
 
 function authoredSize(source, style, dimension, logicalDimension, component) {
@@ -340,6 +341,7 @@ function appearance(source, target, context, math, citation, control, insideCont
 	}
 	inlineMargins(properties, style, source);
 	if (/flex|grid/.test(style.display)) {
+		rememberImageRow(target, style);
 		addProperties(properties, style, FLEX);
 		if (style.display.includes("grid")) {
 			addProperties(properties, style, ["grid-auto-flow", "grid-template-columns", "grid-template-rows", "justify-items"]);
@@ -463,7 +465,7 @@ function appearance(source, target, context, math, citation, control, insideCont
 	if (style.display == "list-item" && source.matches("[data-message-role]")) {
 		properties.set("display", "block"); // The transcript list itself supplies no message numbering.
 	}
-	for (const [name, value] of Object.entries(context.tableStyles.get(source) || {})) {
+	for (const [name, value] of Object.entries(context.layoutStyles.get(source) || {})) {
 		properties.set(name, value);
 	}
 	target.classList.add(ruleClass(context.state, cssText(properties)));
@@ -722,7 +724,7 @@ function messageText(node) {
 
 export async function snapshot(entry, archive, signal, previous, visualMarks, projections = new Map(), mediaError, adjacent, media) {
 	const state = ARCHIVES.get(archive);
-	const context = { archive, state, signal, entry, previous, media, imageSlots: [], turn: entry.node, win: state.doc.defaultView, styles: new WeakMap(), tableStyles: new WeakMap(),
+	const context = { archive, state, signal, entry, previous, media, imageSlots: [], turn: entry.node, win: state.doc.defaultView, styles: new WeakMap(), layoutStyles: new WeakMap(),
 		mediaError, images: [], omitted: new Set(), missingReplyPictures: 0, missingAttachments: 0, pendingAttachments: 0, removedImages: 0, statusLength: 0, visualMarks, visualParents: new Set(),
 		projections, projectedMarkers: new Map() };
 	for (const node of visualMarks.keys()) {
@@ -732,6 +734,7 @@ export async function snapshot(entry, archive, signal, previous, visualMarks, pr
 	}
 	// Copy styles, nodes and canvas bytes synchronously from one mounted version of the message.
 	const uploads = entry.role == "user" && copyUserAttachments(entry.node, context, previous);
+	prepareImageFrames(context);
 	const copy = copyNode(entry.node, context);
 	const textLength = Math.max(0, (copy ? messageText(copy).trim().length : 0) - context.statusLength);
 	const mediaCount = copy ? Array.from(copy.querySelectorAll(MEDIA + ",input[inert]")).filter(media => !media.closest(ACTION_AREA)).length : 0;

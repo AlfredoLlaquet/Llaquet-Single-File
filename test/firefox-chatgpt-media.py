@@ -1,4 +1,4 @@
-"""Verify graphic classification, waiting, Skip and offline placeholders in Firefox.
+"""Verify graphic classification, waiting, button positions and offline placeholders in Firefox.
 
 Run python3 test/firefox-chatgpt-media.py path/to/the-firefox-package.zip.
 Optionally append individual case names from CASES. The deadline case uses real time.
@@ -11,6 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 
 
@@ -94,11 +95,11 @@ def conversation(case):
             '<main data-slot="conversation">' + "".join(rows) + '</main>')
 
 
-def watch_panel(driver):
+def watch_panel(driver, measure_buttons):
     # The progress panel closes as soon as a clean save finishes. Observe its
     # count while the extension is running, including its very last update.
     driver.execute_script("""
-        const probe = window.mediaProbe = {counts: [], remounted: false};
+        const measure = arguments[0], probe = window.mediaProbe = {counts: [], remounted: false, layouts: []};
         const attach = new MutationObserver(() => {
             const panel = document.querySelector("singlefile-conversation-progress")?.shadowRoot;
             if (!panel) return;
@@ -108,23 +109,52 @@ def watch_panel(driver):
                 if (count && !count.hidden && count.textContent !== probe.counts.at(-1)) {
                     probe.counts.push(count.textContent);
                 }
-                const waiting = [...panel.querySelectorAll("button")].some(button =>
-                    button.textContent === "Skip" && button.checkVisibility() && !button.disabled);
+                const buttons = [...panel.querySelectorAll("button")].filter(button => button.checkVisibility());
+                const waiting = buttons.some(button => button.textContent === "Skip" && !button.disabled);
                 if (waiting) probe.started ??= performance.now();
                 else if (probe.waiting) probe.ended = performance.now();
                 probe.waiting = waiting;
+                if (measure && buttons.length) {
+                    const box = panel.querySelector("aside").getBoundingClientRect();
+                    const positions = {};
+                    for (const button of buttons) {
+                        const {right, top, width, height} = button.getBoundingClientRect();
+                        positions[button.textContent] = [right, top, width, height].map(Math.round);
+                    }
+                    probe.layouts.push({positions, left: box.left, right: box.right, width: box.width, height: box.height,
+                        status: panel.querySelector("[role=status]").getBoundingClientRect().top,
+                        warning: !!panel.querySelector("details:not([hidden]) li")});
+                }
             }
             new MutationObserver(read).observe(panel, {childList:true, attributes:true, subtree:true, characterData:true});
             read();
         });
         attach.observe(document.documentElement, {childList:true, subtree:true});
-    """)
+    """, measure_buttons)
+
+
+def verify_buttons(layouts):
+    # The panel grows down and to the left as the status and warnings change.
+    # A pointer placed over any button should stay over that same button.
+    assert len({row["width"] for row in layouts}) > 1 and len({row["height"] for row in layouts}) > 1, layouts
+    assert any(row["warning"] for row in layouts), layouts
+    assert any("Pause" in row["positions"] and "Skip" not in row["positions"] for row in layouts), layouts
+    original = {}
+    for row in layouts:
+        for label, box in row["positions"].items():
+            right, top, width, height = box
+            assert row["left"] <= right - width < right <= row["right"], row
+            assert 0 < top < top + height <= row["status"], row
+            original.setdefault(label, box)
+            assert original[label] == box, (original, row)
+    assert original["Pause"] == original["Resume"], original
+    assert original["Pause"][0] < original["Skip"][0] < original["Cancel"][0], original
 
 
 def capture(driver, extension_id, url, downloads, case):
     driver.get(url + "?case=" + case)
     before = set(downloads.glob("*.html"))
-    watch_panel(driver)
+    watch_panel(driver, case.startswith("skip-"))
     started = time.monotonic()
     common["click_toolbar"](driver, extension_id)
     if case.startswith("skip-") or case == "deadline":
@@ -133,6 +163,14 @@ def capture(driver, extension_id, url, downloads, case):
             return panel && [...panel.querySelectorAll("button")].find(button =>
                 button.textContent === "Skip" && button.checkVisibility() && !button.disabled);
         """), f"{case} never offered Skip")
+        if case.startswith("skip-"):
+            pause = driver.execute_script("""
+                return [...arguments[0].getRootNode().querySelectorAll("button")].find(b => b.textContent === "Pause");
+            """, button)
+            pause.click()
+            assert pause.accessible_name == "Resume" and not button.is_enabled()
+            pause.send_keys(Keys.SPACE)
+            assert pause.accessible_name == "Pause" and button.is_enabled()
         if case == "deadline":
             # Replace the live nodes while all three items are visible. Starting
             # over for any one of them would add at least ten seconds to the save.
@@ -174,6 +212,8 @@ def capture(driver, extension_id, url, downloads, case):
         assert elapsed < 11, (case, elapsed, panel)
     if case in ("boundaries", "missing"):
         assert "started" not in panel, (case, panel)
+    if case.startswith("skip-"):
+        verify_buttons(panel["layouts"])
     if case == "boundaries":
         assert not panel["summary"], panel
         assert panel["counts"] and "4 of 4" in panel["counts"][-1], panel
@@ -252,7 +292,6 @@ def main():
         downloads.mkdir()
         with (common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver,
               common["start_browser"](downloads) as reader):
-            driver.set_window_size(1280, 960)
             reader.set_window_size(1280, 960)
             with reader.context("chrome"):
                 reader.execute_script("Services.io.offline = true")
@@ -262,6 +301,7 @@ def main():
                 b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">'
                 b'<rect width="100" height="50" fill="navy"/></svg>'))
             for case in sys.argv[2:] or CASES:
+                driver.set_window_size(500 if case == "skip-visualization" else 1280, 960)
                 fixture.write_text(conversation(case), encoding="utf-8")
                 saved, elapsed = capture(driver, extension_id, url, downloads, case)
                 verify_offline(reader, saved, case)

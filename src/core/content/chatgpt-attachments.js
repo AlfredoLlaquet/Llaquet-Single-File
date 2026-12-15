@@ -4,6 +4,7 @@
 
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { deletedImage, generatedImageStatus, REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
+import { collapseEmptyFrame, replaceWithNotice } from "./chatgpt-image-layout.js";
 import { isSvg, visualizationSize, WAIT_LIMIT } from "./chatgpt-media.js";
 
 const IMAGE_TILE = "[class~='group/message-image'],[data-testid='image-thumbnail-static-wrapper']";
@@ -446,17 +447,7 @@ function replacePicture(slot, result) {
 	note.textContent = label && (slot.status || attachment && result == "failed") ? label :
 		label ? label + " (" + name.toLowerCase() + " " + reason + ")" : name + " " + reason;
 	note.style.cssText = "font-size:.9em;overflow-wrap:anywhere;opacity:.85";
-	collapseEmptyFrame(target);
-	target.replaceWith(note);
-}
-
-// Remove the fixed dimensions of the empty picture frame. Do not disturb
-// the size of a neighboring picture, caption, paragraph or table cell.
-export function collapseEmptyFrame(target) {
-	for (let box = target.parentElement, child = target; box?.matches("span,picture,div,figure,a") &&
-		box.childElementCount == 1 && box.textContent.trim() == child.textContent.trim(); child = box, box = box.parentElement) {
-		box.style.cssText = "min-height:0;height:auto;min-width:0;max-width:100%;aspect-ratio:auto;opacity:1;overflow:visible;grid-template-rows:auto";
-	}
+	replaceWithNotice(target, note);
 }
 
 // Count the actual copies in the chosen messages, even after revisiting a

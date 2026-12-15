@@ -2,7 +2,8 @@
 // Count a visualization only after Firefox shows an SVG at the requested size.
 // Frames and canvases can contain other useful artwork. Preserve those too.
 import { isReferenceIcon } from "./chatgpt-controls.js";
-import { collapseEmptyFrame, FILE_TILE } from "./chatgpt-attachments.js";
+import { FILE_TILE } from "./chatgpt-attachments.js";
+import { replaceWithNotice } from "./chatgpt-image-layout.js";
 import { isSvg, visualizationSize } from "./chatgpt-media.js";
 import { generatedImageTile } from "./chatgpt-generated-images.js";
 
@@ -844,9 +845,10 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 			}
 			if (marker) {
 				if (replacement.localName == "span") {
-					collapseEmptyFrame(marker);
+					replaceWithNotice(marker, replacement);
+				} else {
+					marker.replaceWith(replacement);
 				}
-				marker.replaceWith(replacement);
 			} else {
 				const blocks = Array.from(article.querySelectorAll(PROSE));
 				const after = blocks.find(block => block.textContent.trim() == slot.after);
