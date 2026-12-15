@@ -38,6 +38,20 @@ test("An SVG can be a file or a data URL. A raster image stays an image at every
 	}
 });
 
+test("An unavailable SVG keeps its intended size even when Firefox measures the alternative text", () => {
+	const node = drawing(143, 23, "missing.svg");
+	node.naturalWidth = 0;
+	const style = { width: "120px", height: "48px" };
+	node.ownerDocument = { defaultView: { getComputedStyle: () => style } };
+	assert.equal(isVisualizationSvg(node), true);
+	assert.equal(isSvgIcon(node), false);
+	style.width = "20px";
+	assert.equal(isSvgIcon(node), true);
+	node.naturalWidth = 120;
+	node.getBoundingClientRect = () => ({ width: 120, height: 48 });
+	assert.equal(isVisualizationSvg(node), true);
+});
+
 test("Judge a frame by its displayed contents, even if a citation contains a very large icon", () => {
 	const shapes = [];
 	const frame = { querySelectorAll: () => shapes };

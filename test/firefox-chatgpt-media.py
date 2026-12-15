@@ -66,6 +66,7 @@ def conversation(case):
                    '<img src="/missing.png" alt="Cliff path" width="520" height="320"></div>'
                    '<div data-image-status="deleted">Image deleted</div>'
                    '<img src="/missing-small.png" alt="Tiny buoy" width="12" height="12">'
+                   '<img src="/missing-tides.svg" alt="Tide chart" width="120" height="48">'
                    + reference("Tide tables", pending_icon)
                    + reference("Port authority", '<svg aria-busy="true" width="160" height="80"></svg>'))
     elif case == "skip-image":
@@ -178,7 +179,7 @@ def capture(driver, extension_id, url, downloads, case):
         assert panel["counts"] and "4 of 4" in panel["counts"][-1], panel
     else:
         expected = {
-            "missing": ["4 icons and 2 images failed to load.", "ChatGPT marked 1 image as deleted."],
+            "missing": ["4 icons, 2 images and 1 visualization failed to load.", "ChatGPT marked 1 image as deleted."],
             "skip-image": ["You skipped 1 image."],
             "skip-visualization": ["You skipped 1 visualization."],
             "deadline": ["2 images and 1 visualization failed to load."],
@@ -225,7 +226,7 @@ def verify_offline(reader, saved, case):
         if case == "missing":
             assert result["text"][0] == "Coast survey and Weather service", result
             assert not reader.execute_script("return !!document.querySelector('article svg,article img')"), result
-            for label in ("Image deleted", "Tiny buoy", "Tide tables", "Port authority"):
+            for label in ("Image deleted", "Tiny buoy", "Tide tables", "Port authority", "Tide chart"):
                 assert result["text"][1].count(label) == 1, result
         if case != "skip-visualization":
             assert result["text"][1].count("Cliff path") == 1, result

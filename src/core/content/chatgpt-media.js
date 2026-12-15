@@ -16,7 +16,19 @@ export function isSvg(node) {
 	return false;
 }
 
-export function visualizationSize({ width, height }) {
+export function visualizationSize(node) {
+	let { width, height } = node.getBoundingClientRect();
+	// When an image is unavailable, Firefox can return the rectangle of its
+	// alternative text. Use the picture's CSS size if the page specified it.
+	if (node.localName == "img" && node.naturalWidth === 0) {
+		const style = node.ownerDocument.defaultView.getComputedStyle(node);
+		if (style.width.endsWith("px")) {
+			width = parseFloat(style.width);
+		}
+		if (style.height.endsWith("px")) {
+			height = parseFloat(style.height);
+		}
+	}
 	return Math.max(width, height) >= 96 && Math.min(width, height) >= 36;
 }
 

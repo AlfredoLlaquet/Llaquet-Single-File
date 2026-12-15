@@ -26,11 +26,11 @@ const EXPLICIT = [ANCHOR, PENDING, "[data-internal-render-app-block-state='pendi
 const TARGETS = [EXPLICIT, "svg", "img", "iframe", "canvas", "[data-wide-markdown-block-kind='visualization']"].join(",");
 
 export function isVisualizationSvg(node) {
-	return isSvg(node) && !isReferenceIcon(node) && visualizationSize(node.getBoundingClientRect());
+	return isSvg(node) && !isReferenceIcon(node) && visualizationSize(node);
 }
 
 export function isSvgIcon(node) {
-	return isSvg(node) && (isReferenceIcon(node) || !visualizationSize(node.getBoundingClientRect()));
+	return isSvg(node) && (isReferenceIcon(node) || !visualizationSize(node));
 }
 
 export function svgHasDrawing(node) {

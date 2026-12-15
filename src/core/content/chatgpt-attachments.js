@@ -257,7 +257,7 @@ function stage(source, target, context, { label, preview, original, status, atta
 	if (source.localName == "img" || source.localName == "a") {
 		// A temporary URL may disclose the format only in the response headers.
 		// Measure the live picture now, while Firefox can still see the message.
-		slot.large = visualizationSize(source.getBoundingClientRect());
+		slot.large = visualizationSize(source);
 		slot.svg = (!original || original == preview) && isSvg(source);
 	}
 	imageSlots.push(slot);
