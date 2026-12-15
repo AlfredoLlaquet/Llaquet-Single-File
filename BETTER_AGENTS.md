@@ -187,7 +187,14 @@ The first sixteen scrolling and recovery cases passed, including 120 messages, m
 
 Firefox also saved all 500 messages from the reversed list in order with at most eight mounted at once.
 
-Verification checkpoint. Build both keyless ZIPs with the current README links, run the packaged Firefox tests, verify the checksums and publish the versioned downloads with their unversioned copies. Record any GitHub workflow run number as soon as available. Check both downloads again before fast-forwarding main.
+GitHub reported no push workflow for the format update at `d7862c1`. Node.js 26.15.0 passed 100 tests. ESLint and the keyless build passed. The generated runtime matched the committed files. Both ZIPs passed integrity and contents checks. The versioned downloads match the older unversioned addresses byte for byte.
+
+| Package for version 1.47.0.7 | SHA-256 |
+| --- | --- |
+| Firefox | `376b90bf0340a13574beff35bc3d90b176f5667978aae0c0a926af0311f97cbb` |
+| Source | `317ace3872176e297d72ccdf29074c45e4f4aaa87808100ed124e340aae45c9c` |
+
+Verification checkpoint. Run the Firefox tests above on the versioned download and compare the rebuilt runtime from the source ZIP. Confirm any remaining scrolling cases, record any GitHub run number, resolve any failures, then verify both remote downloads before fast-forwarding main. Verify both public links again after promotion.
 
 ### Tables and citation icons in version 1.47.0.6, December 14, 2026
 
