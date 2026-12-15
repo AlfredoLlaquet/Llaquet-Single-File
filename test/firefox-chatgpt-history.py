@@ -21,7 +21,8 @@ body { margin: 0; font: 16px/24px sans-serif }
 #viewport { overflow-y: auto; overflow-anchor: none; height: 360px }
 section { height: 90px }
 p { margin: 0 }
-[role=alert] { color: #b42318 }
+#notice { color: #b42318 }
+#notice button { color: #b42318; background: white }
 </style>
 <p id="menu-target">Test conversation</p>
 <main data-slot="conversation">
@@ -35,7 +36,7 @@ const viewport = document.getElementById("viewport");
 const rows = document.getElementById("rows");
 const notice = document.getElementById("notice");
 const alertMarkup = '<div role="alert">Could not load earlier messages. <button>Retry</button></div>';
-window.outcome = {retries: 0, wrongClicks: 0, reachedStart: false, phases: [], warnings: []};
+window.outcome = {retries: 0, wrongClicks: 0, reachedStart: false, phases: [], warnings: [], delays: []};
 
 function messages(first, last) {
     const group = document.createDocumentFragment();
@@ -67,23 +68,49 @@ viewport.addEventListener("scroll", () => {
 });
 
 function showFailure() {
+    const shown = performance.now();
     if (scenario === "recovers") {
-        notice.innerHTML = '<div role="alert"><div>Could not load earlier messages</div><div><button>Retry</button></div></div>';
+        // A red notice without a special role, beside two buttons. Dismiss
+        // cannot load earlier messages and must never receive the click.
+        notice.innerHTML = '<span>The rest of the chat could not be loaded.</span>' +
+            '<div><button id="dismiss">Dismiss</button><button aria-label="Retry loading the conversation">Retry</button></div>';
+        notice.querySelector("#dismiss").onclick = () => outcome.wrongClicks++;
     } else if (scenario === "disappears") {
         notice.innerHTML = '<div role="alert"><span>Could not load earlier messages</span><button>Retry</button></div>';
+    } else if (scenario === "missing") {
+        notice.innerHTML = '<div role="alert">Could not load earlier messages</div>';
+        return;
+    } else if (scenario === "ambiguous") {
+        notice.innerHTML = '<div role="alert">Could not load earlier messages<button>Retry</button><button>Try again</button></div>';
+        notice.onclick = () => outcome.wrongClicks++;
+        return;
     } else {
         notice.innerHTML = alertMarkup;
     }
-    notice.querySelector("button").onclick = () => {
+    notice.querySelector("button:not(#dismiss)").onclick = () => {
         outcome.retries++;
+        outcome.delays.push(performance.now() - shown);
         if (scenario === "disappears") {
             notice.replaceChildren();
-        } else if (scenario === "recovers" && outcome.retries === 2) {
+        } else if (scenario === "busy" && outcome.retries === 1) {
+            // The button stays enabled, but the history request is in progress.
+            notice.querySelector("button").onclick = () => outcome.wrongClicks++;
+            notice.insertAdjacentHTML("beforeend", '<div role="status">Loading earlier messages…</div>');
+            setTimeout(showFailure, 4500);
+        } else if (scenario === "twice" && outcome.retries === 3) {
+            // A new failure can arrive with the next batch. Its retry allowance
+            // must start over, even if the warning never left the screen.
+            rows.prepend(messages(3, 4));
+            viewport.scrollTop += 2 * 90;
+            showFailure();
+        } else if ((["recovers", "busy"].includes(scenario) && outcome.retries === 2) ||
+                   (scenario === "twice" && outcome.retries === 6)) {
             notice.replaceChildren();
             // The notice goes away before the first batch of messages arrives.
             setTimeout(() => {
-                rows.prepend(messages(1, 4));
-                viewport.scrollTop += 4 * 90;
+                const count = scenario === "twice" ? 2 : 4;
+                rows.prepend(messages(1, count));
+                viewport.scrollTop += count * 90;
             }, 550);
         } else {
             // ChatGPT replaces the button after each unsuccessful request.
@@ -96,6 +123,14 @@ setInterval(() => {
     const panel = document.querySelector("singlefile-conversation-progress")?.shadowRoot;
     const phase = panel?.querySelector("[role=status]")?.textContent;
     if (phase && !outcome.phases.includes(phase)) outcome.phases.push(phase);
+    if (scenario === "skip" && panel && !outcome.skipped) {
+        const skip = [...panel.querySelectorAll("button")].find(button => button.textContent === "Skip" &&
+            button.getClientRects().length && !button.disabled);
+        if (skip) {
+            outcome.skipped = true;
+            skip.click();
+        }
+    }
     const warning = panel?.querySelector('details[open]:not([hidden]) li[role=alert]')?.textContent;
     if (warning && !outcome.warnings.includes(warning)) outcome.warnings.push(warning);
 }, 25);
@@ -105,7 +140,7 @@ setInterval(() => {
 def debug_capture(driver):
     debug["start"](driver)
     debug["permission_prompt"](driver, True)
-    for stop, attempts in ((1, []), (2, [1, 2, 3])):
+    for stop, attempts in ((1, []), (2, [1, 2, 3, 4, 5])):
         debug["stop"](driver, stop)
         report = debug["report_state"](debug["clipboard"](driver))
         assert report["reason"] == "history", report["reason"]
@@ -115,6 +150,7 @@ def debug_capture(driver):
         assert "Could not load earlier messages" in episode["noticeHTML"]
         assert episode["startingMessage"] and [item["attempt"] for item in episode["attempts"]] == attempts, episode
         assert all("Retry" in item["noticeHTML"] for item in episode["attempts"])
+        assert all(item["waitedMilliseconds"] >= 4000 for item in episode["attempts"])
         debug["button"](driver, "Continue").click()
 
 
@@ -153,16 +189,28 @@ def verify(reader, filename, result, scenario):
                        footer?.getBoundingClientRect().top >= rows.at(-1).getBoundingClientRect().bottom
         };
     """)
-    expected = 1 if scenario == "recovers" else 5
+    expected = 1 if scenario in ("recovers", "busy", "twice") else 5
     assert saved["messages"] == [[f"message-{i}", f"Message {i}."] for i in range(expected, 17)], (saved, result)
-    retries = {"recovers": 2, "disappears": 1, "persistent": 3, "debug": 3, "quoted": 0}[scenario]
+    retries = {"recovers": 2, "disappears": 1, "persistent": 5, "debug": 5, "quoted": 0, "busy": 2, "twice": 6,
+               "missing": 0, "ambiguous": 0, "skip": 0}[scenario]
     assert result["retries"] == retries, (result, saved)
     assert not any("undefined" in phase for phase in result["phases"]), result
-    for attempt in range(1, retries + 1):
-        assert any(f"Trying again ({attempt} of 3)" in phase for phase in result["phases"]), result
-    if scenario in ("persistent", "disappears", "debug"):
+    assert all(delay >= 3900 for delay in result["delays"]), result
+    if retries:
+        assert any("Retrying in 4 seconds" in phase for phase in result["phases"]), result
+        assert any("Retrying in 1 second" in phase for phase in result["phases"]), result
+    for attempt in range(1, (3 if scenario == "twice" else retries) + 1):
+        assert any(f"{attempt} of 5" in phase for phase in result["phases"]), result
+    if scenario == "twice":
+        assert not any("4 of 5" in phase for phase in result["phases"]), result
+    if scenario == "skip":
+        assert result.get("skipped"), result
+    reasons = {"persistent": "5 times", "debug": "5 times", "disappears": "once", "missing": "could not find",
+               "ambiguous": "could not tell", "skip": "skipped"}
+    if scenario in reasons:
         warning = saved["alert"]
         assert warning and "earlier messages" in warning.lower() and saved["surrounds"], saved
+        assert reasons[scenario] in warning, saved
         assert [warning] == saved["notes"] == result["warnings"] == result["summary"], (result, saved)
     else:
         assert not (saved["alert"] or saved["notes"] or result["warnings"] or result["summary"]), (result, saved)
@@ -186,7 +234,8 @@ def main():
             url = f"https://chatgpt.com:{server.server_port}" + common["CHAT"]
             with reader.context("chrome"):
                 reader.execute_script("Services.io.offline = true")
-            for scenario in sys.argv[2:] or ("persistent", "recovers", "disappears", "quoted", "debug"):
+            for scenario in sys.argv[2:] or ("persistent", "recovers", "disappears", "quoted", "busy", "twice",
+                                              "missing", "ambiguous", "skip", "debug"):
                 filename, result = capture(driver, extension.id, url, downloads, scenario)
                 verify(reader, filename, result, scenario)
 

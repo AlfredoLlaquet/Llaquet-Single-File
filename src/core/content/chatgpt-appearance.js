@@ -2,47 +2,23 @@
 // Llaquetian Get Single File, 2026-12-01.
 /* global URL */
 
-import { blobDataURL, copyUserAttachments, imageURL, readImage, readImageData } from "./chatgpt-attachments.js";
+import { copyUserAttachments, stageImage, stageImageNotice } from "./chatgpt-attachments.js";
 import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
-import { CONTROL, controlKind, isActionArea, staticControl } from "./chatgpt-controls.js";
-import { generatedImageStatus, generatedImageTile, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
-import { nativeVisualization, visualizationMarker } from "./chatgpt-visualizations.js";
+import { CONTROL, FAVICON, controlKind, isActionArea, isPromptLink, isReferenceIcon, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
+import { generatedImageStatus, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
+import { copyIcon, startIcons } from "./chatgpt-icons.js";
+import { isSvgIcon, nativeVisualization, visualizationMarker } from "./chatgpt-visualizations.js";
 
-async function inlineBlob(url, doc, image, signal, mediaError) {
-	try {
-		const deadline = doc.defaultView.AbortSignal.timeout(8000);
-		const response = await doc.defaultView.fetch(url, { signal: signal ? doc.defaultView.AbortSignal.any([signal, deadline]) : deadline });
-		if (!response.ok) {
-			throw new Error("Image is unavailable");
-		}
-		return await blobDataURL(await response.blob(), doc.defaultView);
-	} catch (error) {
-		signal?.throwIfAborted();
-		await mediaError?.("Firefox could not read a temporary image URL. The extension will try its displayed pixels.", url, error);
-		// In Firefox a content script can sometimes draw a same-origin image even when it cannot read its blob.
-		const canvas = doc.createElement("canvas");
-		canvas.width = image.naturalWidth;
-		canvas.height = image.naturalHeight;
-		if (canvas.width && canvas.height) {
-			try {
-				canvas.getContext("2d").drawImage(image, 0, 0);
-				return canvas.toDataURL();
-			} catch (error) {
-				await mediaError?.("Firefox could not copy the displayed pixels from a temporary image.", url, error);
-			}
-		}
-		return url;
-	}
-}
+export { copyTabIcon, finishCitationIcons } from "./chatgpt-icons.js";
 
-const MEDIA = "img[src],picture img,video,audio,math,svg,canvas";
+const MEDIA = "[data-chatgpt-image],img[src],picture img,video,audio,math,svg,canvas";
 const DISCARD = [
 	"script", "style", "link", "meta", "base", "template", "noscript", "object", "embed", "iframe", "frame",
 	REPLY_IMAGE_COVER, "input[type='hidden']", "dialog:not([open])", "animate", "set", "animateMotion", "animateTransform",
 	"[hidden]", "[data-message-attribution]", ":is(h1,h2,h3,h4,h5,h6)[data-conversation-role]", ".sr-only:not(.katex-mathml)"
 ].join(",");
 const DIVIDER = "hr,[role='separator']:empty,[data-d-component='divider'],[data-w-component='divider']";
-const STATIC_MEDIA = "img,video,audio,canvas,math,svg[role='img'],svg[aria-label]";
+const STATIC_MEDIA = "img,video,audio,canvas,math,svg";
 const ACTION_AREA = "[data-chatgpt-actions]";
 const CITATION_PILL = "[data-testid='webpage-citation-pill']";
 const SVG = "http://www.w3.org/2000/svg";
@@ -213,7 +189,8 @@ export function newArchive(doc, first, { imageByteLimit = Infinity, linkBlockedI
 	archive.head.prepend(charset, base, viewport);
 	archive.head.append(sheet);
 	const state = { doc, sheet, classes: new Map(), attachmentData: new Map(), ...stylesheetResources(doc),
-		imageByteLimit, linkBlockedImages, citationIcons: new Map(), iconQueue: { available: 4, waiting: [] }, citationCopies: new WeakMap() };
+		imageByteLimit, linkBlockedImages };
+	startIcons(doc, archive, imageByteLimit, linkBlockedImages);
 	ARCHIVES.set(archive, state);
 	const win = doc.defaultView;
 	const surface = first?.closest("main,[role='main']") || doc.querySelector("main,[role='main']") || doc.body;
@@ -242,126 +219,6 @@ export function newArchive(doc, first, { imageByteLimit = Infinity, linkBlockedI
 		"padding-block-start:1rem;border-block-start:1px solid color-mix(in srgb,currentColor 32%,transparent);overflow-wrap:anywhere}\n");
 	includeFonts(state, style.fontFamily);
 	return archive;
-}
-
-// Count time spent waiting for another read against the same deadline. A page
-// with many unavailable icons must not add another wait for every message.
-async function optionalIcon(doc, url, signal, maximumBytes, queue) {
-	const win = doc.defaultView, deadline = win.AbortSignal.timeout(1500);
-	const attempt = signal ? win.AbortSignal.any([signal, deadline]) : deadline;
-	if (queue) {
-		if (queue.available) {
-			queue.available--;
-		} else {
-			await new Promise(resolve => queue.waiting.push(resolve));
-		}
-	}
-	let onAbort;
-	try {
-		if (attempt.aborted) {
-			return;
-		}
-		// Aborting fetch also stops a response body. Decoding the image and reading
-		// the bytes into a data URL are separate operations and can outlast the fetch.
-		const expired = new Promise(resolve => {
-			onAbort = () => resolve();
-			attempt.addEventListener("abort", onAbort, { once: true });
-		});
-		return await Promise.race([expired, readImageData(doc, url, "", { signal: attempt, cache: "force-cache", maximumBytes })]);
-	} catch { /* The conversation remains readable without the icon. */ }
-	finally {
-		if (onAbort) {
-			attempt.removeEventListener("abort", onAbort);
-		}
-		if (queue?.waiting.length) {
-			queue.waiting.shift()();
-		} else if (queue) {
-			queue.available++;
-		}
-	}
-}
-
-// Read the page's declared tab icons while the conversation is being collected.
-// SingleFile otherwise guesses /favicon.ico for a freshly constructed document.
-export async function copyTabIcon(doc, archive, signal, maximumBytes) {
-	const win = doc.defaultView, candidates = new Set();
-	for (const link of doc.head?.querySelectorAll("link[rel~='icon' i][href]") || []) {
-		const url = imageURL(link.getAttribute("href").trim(), link.baseURI);
-		if (url && (!link.media || win.matchMedia(link.media).matches)) {
-			candidates.add(url);
-		}
-	}
-	const deadline = win.AbortSignal.timeout(3500);
-	const budget = signal ? win.AbortSignal.any([signal, deadline]) : deadline;
-	for (const url of candidates) {
-		if (budget.aborted) {
-			break;
-		}
-		const data = await optionalIcon(doc, url, budget, maximumBytes);
-		if (data && !budget.aborted) {
-			const icon = archive.createElement("link");
-			icon.rel = "icon";
-			icon.href = data;
-			archive.head.append(icon);
-			return true;
-		}
-	}
-	return false;
-}
-
-function isCitationIcon(source, url, citation, insideControl) {
-	if (!(citation || insideControl) || source.closest(REPLY_IMAGE_COMPONENT) || generatedImageTile(source)) {
-		return false;
-	}
-	// A picture with its own description can be part of the citation itself.
-	if (source.alt.trim() && !source.matches("[role='presentation'],[role='none'],[aria-hidden='true']")) {
-		return false;
-	}
-	if (citation && source.closest(CITATION_PILL)?.textContent.trim()) {
-		return true;
-	}
-	// Some citations are ordinary buttons. Require both the small decorative
-	// image's markup and the icon service's address. A reply can illustrate
-	// a point with the same image, and its failure still merits a report.
-	if (!source.matches("[role='presentation'] > img[draggable='false']") || !source.closest(CONTROL)?.textContent.trim()) {
-		return false;
-	}
-	const address = new URL(url);
-	return address.pathname == "/s2/favicons" && (address.searchParams.has("domain") || address.searchParams.has("domain_url"));
-}
-
-function queueCitationIcon(source, target, url, { state, signal }) {
-	const { doc, citationIcons, iconQueue, citationCopies, imageByteLimit } = state;
-	const embedded = url.startsWith("data:image/");
-	if (embedded && imageByteLimit == Infinity && source.complete && source.naturalWidth && source.currentSrc == url) {
-		return; // Firefox has already decoded these bytes. There is no size limit to check.
-	}
-	// Start at most four downloads at once while the collector continues scrolling.
-	// Each address gets one attempt per save, even across repeated citations.
-	if (!citationIcons.has(url)) {
-		citationIcons.set(url, optionalIcon(doc, url, signal, imageByteLimit, embedded ? undefined : iconQueue));
-	}
-	citationCopies.set(target, citationIcons.get(url));
-}
-
-// Only change the copies that made it into the final transcript. SingleFile
-// will still fetch an ordinary picture at the same address independently.
-export async function finishCitationIcons(archive) {
-	const { citationIcons, citationCopies } = ARCHIVES.get(archive);
-	if (!citationIcons.size) {
-		return;
-	}
-	for (const image of archive.querySelectorAll("img")) {
-		const read = citationCopies.get(image);
-		if (read) {
-			const data = await read;
-			if (data) {
-				image.src = data;
-			} else {
-				image.remove();
-			}
-		}
-	}
 }
 
 function getStyle(source, context) {
@@ -590,6 +447,18 @@ function appearance(source, target, context, math, citation, control, insideCont
 				properties.set("display", "inline-block");
 			}
 		}
+		// A cropped reference can reveal the rest of its label on hover in
+		// the live chat. The saved button has no popup, so let its text wrap.
+		if ((source.matches("[data-d-truncate='true'],[data-d-clamp-lines='true']") ||
+			style.textOverflow == "ellipsis" || control == "promptLink") &&
+			(source.closest("[data-prompt-link-label],[data-prompt-link-href],[data-d-component='popover-trigger']") || context.entry.role == "user")) {
+			properties.set("white-space", "normal");
+			properties.set("overflow-wrap", "anywhere");
+			properties.set("overflow", "visible");
+			properties.set("height", "auto");
+			properties.set("max-height", "none");
+			properties.set("text-overflow", "clip");
+		}
 	}
 	if (style.display == "list-item" && source.matches("[data-message-role]")) {
 		properties.set("display", "block"); // The transcript list itself supplies no message numbering.
@@ -650,7 +519,7 @@ function cleanAttributes(source, target, insideControl) {
 }
 
 function copyNode(source, context, insideMath = false, insideCitation = false, insideControl = false, parentCode) {
-	const { archive, state, images, blobs, signal } = context;
+	const { archive, state, images } = context;
 	if (source.nodeType == 3) {
 		return archive.createTextNode(source.data);
 	}
@@ -679,23 +548,22 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		}
 		return marker;
 	}
-	const label = generatedImageStatus(source);
+	const icon = source.localName == "img" && (isReferenceIcon(source) || isSvgIcon(source));
+	const label = !icon && generatedImageStatus(source);
 	if (label && !source.closest("[hidden],[inert],[role='toolbar'],[data-message-content-controls]")) {
-		const note = archive.createElement("span");
-		note.textContent = label;
-		context.statusLength += label.length;
-		context.removedImages++;
-		return note;
+		return stageImageNotice(source, label, context);
 	}
 	if (source.matches(DISCARD)) {
 		return;
 	}
-	const control = controlKind(source);
+	const prompt = context.entry.role == "user";
+	const control = controlKind(source) || (prompt && isPromptLink(source) ? "promptLink" : undefined);
 	insideControl ||= !!control;
 	const math = insideMath || source.matches("math,.katex,.katex-display");
 	const citation = insideCitation || source.matches(CITATION_PILL);
-	// ChatGPT marks visible decorative dividers as hidden from screen readers.
-	if (source.getAttribute("aria-hidden") == "true" && !insideControl && !math && !source.matches(DIVIDER) &&
+	// ChatGPT can hide a visible prompt URL or divider from screen readers.
+	// The display and visibility checks below still exclude hidden content.
+	if (!prompt && source.getAttribute("aria-hidden") == "true" && !insideControl && !math && !source.matches(DIVIDER) &&
 		!source.matches(STATIC_MEDIA) && !source.querySelector(STATIC_MEDIA + "," + CONTROL) && !context.visualParents.has(source)) {
 		return;
 	}
@@ -718,7 +586,7 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 	if (source.matches("video[controls],audio[controls]")) {
 		target.inert = true;
 	}
-	if (isActionArea(source)) {
+	if (isActionArea(source, prompt)) {
 		target.setAttribute("data-chatgpt-actions", "");
 	}
 	if (control) {
@@ -736,15 +604,12 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 			}
 		}
 	}
-	if (control && source.hasAttribute("data-prompt-link-label") && !target.textContent.trim()) {
-		target.append(source.getAttribute("data-prompt-link-label"));
+	if (control) {
+		restorePromptLabel(source, target);
 	}
-	if (source.matches(REPLY_IMAGE_COMPONENT) && !target.querySelector("img[src]") && !target.textContent.trim()) {
-		const label = source.querySelector(":scope > img")?.alt;
-		target.textContent = label ? label + " (picture unavailable)" : "Picture unavailable";
-		context.missingReplyPictures++;
-		// A later copy with the actual picture must be able to replace this temporary label.
-		context.statusLength += target.textContent.length;
+	if (source.matches(REPLY_IMAGE_COMPONENT) && !target.querySelector("img,[data-chatgpt-image],[data-capture-visualization],svg") &&
+		!target.textContent.trim() && !isReferenceIcon(source)) {
+		target.append(stageImageNotice(source, undefined, context));
 	}
 	if (source.localName == "canvas") {
 		try {
@@ -760,36 +625,20 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 		}
 	}
 	if (source.localName == "img") {
-		const src = source.currentSrc || source.getAttribute("data-src") || source.getAttribute("src");
-		const url = src && allowedURL(src, source.baseURI, true);
-		if (url) {
-			target.setAttribute("src", url);
-			target.removeAttribute("loading");
-			if (isCitationIcon(source, url, citation, insideControl)) {
-				if (state.linkBlockedImages) {
-					// The reader chose to load remote pictures when opening the saved page.
-					// Leave working addresses for SingleFile without fetching the images here.
-					if (!/^https?:/.test(url) || (source.complete && !source.naturalWidth)) {
-						return;
-					}
-				} else if (state.imageByteLimit > 0) {
-					queueCitationIcon(source, target, url, context);
-				} else {
-					return;
-				}
-			} else if (url.startsWith("blob:")) {
-				if (!blobs.has(url)) {
-					blobs.set(url, inlineBlob(url, state.doc, source, signal, context.mediaError));
-				}
-				images.push(blobs.get(url).then(data => target.setAttribute("src", data)));
-			} else if (generatedImageTile(source) && !url.startsWith("data:")) {
-				images.push(readImage(url, source.alt, context).then(data => {
-					if (data) {
-						target.setAttribute("src", data);
-					}
-				}));
-			}
+		target.removeAttribute("loading");
+		if (icon) {
+			copyIcon(source, target, context);
+		} else {
+			stageImage(source, target, context);
 		}
+	} else if (source.matches("use,image") && source.ownerSVGElement &&
+		(isReferenceIcon(source) || isSvgIcon(source.ownerSVGElement))) {
+		copyIcon(source, target, context);
+	} else if (source.matches("input[type='image']") && target.firstElementChild) {
+		copyIcon(source, target.firstElementChild, context);
+	} else if (source.matches("div,span") && source.matches(FAVICON) && !target.querySelector("img,svg,canvas") && !target.textContent.trim()) {
+		// ChatGPT can leave an empty favicon box when the request fails.
+		copyIcon(source, target, context);
 	}
 	appearance(source, target, context, math, citation, control, insideControl, code);
 	return target;
@@ -867,9 +716,9 @@ function messageText(node) {
 	return Array.from(node.childNodes, child => child.nodeType == 1 && child.matches(ACTION_AREA) ? "" : messageText(child)).join("");
 }
 
-export async function snapshot(entry, archive, blobs, signal, previous, visualMarks, projections = new Map(), mediaError, adjacent) {
+export async function snapshot(entry, archive, signal, previous, visualMarks, projections = new Map(), mediaError, adjacent, media) {
 	const state = ARCHIVES.get(archive);
-	const context = { archive, state, blobs, signal, turn: entry.node, win: state.doc.defaultView, styles: new WeakMap(), tableStyles: new WeakMap(),
+	const context = { archive, state, signal, entry, previous, media, imageSlots: [], turn: entry.node, win: state.doc.defaultView, styles: new WeakMap(), tableStyles: new WeakMap(),
 		mediaError, images: [], omitted: new Set(), missingReplyPictures: 0, missingAttachments: 0, pendingAttachments: 0, removedImages: 0, statusLength: 0, visualMarks, visualParents: new Set(),
 		projections, projectedMarkers: new Map() };
 	for (const node of visualMarks.keys()) {
@@ -915,5 +764,5 @@ export async function snapshot(entry, archive, blobs, signal, previous, visualMa
 	appendControls(adjacent?.after);
 	positionProjectedStills(context);
 	await Promise.all(context.images);
-	return { article, textLength, mediaCount: mediaCount + (uploads ? uploads.group.querySelectorAll(MEDIA).length : 0), missingReplyPictures: context.missingReplyPictures, removedImages: context.removedImages, attachments: uploads, missingAttachments: context.missingAttachments, pendingAttachments: context.pendingAttachments };
+	return { article, imageSlots: context.imageSlots, textLength, mediaCount: mediaCount + (uploads ? uploads.group.querySelectorAll(MEDIA).length : 0), missingReplyPictures: context.missingReplyPictures, removedImages: context.removedImages, attachments: uploads, missingAttachments: context.missingAttachments, pendingAttachments: context.pendingAttachments };
 }

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-02.
+// Llaquetian Get Single File, 2026-12-15.
 /* global URL */
+
+import { isReferenceIcon } from "./chatgpt-controls.js";
+import { deletedImage, generatedImageStatus, REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
+import { WAIT_LIMIT } from "./chatgpt-media.js";
 
 const IMAGE_TILE = "[class~='group/message-image'],[data-testid='image-thumbnail-static-wrapper']";
 const FILE_CARD = "[class~='group/file-tile'],[data-attachment-id],[data-file-id],[data-testid='attachment-card'],[data-testid='file-attachment']";
-const FILE_TILE = IMAGE_TILE + "," + FILE_CARD + ",[data-testid*='attachment' i],[data-testid*='upload' i]";
+export const FILE_TILE = IMAGE_TILE + "," + FILE_CARD + ",[data-testid*='attachment' i],[data-testid*='upload' i]";
 const UI = "nav,aside,form,dialog,[hidden],[inert],[role='dialog'],[role='toolbar'],[role='menu'],[data-message-content-controls]," +
 	"[data-message-attribution],[data-testid$='turn-action-button'],[data-testid*='avatar' i],[data-testid*='citation' i],[data-testid*='favicon' i]," +
 	"[data-message-author-role]:not([data-message-author-role='user']),[data-message-role]:not([data-message-role='user']),[data-response-body],[data-assistant-markdown]";
@@ -40,12 +44,12 @@ function otherFile(card) {
 		(!imageLink(card) && (FILE_EXTENSION.test(name) || FILE_EXTENSION.test(card.pathname || "")));
 }
 
-// A linked image file can be exposed without an img. Pasted links in the prompt remain ordinary links.
+// A linked image file can be exposed without an img. A URL in the prompt is part of the text.
 function findUploads(turn) {
 	const uploads = [];
 	for (const source of turn.querySelectorAll("img,a[href]," + IMAGE_TILE)) {
 		const style = source.ownerDocument.defaultView.getComputedStyle(source);
-		if (source.closest(UI) || (!source.getClientRects().length && style.display != "contents") || style.visibility != "visible") {
+		if (isReferenceIcon(source) || source.closest(UI) || (!source.getClientRects().length && style.display != "contents") || style.visibility != "visible") {
 			continue;
 		}
 		const tile = source.closest(FILE_TILE), link = source.closest("a[href]");
@@ -53,9 +57,9 @@ function findUploads(turn) {
 			// A real upload has a tile even before its URL arrives. On failure ChatGPT replaces
 			// the spinner with a labeled status image. Keep the distinction without reading English UI text.
 			if (!source.querySelector("img," + IMAGE_TILE + ",a[href]")) {
-				const status = source.querySelector("[role='img']");
+				const status = source.querySelector("[role='img'],[role='status'],[data-image-status]");
 				uploads.push({ source, original: imageLink(link) ? imageURL(link.href, source.baseURI) : undefined,
-					label: status?.getAttribute("aria-label") || status?.getAttribute("title") || "Attached image unavailable", pending: !status && !link });
+					label: status?.getAttribute("aria-label") || status?.getAttribute("title") || status?.textContent.trim(), notice: status });
 			}
 			continue;
 		}
@@ -82,56 +86,33 @@ function findUploads(turn) {
 			continue;
 		}
 		const original = imageLink(link) ? imageURL(link.getAttribute("href"), source.baseURI) : undefined;
-		uploads.push({ source, preview, original, label: source.alt || (link && fileLabel(link)) || "Attached image", pending: !preview && !original });
+		uploads.push({ source, preview, original, label: source.alt || (link && fileLabel(link)) || "Attached image" });
 	}
 	return uploads;
 }
 
-// Firefox's fetch sees the same attachment URLs the page exposes. Freeze each resource once per
-// save, while the message is mounted. A stalled or expired original must leave time for its preview.
-export function readImage(url, label, context) {
-	const { doc, attachmentData } = context.state, win = doc.defaultView;
-	if (!url || url.startsWith("data:")) {
-		return url;
-	}
-	if (!attachmentData.has(url)) {
-		const fetchImage = async cache => {
-			const deadline = win.AbortSignal.timeout(8000);
-			const signal = context.signal ? win.AbortSignal.any([context.signal, deadline]) : deadline;
-			return readImageData(doc, url, label, { signal, cache, mediaError: context.mediaError });
-		};
-		const task = fetchImage("force-cache").catch(async error => {
-			context.signal?.throwIfAborted();
-			await context.mediaError?.("The first attempt to read a picture failed. The extension will retry.", url, error);
-			await new Promise(resolve => win.setTimeout(resolve, 350));
-			context.signal?.throwIfAborted();
-			return fetchImage("reload");
-		}).catch(async error => {
-			context.signal?.throwIfAborted();
-			await context.mediaError?.("Firefox could not read the picture on its second attempt.", url, error);
-		});
-		attachmentData.set(url, task);
-	}
-	return attachmentData.get(url);
-}
-
 // A message picture and a tab icon both need bytes that Firefox can display offline.
 // The caller decides how long to wait, whether to retry and whether a failure affects the conversation.
-export async function readImageData(doc, url, label, { signal, cache, mediaError, maximumBytes = Infinity }) {
+export async function readImageData(doc, url, label, { signal, cache, onStatus, onExcluded, maximumBytes = Infinity }) {
 	const win = doc.defaultView;
 	const response = await win.fetch(url, { signal, cache });
+	onStatus?.(response.status);
 	if (response.status >= 500 || response.status == 408 || response.status == 429) {
 		throw new Error("The image server returned HTTP " + response.status);
 	}
 	if (!response.ok) {
-		await mediaError?.("Firefox could not download a picture.", url, new Error("HTTP " + response.status));
 		return;
 	}
 	if (Number(response.headers.get("Content-Length")) > maximumBytes) {
+		onExcluded?.();
 		return;
 	}
 	let blob = await response.blob();
-	if (!blob.size || blob.size > maximumBytes) {
+	if (blob.size > maximumBytes) {
+		onExcluded?.();
+		return;
+	}
+	if (!blob.size) {
 		return;
 	}
 	if (!/^image\//i.test(blob.type)) {
@@ -151,17 +132,17 @@ export async function readImageData(doc, url, label, { signal, cache, mediaError
 	try {
 		probe.src = objectURL;
 		await probe.decode();
+		signal?.throwIfAborted();
 		if (!/^image\//i.test(blob.type)) {
 			return mountedPixels(probe);
 		}
 		return await blobDataURL(blob, win);
-	} catch (error) {
-		await mediaError?.("Firefox could not decode a downloaded picture.", url, error);
-	}
-	finally { win.URL.revokeObjectURL(objectURL); }
+	} catch {
+		// An invalid picture is a completed failure. Another request for the same bytes will not help.
+	} finally { win.URL.revokeObjectURL(objectURL); }
 }
 
-export function blobDataURL(blob, win) {
+function blobDataURL(blob, win) {
 	return new Promise((resolve, reject) => {
 		const reader = new win.FileReader();
 		reader.onload = () => resolve(reader.result);
@@ -197,15 +178,136 @@ function omitPreview(source, turn, omitted) {
 	}
 }
 
+// Each occurrence has its own deadline and Skip button. We can reuse downloaded
+// bytes across the conversation. Sharing an unfinished request would let one
+// skip cancel a different picture that happened to have the same address.
+const reads = new WeakMap();
+function startRead(url, label, source, item, state) {
+	let requests = reads.get(item);
+	if (!requests) {
+		requests = new Map();
+		reads.set(item, requests);
+	}
+	if (requests.has(url)) {
+		return requests.get(url);
+	}
+	if (item.stopped) {
+		return;
+	}
+	const { doc, attachmentData, imageByteLimit } = state;
+	const read = { url, data: attachmentData.get(url) };
+	requests.set(url, read);
+	if (read.data) {
+		return read;
+	}
+	if (url.startsWith("data:image/") && imageByteLimit == Infinity && source.currentSrc == url && source.naturalWidth) {
+		read.data = url;
+		return read;
+	}
+	read.pending = true;
+	// Start reads while the source is mounted. A slow picture must not block
+	// the collector from reading the other pictures on the same screen.
+	load().finally(() => {
+		read.pending = false;
+		read.timedOut = !read.data && item.expired;
+	});
+	return read;
+
+	async function load() {
+		for (const cache of ["force-cache", "reload"]) {
+			if (item.stopped) {
+				return;
+			}
+			try {
+				const data = await readImageData(doc, url, label, {
+					signal: item.signal, cache, maximumBytes: imageByteLimit,
+					onExcluded() { read.excluded = true; },
+					onStatus(status) { read.httpStatus = status; }
+				});
+				if (data && !item.stopped) {
+					read.data = data;
+					attachmentData.set(url, data);
+				}
+				return;
+			} catch (error) {
+				read.error = String(error);
+				if (item.stopped || cache == "reload") {
+					return;
+				}
+				await new Promise(resolve => doc.defaultView.setTimeout(resolve, 350));
+			}
+		}
+	}
+}
+
+function stage(source, target, context, { label, preview, original, status, attachment = false }) {
+	const { entry, state, media, imageSlots } = context;
+	const index = attachment ? imageSlots.length : context.pictureIndex || 0;
+	if (!attachment) {
+		context.pictureIndex = index + 1;
+	}
+	const item = media.item(entry.key, "image", (attachment ? "upload/" : "picture/") + index);
+	const slot = { target, label, item, index, attachment, status, element: new WeakRef(source), reads: [] };
+	imageSlots.push(slot);
+	// A picture with no URL yet can be the only content of the message.
+	target.setAttribute("data-chatgpt-image", "");
+	if (status) {
+		item.done();
+		if (status == "deleted") {
+			item.cancel();
+		}
+	} else if (!state.imageByteLimit) {
+		slot.status = "excluded";
+		if (state.linkBlockedImages && /^https?:/.test(preview || original)) {
+			slot.remote = preview || original;
+		}
+	} else if (!attachment && !preview && label && source.localName == "img") {
+		// ChatGPT may restore a picture's description before restoring its address.
+		// Reuse a previous copy only at the same position with the same description.
+		const previous = context.previous?.imageSlots?.find(other => other.item == item && other.label == label);
+		if (previous?.reads.some(read => read.data)) {
+			slot.reads = previous.reads;
+		}
+	} else {
+		for (const url of new Set([original, preview])) {
+			if (url) {
+				const read = startRead(url, label, source, item, state);
+				if (read) {
+					slot.reads.push(read);
+				}
+			}
+		}
+	}
+	return slot;
+}
+
+export function stageImage(source, target, context) {
+	const preview = imageURL(source.currentSrc || source.getAttribute("data-src") || source.getAttribute("src"), source.baseURI);
+	stage(source, target, context, { label: source.alt || source.getAttribute("aria-label") || source.title, preview });
+}
+
+export function stageImageNotice(source, label, context) {
+	const note = context.archive.createElement("span");
+	if (label) {
+		note.textContent = label;
+		context.statusLength += label.length;
+		context.removedImages++;
+	}
+	const status = label ? deletedImage(source, label) ? "deleted" : "failed" : undefined;
+	stage(source, note, context, { label: label || source.getAttribute("aria-label"), status });
+	return note;
+}
+
 export function copyUserAttachments(turn, context, previous) {
 	const uploads = findUploads(turn);
 	const earlier = previous?.attachments;
 	if (!uploads.length) {
 		if (earlier) {
 			// A virtualizer can remount the text before restoring its file strip.
-			context.missingAttachments = previous.missingAttachments;
-			context.pendingAttachments = previous.pendingAttachments;
-			return { group: earlier.group.cloneNode(true), sources: earlier.sources };
+			const group = earlier.group.cloneNode(true);
+			const slots = earlier.slots.map((slot, index) => ({ ...slot, target: group.children[index].firstElementChild }));
+			context.imageSlots.push(...slots);
+			return { group, sources: earlier.sources, slots };
 		}
 		return;
 	}
@@ -213,44 +315,158 @@ export function copyUserAttachments(turn, context, previous) {
 	const group = archive.createElement("div");
 	group.setAttribute("data-chatgpt-attachments", "");
 	const sources = uploads.map(upload => upload.original || upload.preview);
-	// Within the same identified message each tile has a position. A source-less placeholder
-	// may reuse a previously saved picture only when the number and known order still agree.
 	const sameSlots = earlier?.sources.length == sources.length &&
 		sources.every((url, index) => !url || !earlier.sources[index] || url == earlier.sources[index]);
-	for (const [index, { source, original, preview, label, pending }] of uploads.entries()) {
-		const slot = archive.createElement("div");
-		group.append(slot);
+	const slots = [];
+	for (const [index, { source, original, preview, label, notice }] of uploads.entries()) {
+		const box = archive.createElement("div");
+		const image = archive.createElement("img");
+		image.alt = label || "Attached image";
+		box.append(image);
+		group.append(box);
 		omitPreview(source, turn, omitted);
-		// Start both reads before the live row can disappear. Prefer an explicitly linked original.
-		const originalData = readImage(original, label, context);
-		const previewData = readImage(preview, label, context);
-		const wasDisplayed = !!source.naturalWidth;
-		context.images.push(Promise.all([originalData, previewData]).then(([full, thumb]) => {
-			const stillMatches = preview && source.currentSrc == preview;
-			const data = full || thumb || (stillMatches && mountedPixels(source));
-			if (data || (preview && (wasDisplayed || stillMatches && source.naturalWidth))) {
-				const image = archive.createElement("img");
-				image.alt = label;
-				// For a cross-origin preview that Firefox can display, SingleFile can still embed its URL.
-				image.src = data || preview;
-				slot.append(image);
-			} else if (sameSlots && earlier.group.children[index].firstElementChild?.localName == "img") {
-				slot.append(earlier.group.children[index].firstElementChild.cloneNode(true));
-				sources[index] ||= earlier.sources[index];
-			} else {
-				const address = [original, preview].find(url => url && /^https?:/.test(url));
-				const fallback = archive.createElement(address ? "a" : "span");
-				if (address) {
-					fallback.href = address;
-				}
-				fallback.textContent = label || "Attached image";
-				slot.append(fallback);
-				context.missingAttachments++;
-				if (pending) {
-					context.pendingAttachments++;
+		const unavailable = generatedImageStatus(source) || (notice && generatedImageStatus(notice));
+		// A status can simply say “Loading”. Only a finished notice or a
+		// replacement icon for an unavailable upload should end the wait.
+		let status;
+		if (unavailable) {
+			status = deletedImage(source, unavailable) || notice && deletedImage(notice, unavailable) ? "deleted" : "failed";
+		} else if (!original && notice?.matches("[role='img']:not([aria-busy='true'])") &&
+			label && !/^(?:loading|uploading|cargando|subiendo|carregant|pujant)\b/i.test(label)) {
+			status = "failed";
+		}
+		const slot = stage(source, image, context, { original, preview, label: unavailable || label, status, attachment: true });
+		if (sameSlots && !sources[index] && !status) {
+			// Keep an earlier successful read when a remounted row has only a spinner.
+			slot.reads = earlier.slots[index].reads;
+			sources[index] = earlier.sources[index];
+		}
+		slots.push(slot);
+	}
+	return { group, sources, slots };
+}
+
+function outcome(slot) {
+	if (slot.item.skipped) {
+		return "skipped";
+	}
+	if (slot.status) {
+		return slot.status;
+	}
+	// Give an attached original priority over its thumbnail. Keep a working
+	// preview when the original has expired or its remaining time runs out.
+	for (const read of slot.reads) {
+		if (read.data) {
+			slot.data = read.data;
+			return "saved";
+		}
+		if (read.pending && !slot.item.stopped) {
+			return "loading";
+		}
+	}
+	if (slot.reads.some(read => read.excluded)) {
+		return "excluded";
+	}
+	if (!slot.reads.length || slot.reads.some(read => read.pending || read.timedOut)) {
+		return "loading";
+	}
+	// A temporary URL can expire while its pixels remain visible in Firefox.
+	if (!slot.pixelsTried) {
+		const source = slot.element.deref();
+		if (source?.naturalWidth && slot.reads.some(read => read.url == source.currentSrc)) {
+			slot.pixelsTried = true;
+			slot.data = mountedPixels(source);
+		}
+	}
+	return slot.data ? "saved" : "failed";
+}
+
+export function checkImageProgress(entry, record, view) {
+	const loadingPictures = [], failures = [];
+	let waiting = false, skipped = 0, deleted = 0;
+	for (const slot of record?.imageSlots || []) {
+		const { item, index, attachment } = slot;
+		const element = slot.element.deref();
+		const result = outcome(slot);
+		if (result == "loading") {
+			const box = element?.closest(REPLY_IMAGE_COMPONENT + "," + FILE_TILE) || element || entry.node;
+			const rect = box.getBoundingClientRect();
+			if (rect.bottom < view.top || rect.top > view.top + view.size) {
+				continue;
+			}
+			if (item.wait(slot.label)) {
+				waiting = true;
+			} else if (item.expired) {
+				loadingPictures.push({ index, element: box, attachment, waitedMilliseconds: WAIT_LIMIT });
+			}
+		} else {
+			item.done();
+			if (result == "failed") {
+				const { url, httpStatus, error } = slot.reads[0] || {};
+				failures.push({ element: element || entry.node, index, attachment, url, httpStatus, error });
+			} else if (result == "skipped") {
+				skipped++;
+			} else if (result == "deleted") {
+				deleted++;
+			}
+		}
+	}
+	return { waiting, loadingPictures, timedOut: !!loadingPictures.length, failures, failed: failures.length, skipped, deleted };
+}
+
+function replacePicture(slot, result) {
+	const { target, label, attachment } = slot;
+	const address = attachment && result == "failed" && slot.reads.find(read => /^https?:/.test(read.url))?.url;
+	const note = target.ownerDocument.createElement(address ? "a" : "span");
+	if (address) {
+		note.href = address;
+	}
+	const reason = result == "skipped" ? "skipped" : result == "excluded" ? "omitted" : "unavailable";
+	note.textContent = label && (slot.status || attachment && result == "failed") ? label :
+		label ? label + " (picture " + reason + ")" : "Picture " + reason;
+	note.style.cssText = "font-size:.9em;overflow-wrap:anywhere;opacity:.85";
+	collapseEmptyFrame(target);
+	target.replaceWith(note);
+}
+
+// Remove the fixed dimensions of the empty picture frame. Do not disturb
+// the size of a neighboring picture, caption, paragraph or table cell.
+export function collapseEmptyFrame(target) {
+	for (let box = target.parentElement, child = target; box?.matches("span,picture,div,figure,a") &&
+		box.childElementCount == 1 && box.textContent.trim() == child.textContent.trim(); child = box, box = box.parentElement) {
+		box.style.cssText = "min-height:0;height:auto;min-width:0;max-width:100%;aspect-ratio:auto;opacity:1;overflow:visible;grid-template-rows:auto";
+	}
+}
+
+// Count the actual copies in the chosen messages, even after revisiting a
+// response or moving an attachment to the beginning of a prompt.
+export function finishImages(record) {
+	const counts = { failed: 0, deleted: 0, skipped: 0 };
+	record.missingReplyPictures = record.missingAttachments = 0;
+	for (const slot of record.imageSlots || []) {
+		if (!record.article.contains(slot.target)) {
+			continue;
+		}
+		let result = outcome(slot);
+		if (result == "loading") {
+			result = "failed";
+		}
+		if (result == "saved" || slot.remote) {
+			slot.target.src = slot.data || slot.remote;
+			slot.target.removeAttribute("data-chatgpt-image");
+			continue;
+		}
+		replacePicture(slot, result);
+		if (result != "excluded") {
+			counts[result]++;
+			if (result == "failed") {
+				if (slot.attachment) {
+					record.missingAttachments++;
+				} else {
+					record.missingReplyPictures++;
 				}
 			}
-		}));
+		}
 	}
-	return { group, sources };
+	return counts;
 }

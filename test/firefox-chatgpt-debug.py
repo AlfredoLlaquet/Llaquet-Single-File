@@ -241,7 +241,7 @@ def main():
             print("Passed: final empty-message evidence and the next toolbar save without a pause", flush=True)
 
             driver.get(url)
-            # Only the second empty box might be a graphic. The first is part of the finished table.
+            # Neither the table overlay nor an empty rectangle is evidence of a drawing.
             driver.execute_script("""
                 document.querySelector("section").insertAdjacentHTML("beforeend", `
                     <div data-response-body>
@@ -260,20 +260,14 @@ def main():
                         <div aria-hidden="true" id="possible-chart" style="width:200px;height:110px"></div>
                     </div>`);
             """)
-            start(driver)
-            stop(driver, 1)
-            state = report_state(clipboard(driver))
-            assert state["reason"] == "visualization" and state["details"]["reservedSpaceOnly"], state["message"]
-            assert state["details"]["waitedMilliseconds"] >= 7500 and state["details"]["graphicNumber"] == 1
-            assert 'id="possible-chart"' in state["details"]["placeholderHTML"], state["details"]
             before = set(downloads.glob("*.html"))
-            button(driver, "Continue").click()
-            table = common["wait_for_file"](driver, downloads, before, WebDriverWait(driver, 30), "table and empty chart")
+            start(driver)
+            table = common["wait_for_file"](driver, downloads, before, WebDriverWait(driver, 10), "table and empty space")
             driver.get(table.as_uri())
             assert [cell.text for cell in driver.find_elements(By.CSS_SELECTOR, "article table :is(th,td)")] == [
                 "Fruit", "Count", "Apples", "11", "Pears", "8", "Plums", "9"]
             assert not driver.find_elements(By.CSS_SELECTOR, "footer[data-capture-warnings]")
-            print("Passed: only the blank after the table paused the save, and the archive kept every cell", flush=True)
+            print("Passed: no pause for the blank after the table, and the archive kept every cell", flush=True)
 
             driver.get(url)
             driver.execute_script("""

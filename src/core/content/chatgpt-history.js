@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-13.
+// Llaquetian Get Single File, 2026-12-15.
 
 import { TURN } from "./chatgpt-controls.js";
 
 const NOTICE = "[role='alert'],[role='status'],[aria-live='polite'],[aria-live='assertive'],[data-testid*='error'],[data-testid*='retry']";
 const BUTTON = "button,[role='button']";
+const LOADING = "[aria-busy='true'],[data-state='loading'],[data-loading='true']";
 const OUTSIDE_HISTORY = [
 	TURN, "[data-message-id]", "[data-message-role]", "[data-turn]", "[data-accepted-prompt-id]", "[data-chatgpt-selection-message-id]",
 	"[data-message-content-controls]", "[data-conversation-role]", "[role='toolbar']", ".turn-action-controls",
 	"article", "aside", "nav", "form", "dialog", "[role='navigation']", "[role='dialog']", "[role='menu']", "[role='textbox']",
-	"pre", "code", "blockquote", "a", "textarea", "[contenteditable]", ".markdown", ".sr-only"
+	"pre", "code", "blockquote", "textarea", "[contenteditable]", ".markdown"
 ].join(",");
 
 function normalize(value) {
@@ -25,17 +26,44 @@ export function historyLoadFailed(text) {
 	const loading = /\b(?:load(?:ing|ed)?|fetch(?:ing|ed)?|retriev(?:e|ing|ed)|cargar|cargado|cargando|carregar|carregat|carregant)\b/;
 	const failure = /\b(?:fail(?:ed|ure)?|error|problem|issue|went wrong|trouble|unable|cannot|can't|couldn't|could not|did not|didn't|not able)\b/;
 	const localizedFailure = /\b(?:no (?:se |s'|hem |hemos |es |ha |han )*(?:pud\w+|pued\w+|pogut|pot|pod\w+)|problema|salio mal|ha anat malament|imposible|impossible)\b/;
-	const history = /\b(?:messages|conversation|chat history|rest of (?:this |the )?chat|mensajes|conversacion|historial|missatges|conversa)\b/;
+	const history = /\b(?:messages|conversation|chat history|rest of (?:(?:this|the|your) )?chat|mensajes|conversacion|historial|missatges|conversa)\b/;
 	const otherAction = /\b(?:send\w*|sent|resend|generat\w*|responses?|upload\w*|files?|images?|attachments?|preview|voice|settings|title|search|enviar|respuestas?|imagen\w*|archivos?|fitxers?|imatges?|respostes?)\b/;
 	return message.length <= 400 && loading.test(message) && (failure.test(message) || localizedFailure.test(message)) &&
 		history.test(message) && !otherAction.test(message);
 }
 
 function retryLabel(element) {
-	const retry = /^(?:retry|try again|retry loading (?:older |earlier |previous |more )?messages|reintentar|volver a intentarlo|intentar de nuevo|torna-ho a provar|torna-ho a intentar|tornar-ho a provar)$/;
-	const text = element.textContent.trim();
+	const retry = /^(?:retry|try again|retry loading (?:(?:older |earlier |previous |more )?messages|(?:the |this )?(?:conversation|chat history))|reintentar|volver a intentarlo|intentar de nuevo|torna-ho a provar|torna-ho a intentar|tornar-ho a provar)$/;
+	const text = (element.innerText || element.textContent).trim();
 	const label = element.getAttribute("aria-label") || text || element.getAttribute("title") || "";
 	return retry.test(normalize(label)) && (!text || retry.test(normalize(text)));
+}
+
+// A retry can leave the old notice on screen while the next batch loads.
+// Ignore busy indicators on replies, reference buttons and other commands.
+function historyLoading(root, box, excluded, isDisplayed) {
+	if (root.closest(LOADING) || box.closest(LOADING) ||
+		Array.from(box.querySelectorAll(LOADING + ",[role='progressbar'],.animate-spin")).some(node => node.getClientRects().length)) {
+		return true;
+	}
+	const loading = /^(?:loading|fetching|retrieving|cargando|carregant)\b.*\b(?:messages|conversation|history|mensajes|conversacion|historial|missatges|conversa)\b/;
+	return Array.from(root.ownerDocument.querySelectorAll("[role='status'],[role='progressbar'],[aria-live]")).some(node =>
+		!node.closest(excluded) && !node.querySelector(excluded) && isDisplayed(node) &&
+		loading.test(normalize(node.getAttribute("aria-label") || node.innerText || "")));
+}
+
+// Firefox can ignore a click on a disabled button without throwing an error.
+// Count the click only if Firefox dispatched the event to the intended button.
+export function clickHistoryRetry(button) {
+	let clicked = false;
+	const record = event => { clicked = event.target == button; };
+	button.addEventListener("click", record, true);
+	try {
+		button.click();
+		return clicked;
+	} finally {
+		button.removeEventListener("click", record, true);
+	}
 }
 
 // Do not search the whole document for every change in a scrolling timeline.
@@ -76,7 +104,7 @@ export function findHistoryFailure(root, units, isDisplayed) {
 	let first, failure;
 	for (const source of doc.querySelectorAll(NOTICE + "," + BUTTON)) {
 		const button = source.matches(BUTTON);
-		if (button && !retryLabel(source) || source.closest(excluded)) {
+		if (button && !retryLabel(source) || source.closest(excluded + ",a,.sr-only")) {
 			continue;
 		}
 		if (!main.contains(source) && !source.closest(NOTICE) && !source.parentElement?.querySelector(NOTICE) || !isDisplayed(source)) {
@@ -108,15 +136,26 @@ export function findHistoryFailure(root, units, isDisplayed) {
 				box.getBoundingClientRect().top > first.getBoundingClientRect().top) {
 				break;
 			}
-			const retry = actions.length == 1 && actions[0];
-			const usable = retry && retryLabel(retry) && !retry.form && !retry.closest("[disabled],[aria-disabled='true'],[aria-busy='true']") &&
-				!retry.matches("[form],[formaction],[type='submit'],[type='reset'],[popovertarget],[commandfor]");
-			if (usable) {
-				return { element: box, text, retry };
+			// A dismiss button is harmless. Two plausible Retry buttons leave
+			// the action ambiguous, so wait for the page to resolve the choice.
+			const candidates = actions.filter(retryLabel);
+			const retry = candidates.length == 1 && candidates[0];
+			const notice = { element: box, text };
+			if (retry) {
+				if (historyLoading(root, box, excluded, isDisplayed) || retry.closest(LOADING)) {
+					notice.loading = true;
+				} else if (retry.form || retry.closest("a,.sr-only,[disabled],[aria-disabled='true']") ||
+					retry.matches(":disabled,[form],[formaction],[type='submit'],[type='reset'],[popovertarget],[commandfor]")) {
+					notice.unavailable = true;
+				} else {
+					return { ...notice, retry };
+				}
+			} else if (candidates.length > 1) {
+				notice.ambiguous = true;
 			}
 			// A separate Retry button can share a wrapper with the alert. Keep
 			// the warning even when no uniquely associated control is usable.
-			failure ||= { element: box, text };
+			failure ||= notice;
 			break;
 		}
 	}

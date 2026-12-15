@@ -45,7 +45,7 @@ CHANGED_CHATS = {"navigate", "navigate-late", "branch"}
 STANDARD_SAVES = {"ordinary", "selection", "shortcut-selection", "frame"}
 LAZY_VISUAL_CASES = {"lazy-visuals-30", "portal-visuals"}
 GRAPHIC_CASES = LAZY_VISUAL_CASES | {"visuals", "missing-visual"}
-WARNED_CASES = CHANGED_CHATS | {"gap", "empty", "busy", "incomplete", "anonymous", "stream", "stream-late", "mixed", "attachments", "missing-visual"}
+WARNED_CASES = CHANGED_CHATS | {"gap", "empty", "busy", "incomplete", "anonymous", "stream", "stream-late", "mixed", "attachments", "missing-visual", "deleted-images"}
 
 
 class FixtureHandler(BaseHTTPRequestHandler):
@@ -169,7 +169,7 @@ def verify_attachments(driver, filename, origin, summary_warnings):
     try:
         driver.get(filename.as_uri())
         notes = driver.execute_script("return [...document.querySelectorAll('footer[data-capture-warnings] li')].map(li => li.textContent)")
-        assert notes == summary_warnings, (notes, summary_warnings)
+        assert summary_warnings == ["2 images failed to load."], summary_warnings
         assert driver.execute_script("return [...document.querySelectorAll('article img')].every(img => img.complete && img.naturalWidth)"), \
             "The archive contains a broken image element"
         for width in (1050, 480):
@@ -217,7 +217,7 @@ def verify_attachments(driver, filename, origin, summary_warnings):
                         assert abs(img["h"] - img["w"] * h / w) < 1.1, f"Turn {n}: wrong aspect ratio: {img}"
             assert origin + "/notes.pdf" in rows[4]["links"] and "notes.pdf" in rows[4]["text"], rows[4]
             assert origin + "/expired/missing.png" in rows[6]["links"] and "missing.png" in rows[6]["text"], rows[6]
-            assert origin + "/reference-only.png" in rows[12]["links"]
+            assert origin + "/reference-only.png" not in rows[12]["links"] and "Link to another page" in rows[12]["text"], rows[12]
             assert "Diagrama no disponible" in rows[22]["text"], "A failed upload with no URL lost the label the page displayed"
             assert driver.execute_script("""
                 const frame = document.getElementById("original-upload-frame")?.getBoundingClientRect();
@@ -351,7 +351,9 @@ def verify_rich_media(driver, filename, mode, summary_warnings):
             verify_lazy_visuals(driver, mode)
             assert not notes, notes
         elif mode == "deleted-images":
-            assert not notes, notes
+            # The expired URL has no deletion notice. Count that failure separately.
+            assert len(notes) == 1 and "pictures in replies" in notes[0], notes
+            assert summary_warnings == ["1 image failed to load.", "ChatGPT marked 4 images as deleted."], summary_warnings
             for n, label in [(2, "Image deleted"), (4, "Deleted image"), (6, "Imagen eliminada"), (12, "Old illustration"), (20, "Image deleted")]:
                 text = rows[n - 1].text
                 assert label in text, (n, text)
@@ -387,8 +389,12 @@ def verify_rich_media(driver, filename, mode, summary_warnings):
                     expected = [True, 240, 900 if n == 14 else 54, [25, 90, 150], [220, 99, 41],
                                 [220, 99, 41] if n == 18 else [52, 129, 75], 4]
                     assert pixels == expected, (n, pixels, expected)
-            assert (len(notes) == 1 and "1 inline visualization" in notes[0]) if mode == "missing-visual" else not notes, notes
-        assert notes == summary_warnings, (notes, summary_warnings)
+            if mode == "missing-visual":
+                # The frame never supplied a drawing, so its contents remain unknown.
+                assert len(notes) == 1 and "1 embedded graphic" in notes[0], notes
+                assert summary_warnings == ["1 embedded graphic failed to load."], summary_warnings
+            else:
+                assert not notes and not summary_warnings, (notes, summary_warnings)
         return rows
     finally:
         with driver.context("chrome"):
@@ -949,16 +955,11 @@ def run_case(driver, extension_id, origin, downloads, mode):
             assert driver.execute_script("return Number(document.documentElement.dataset.tallest) > 3 * viewport.clientHeight")
         count = CASE_LENGTHS.get(mode, 24)
         if mode in LAZY_VISUAL_CASES:
-            graphic_summary = wait.until(lambda d: d.execute_script("""
-                if (document.querySelector("singlefile-conversation-progress")) return null;
-                const count = document.querySelector("singlefile-conversation-summary")?.shadowRoot
-                    ?.querySelector("[data-visualizations]");
-                return {text: count?.checkVisibility() ? count.textContent : ""};
-            """))["text"]
+            wait.until(lambda d: d.execute_script("return !document.querySelector('singlefile-conversation-progress')"))
+            assert not driver.find_elements(By.CSS_SELECTOR, "singlefile-conversation-summary"), driver.execute_script('return document.querySelector("singlefile-conversation-summary").shadowRoot.querySelector("details").textContent')
+            if mode == "lazy-visuals-30":
+                assert driver.execute_script("return document.documentElement.dataset.hydratedGraphics") == ",".join(map(str, range(1, 31)))
         numbers = verify_archive(driver, filename, origin, count, mode, summary_warnings)
-        if mode in LAZY_VISUAL_CASES:
-            goal = 30 if mode == "lazy-visuals-30" else 6
-            assert f"{goal} of {goal}" in graphic_summary and "visualization" in graphic_summary.lower(), graphic_summary
         summary = f" ({len(numbers)} archived in order, at most {peak} mounted)"
     print(f"PASS {mode}{summary} in {time.monotonic() - started:.1f}s", flush=True)
 

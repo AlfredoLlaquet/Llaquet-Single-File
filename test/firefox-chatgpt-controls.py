@@ -11,6 +11,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 debug = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt-debug.py")))
 common = debug["common"]
 LABEL = "DIRECTIVE=Example instructions"
+URL = "https://example.org/stories/a%20b?issue=4&lang=en#part-2"
 HTML = """<!doctype html><meta charset="utf-8"><title>Control capture test</title>
 <style>
 body { margin: 0; color: #233244; font: 16px/24px sans-serif }
@@ -20,6 +21,7 @@ button, .control { display:inline-flex; box-sizing:border-box; align-items:cente
 button:disabled { opacity:.2 }
 #copy { width:42px; color:#103c72; background:#ecf5ff }
 #reference svg { color: #6b298c }
+#long-label { display:inline-block; max-width:9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .turn-action-controls { display: flex; gap: 5px }
 </style>
 <header><button>Outside the conversation</button></header>
@@ -61,6 +63,23 @@ button:disabled { opacity:.2 }
    <details><summary>More info</summary>Collapsed text</details>
    <button hidden>Hidden button</button><button style="display:none">Hidden button</button>
    <p>End of conversation.</p></div></div>
+</div>
+<div data-turn-key="third">
+ <div data-chatgpt-search-unit-key="e:0:user"><div data-user-message-bubble>
+   <p><a id="url-only" href="https://example.org/private-destination" aria-hidden="true"><span>https://example.org/stories/a%20b</span>?issue=4&amp;lang=en#part-2</a></p>
+ </div></div>
+ <div data-chatgpt-search-unit-key="f:0:assistant"><div data-response-body><p>Another reply.</p></div></div>
+</div>
+<div data-turn-key="fourth">
+ <div data-chatgpt-search-unit-key="g:0:user"><div data-user-message-bubble>
+   <p>Read <a id="named-link" href="/private-destination"><strong>my story</strong></a> or paste <span aria-hidden="true">https://example.org/stories/a%20b?issue=4&amp;lang=en#part-2</span>.</p>
+   <p><button id="linked-button" data-prompt-link-href="https://example.org/private-destination"
+       data-prompt-link-label="https://example.org/stories/a%20b?issue=4&amp;lang=en#part-2"><span id="long-label"
+       data-d-truncate="true">https://example.org/…#part-2</span></button></p>
+   <p><button id="icon-only" data-prompt-link-href="https://example.org/private-destination" data-prompt-link-label="Read the text">
+      <svg width="12" height="12" aria-hidden="true"><title>Website icon</title><path d="M1 1h10v10H1z"/></svg></button></p>
+ </div></div>
+ <div data-chatgpt-search-unit-key="h:0:assistant"><div data-response-body>Last reply.</div></div>
 </div></div></main><footer><textarea>Unsent draft</textarea></footer>"""
 
 
@@ -109,7 +128,7 @@ def main():
                 reader.execute_script("Services.io.offline = true")
             reader.get(filename.as_uri())
             rows = reader.find_elements(By.CSS_SELECTOR, "article[data-message-author-role]")
-            assert len(rows) == 4, [row.text for row in rows]
+            assert len(rows) == 8, [row.text for row in rows]
             assert rows[0].text.strip() == LABEL, rows[0].text
             assert rows[1].text.index("Inspect activity") < rows[1].text.index("First reply") < rows[1].text.index("Copy reply")
             assert "Read aloud" in rows[1].text and "New command" in rows[1].text
@@ -117,21 +136,30 @@ def main():
             assert "Edit" in rows[2].text and "Reference label" in rows[2].text
             for label in ["Feedback", "Option", "Send", "Selected choice", "More info", "End of conversation."]:
                 assert label in rows[3].text, (label, rows[3].text)
+            assert rows[4].get_property("innerText").strip() == URL, rows[4].text
+            assert rows[6].find_element(By.TAG_NAME, "p").get_property("innerText") == "Read my story or paste " + URL + "."
+            assert rows[6].find_element(By.CSS_SELECTOR, "#named-link strong").text == "my story"
+            assert rows[6].find_element(By.ID, "linked-button").get_property("innerText").strip() == URL
+            assert rows[6].find_element(By.ID, "icon-only").get_property("innerText").strip().endswith("Read the text")
+            assert reader.execute_script("""
+                const label = document.getElementById("long-label");
+                return label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1;
+            """), "The saved conversation truncated the end of the URL."
             assert not reader.find_elements(By.CSS_SELECTOR, "footer[data-capture-warnings],button,form,select,textarea,summary,[role=button],[onclick],[accesskey],input:not([inert])")
             assert reader.execute_script("return Array.from(document.querySelectorAll('article a[href]'), a => a.pathname)") == ["/reference"]
-            assert reader.execute_script("return document.querySelectorAll('article svg').length") == 3
+            assert reader.execute_script("return document.querySelectorAll('article svg').length") == 4
             assert reader.execute_script("return document.querySelector('article use').getBBox().width > 0")
             assert reader.execute_script("return document.querySelector('input[type=checkbox]').checked")
-            for excluded in ["fixture-private-target", "hidden-sentinel", "password-sentinel", "Outside the conversation",
+            for excluded in ["fixture-private-target", "private-destination", "hidden-sentinel", "password-sentinel", "Outside the conversation",
                              "Unsent draft", "Unsent edit", "Discard draft", "Hidden button", "Unused choice", "Collapsed text"]:
                 assert excluded not in reader.page_source, excluded
             actual = measure(reader)
             assert actual == expected, [(a, b) for a, b in zip(expected, actual) if a != b]
             start = reader.current_url
-            for name in ["reference", "copy", "answer-copy", "reaction", "future"]:
+            for name in ["reference", "copy", "answer-copy", "reaction", "future", "url-only", "named-link", "linked-button"]:
                 reader.find_element(By.ID, name).click()
             assert reader.current_url == start and not reader.execute_script("return window.activated || !!document.activeElement.closest('article')")
-            print("PASS reference-only and mixed prompts, adjacent controls, labels, icon colors, dimensions and inactive clicks offline")
+            print("PASS literal URLs, linked labels, mixed prompts, adjacent controls, icon colors, dimensions and inactive clicks offline")
 
 
 if __name__ == "__main__":

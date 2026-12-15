@@ -541,6 +541,8 @@ async function prepareChatGPTConversation(options) {
 				conversationProgress?.onProgress(count);
 			},
 			onPhase: conversationProgress?.onPhase,
+			onWait: conversationProgress?.onWait,
+			pausedDuration: conversationProgress?.pausedDuration,
 			onWarning: conversationProgress?.onWarning,
 			onVisualProgress: conversationProgress?.onVisualProgress,
 			waitIfPaused: conversationProgress?.waitIfPaused

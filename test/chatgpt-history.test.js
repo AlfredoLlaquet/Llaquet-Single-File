@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import test from "node:test";
 import assert from "node:assert/strict";
-import { earlierMessage, historyLoadFailed } from "../src/core/content/chatgpt-history.js";
+import { clickHistoryRetry, earlierMessage, historyLoadFailed } from "../src/core/content/chatgpt-history.js";
 
 test("A loading problem can refer to messages, history or the rest of a conversation", () => {
 	for (const text of [
@@ -9,6 +9,8 @@ test("A loading problem can refer to messages, history or the rest of a conversa
 		"Could not load earlier messagesRetry",
 		"Unable to load previous messages. Try again.",
 		"We couldn’t load the rest of this chat.",
+		"The rest of the chat could not be loaded. Retry",
+		"Couldn't load the rest of your chat. Try again",
 		"There was a problem fetching older messages.",
 		"Something went wrong while loading more messages.",
 		"There was an issue loading earlier messages.",
@@ -24,6 +26,31 @@ test("A loading problem can refer to messages, history or the rest of a conversa
 	]) {
 		assert.ok(historyLoadFailed(text), text);
 	}
+});
+
+test("A Retry attempt counts only when the intended button receives the click", () => {
+	let listener;
+	const button = {
+		addEventListener(type, handler) {
+			assert.equal(type, "click");
+			listener = handler;
+		},
+		removeEventListener(type, handler) {
+			assert.equal(type, "click");
+			assert.equal(handler, listener);
+			listener = undefined;
+		},
+		click() { listener({ target: button }); }
+	};
+	assert.equal(clickHistoryRetry(button), true);
+	assert.equal(listener, undefined);
+	button.click = () => listener({ target: {} });
+	assert.equal(clickHistoryRetry(button), false);
+	button.click = () => {};
+	assert.equal(clickHistoryRetry(button), false);
+	button.click = () => { throw new Error("Cannot click"); };
+	assert.throws(() => clickHistoryRetry(button), /Cannot click/);
+	assert.equal(listener, undefined);
 });
 
 test("Other failed operations and notices that ChatGPT is still loading do not trigger recovery", () => {

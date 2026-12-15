@@ -19,7 +19,7 @@ EMBEDDED = b'<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><cir
 MISSING_ICON = "/s2/favicons?domain=https://absent.example&sz=32"
 
 
-def conversation(icons, icon_origin):
+def conversation(icons, icon_origin, references=False):
     rows = []
     for n, label in enumerate(MESSAGES, start=1):
         role = "user" if n % 2 else "assistant"
@@ -36,9 +36,37 @@ def conversation(icons, icon_origin):
                        '<img id="invalid" alt="" src="invalid.png"><img id="icon-8" alt="" src="vector.svg">'
                        f'<img id="embedded" alt="" src="data:image/svg+xml;base64,{data}">'
                        f'{label}</a></span>')
+        if references and n == 3:
+            content = (f'<button data-prompt-link-label="{label}"><span id="empty-icon" data-d-component="favicon" '
+                       f'style="width:12px;height:12px"></span>{label}</button>')
+        if references and n in (2, 4, 6):
+            # The live popover identifies a favicon without naming its provider.
+            # The oversized SVG and PNG must also stay out of the picture and chart counts.
+            graphic = {
+                2: '<img id="icon-2" alt="Site symbol" draggable="false" src="/absent-provider-logo.png">',
+                4: '<svg id="icon-4" role="img" width="160" height="48" aria-label="Chart"><rect width="160" height="48"/></svg>',
+                6: '<img id="icon-6" alt="Cloudflare" width="175" height="54" src="tab.png">',
+            }[n]
+            label = "Cloudflare Pages docs" if n == 2 else label
+            content = (f'<span id="button-{n}" data-d-component="popover-trigger" role="button" tabindex="0" '
+                       'aria-haspopup="dialog" aria-expanded="true" onclick="window.activated=true">'
+                       '<span data-d-component="box"><span data-d-component="badge" data-pill>'
+                       f'<span><span id="favicon-{n}" data-d-component="favicon" role="presentation" '
+                       f'style="display:inline-block;width:12px;height:12px">{graphic}</span></span>'
+                       f'<span data-d-component="text" data-d-truncate="true">{label}</span></span></span></span>')
         rows.append(f'<section data-testid="conversation-turn-{n}" data-turn="{role}"><p>{content}</p></section>')
     return ('<!doctype html><meta charset="utf-8"><base href="/site/"><title>Eight messages</title>' +
-            icons + '<p id="menu-target">Test debug mode</p><main>' + ''.join(rows) + '</main>')
+            icons + '<p id="menu-target">Test debug mode</p><main>' + ''.join(rows) + '''</main>
+            <script>
+            window.waitedForMedia = false;
+            setInterval(() => {
+                const panel = document.querySelector("singlefile-conversation-progress")?.shadowRoot;
+                if (panel) {
+                    window.waitedForMedia ||= [...panel.querySelectorAll("button")].some(b => b.textContent == "Skip" && !b.hidden)
+                        || !!panel.querySelector("[data-visualizations]:not([hidden])");
+                }
+            }, 20);
+            </script>''')
 
 
 def main():
@@ -70,6 +98,7 @@ def main():
                 ("images blocked", ICON, images_blocked, None),
                 ("keep links to remote images", ICON, {"blockImages": True, "linkBlockedImages": True}, None),
                 ("icon exceeds the selected size limit", ICON, size_limit, None),
+                ("reference buttons", ICON, {}, png),
                 ("ordinary conversation save", ICON, {}, png),
             ]
             defaults = {"saveFavicon": True, "blockImages": False, "linkBlockedImages": False,
@@ -78,7 +107,8 @@ def main():
                 if settings != previous_settings:
                     debug["change_test_profile"](driver, extension_id, {**defaults, **settings})
                     previous_settings = settings
-                fixture.write_text(conversation(declarations, icon_origin))
+                references = name == "reference buttons"
+                fixture.write_text(conversation(declarations, icon_origin, references))
                 driver.get(origin + common["CHAT"] + f"?case={number}")
                 files = set(downloads.glob("*.html"))
                 if name == "ordinary conversation save":
@@ -97,6 +127,15 @@ def main():
                 wait = WebDriverWait(driver, 90)
                 wait.until(completed)
                 saved = common["wait_for_file"](driver, downloads, files, wait, name)
+                wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, "singlefile-conversation-progress"))
+                if name in ("ordinary conversation save", "unavailable icon", "reference buttons", "images blocked"):
+                    report = driver.execute_script("""
+                        const root = document.querySelector("singlefile-conversation-summary")?.shadowRoot;
+                        return {waited: window.waitedForMedia, messages: [...root?.querySelectorAll('li') || []].map(li => li.textContent)};
+                    """)
+                    missing = {"ordinary conversation save": 3, "unavailable icon": 4, "reference buttons": 3, "images blocked": 0}[name]
+                    assert not report["waited"], (name, report)
+                    assert report["messages"] == ([f"{missing} icons failed to load."] if missing else []), (name, report)
                 with driver.context("chrome"):
                     driver.execute_script("Services.io.offline = true")
                 try:
@@ -109,7 +148,14 @@ def main():
                                     [image.id, image.complete && image.naturalWidth > 0, image.currentSrc]),
                                 icons: [...document.querySelectorAll("head link[rel~=icon]")].map(link => link.href)};
                     """)
-                    assert result["messages"] == MESSAGES and not result["warnings"], (name, result["messages"])
+                    expected_messages = MESSAGES.copy()
+                    if references:
+                        expected_messages[1] = "Cloudflare Pages docs"
+                        assert not driver.find_elements(By.CSS_SELECTOR, "#favicon-2,#empty-icon"), "A missing icon left its box behind."
+                        assert driver.find_element(By.ID, "icon-4").tag_name == "svg"
+                        driver.find_element(By.ID, "button-2").click()
+                        assert not driver.execute_script("return window.activated || !!document.activeElement.closest('article')")
+                    assert result["messages"] == expected_messages and not result["warnings"], (name, result["messages"])
                     assert result["link"] == "/reference", (name, result["link"])
                     if settings.get("linkBlockedImages"):
                         assert [(image[0], image[2]) for image in result["citations"]] == [

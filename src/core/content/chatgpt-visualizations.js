@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A ChatGPT visualization can live in an opaque sandbox, or be painted into a
-// canvas without a DOM mutation. Read its visible pixels before scrolling away.
-import { REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
+// Count a visualization only after Firefox shows an SVG at the requested size.
+// Frames and canvases can contain other useful artwork. Preserve those too.
+import { isReferenceIcon } from "./chatgpt-controls.js";
+import { collapseEmptyFrame, FILE_TILE } from "./chatgpt-attachments.js";
+import { generatedImageTile } from "./chatgpt-generated-images.js";
 
 const ANCHOR = "[data-visualization-frame-anchor]";
 const CHART = "[data-w-component='chart'],[data-d-component='chart'],[data-w-component='pie-chart'],[data-d-component='pie-chart']";
@@ -11,22 +13,51 @@ const HOST = [
 	"[data-testid='inline-visualization']", "[data-testid='visualization']"
 ].join(",");
 const STATUS = "[role='status'],[role='progressbar']";
-const RESERVED = "div:empty,section:empty,figure:empty";
 const GROUP = "[role='group'][aria-busy]";
-const SKELETON = ".loading-shimmer-mask,.animate-pulse,[class*='skeleton' i]";
-const BLOCK = [HOST, GROUP, SKELETON, "iframe", "canvas", STATUS, "[role='img'][aria-label]", "figure", RESERVED].join(",");
 const UI = "nav,aside,form,dialog,[hidden],[inert],[role='toolbar'],[data-message-content-controls],[data-message-attribution]";
 const AUTHORED = "[data-assistant-markdown],[data-response-body],[data-markdown-text-style],.markdown";
-const IMAGE_TILE = REPLY_IMAGE_COMPONENT + ",[data-testid='generated-image-gallery'],[data-generated-image],[data-generated-image-thumbnail],[data-testid*='imagegen' i]";
 const SPINNER = "[aria-busy='true'],[data-internal-render-app-block-state='pending'],[data-state='loading'],.animate-spin,.animate-pulse,.loading-shimmer-mask,[data-d-component='loading-block'],[class*='skeleton' i]";
 const FAILED = "[data-internal-render-app-block-state='failed'],[data-app-block-ready-timeout='true'],[data-dil-render-failed]";
-const VISUAL_LABEL = /visualiz|diagram|chart|gr[aá]fic|graphique/i;
 const LOADING_TEXT = /^(?:loading|rendering|preparing|cargando|generando|chargement|laden|caricamento|carregando)(?:[. …]*$|\s+(?:the |your |an? |el |la )?(?:visual|diagram|chart|gr[aá]fic|widget|preview|content))/i;
-const LOAD_WAIT = 15000;
-// A sandbox can paint a stable, low-opacity preview before its full-color frame arrives.
-const PALE_PAINT_WAIT = 7500;
-const RETAINED_WAIT = 45000; // ChatGPT's sandbox allows 30 seconds for startup before it can report a ready frame.
 const MARK = "data-capture-visualization";
+const PENDING = "[data-response-widget-pending]";
+const EXPLICIT = [ANCHOR, PENDING, "[data-internal-render-app-block-state='pending']", "[data-testid='inline-visualization']"].join(",");
+const TARGETS = [EXPLICIT, "svg", "img", "iframe", "canvas", "[data-wide-markdown-block-kind='visualization']"].join(",");
+
+function isSvg(node) {
+	if (node.localName == "svg") {
+		return true;
+	}
+	if (node.localName == "img") {
+		const source = node.currentSrc || node.getAttribute("data-src") || node.getAttribute("src") || "";
+		// A raster image can link to an SVG in its query string, or vice versa.
+		return /^data:image\/svg\+xml(?:;|,)/i.test(source) || /^[^?#]*\.svgz?(?:[?#]|$)/i.test(source);
+	}
+	return false;
+}
+
+function visualizationSize(node) {
+	const { width, height } = node.getBoundingClientRect();
+	return Math.max(width, height) >= 96 && Math.min(width, height) >= 36;
+}
+
+export function isVisualizationSvg(node) {
+	return isSvg(node) && !isReferenceIcon(node) && visualizationSize(node);
+}
+
+export function isSvgIcon(node) {
+	return isSvg(node) && (isReferenceIcon(node) || !visualizationSize(node));
+}
+
+export function svgHasDrawing(node) {
+	const parts = "path,rect,line,circle,ellipse,polygon,polyline,text,image,use,foreignObject";
+	for (const shape of node.querySelectorAll(parts)) {
+		if (!shape.closest("defs,symbol,clipPath,mask,marker,pattern,[hidden]")) {
+			return true;
+		}
+	}
+	return false;
+}
 
 function layoutNode(node) {
 	if (node.getClientRects().length) {
@@ -52,50 +83,70 @@ function positionOf(node) {
 	return box;
 }
 
-function isTableDecoration(node) {
-	// ChatGPT puts an empty layer over a table. Its size follows the table even when
-	// all the rows are ready. Keep looking for graphics in the cells and around it.
-	return node.matches("[data-d-component='table'] > [data-d-table-viewport] + div:empty[aria-hidden='true']") &&
-		!node.matches(SPINNER + ",[role],[aria-label],[data-response-widget-pending]") && !!node.previousElementSibling.querySelector("table");
+// A hidden loading marker has no rectangle of its own. Find the adjacent
+// element ChatGPT can use to detect when the widget reaches the viewport.
+function pendingLocation(marker, turn) {
+	for (let branch = marker; branch && branch != turn; branch = branch.parentElement) {
+		for (const sibling of ["previousElementSibling", "nextElementSibling"]) {
+			for (let other = branch[sibling]; other; other = other[sibling]) {
+				const box = other.getBoundingClientRect();
+				if (box.width && box.height) {
+					return box;
+				}
+			}
+		}
+	}
+	return turn.getBoundingClientRect();
 }
 
-function targets(turn, slots) {
-	const elements = new Set(turn.querySelectorAll(BLOCK)), tracked = new Set();
-	// A reserved empty block can become ordinary HTML and reappear fully painted
-	// in a fresh subtree without acquiring any widget attribute.
-	for (const slot of slots) {
-		const old = slot.node?.deref();
-		const node = old && turn.contains(old) ? old : matchingNative(turn, slot);
-		if (node) {
-			elements.add(node);
-			tracked.add(node);
-		}
-	}
+// A hidden loading marker can remain beside its new frame until the frame is
+// ready. The two occupy one place in the reply and share a single deadline.
+function targets(turn) {
 	const list = [];
-	for (const node of Array.from(elements).sort((a, b) => a == b ? 0 : a.compareDocumentPosition(b) & 4 ? -1 : 1)) {
-		const startupFrame = node.matches("iframe[partition][sandbox]") && !node.parentElement.closest(UI + "," + IMAGE_TILE);
-		if (list.at(-1)?.contains(node) || !startupFrame && node.closest(UI + "," + IMAGE_TILE)) {
+	const excluded = UI + "," + FILE_TILE;
+	for (const node of turn.querySelectorAll(TARGETS)) {
+		if (list.at(-1)?.contains(node) || node.ownerSVGElement || isReferenceIcon(node) || generatedImageTile(node) ||
+			node.closest("[data-d-image-loading]")) {
 			continue;
 		}
-		const known = tracked.has(node);
-		if (!node.matches(ANCHOR) && node.querySelector(ANCHOR)) {
-			continue; // Keep prose and multiple anchors inside a single surrounding layout block independent.
+		const marker = node.matches(PENDING);
+		const startup = node.matches("iframe[partition][sandbox]");
+		if ((marker || startup ? node.parentElement : node).closest(excluded)) {
+			continue;
 		}
-		const box = positionOf(node);
-		if (startupFrame || node.matches(HOST)) {
-			if (startupFrame || node.getClientRects().length || node.ownerDocument.defaultView.getComputedStyle(node).display == "contents") {
-				list.push(node); // A named anchor can have zero height until its first layout.
+		if (node.matches("svg,img")) {
+			if (!isVisualizationSvg(node) || !node.getClientRects().length) {
+				continue;
 			}
-		} else if (box.width > 12 && box.height > 8 && !isTableDecoration(node)) {
-			const label = node.getAttribute("aria-label") || node.textContent.trim();
-			const reserved = node.matches(RESERVED + "," + SKELETON) && node.closest(AUTHORED) && box.width >= 96 && box.height >= 36;
-			if (known || node.matches("iframe,canvas") || reserved || node.matches(GROUP) && node.querySelector("iframe,[data-visualization-content-bounds]") || node.matches(STATUS) && VISUAL_LABEL.test(label) ||
-				node.matches("[role='img'],figure") && (VISUAL_LABEL.test(label) || node.hasAttribute("aria-label") && box.width >= 96 && box.height >= 36) && !node.querySelector("img[src]")) {
-				list.push(node);
+		} else if (node.matches("iframe,canvas")) {
+			if (!startup && !node.getClientRects().length) {
+				continue;
+			}
+		} else {
+			// Give each drawing its own marker. A parent can also hold paragraphs,
+			// several graphics or a citation whose label must remain searchable.
+			if (node.querySelector("svg,img,iframe,canvas," + ANCHOR + "," + PROSE)) {
+				continue;
+			}
+			if (!node.matches(PENDING + "," + ANCHOR + ",[data-internal-render-app-block-state='pending']") &&
+				!node.innerText?.trim() && !node.matches(SPINNER) && !node.querySelector(SPINNER + "," + STATUS)) {
+				continue;
 			}
 		}
+		list.push(node);
 	}
-	return list;
+	return list.filter(node => {
+		if (!node.matches(PENDING)) {
+			return true;
+		}
+		for (const sibling of [node.previousElementSibling, node.nextElementSibling]) {
+			if (sibling && !sibling.matches(PROSE + "," + PENDING) &&
+				(sibling.matches("img,svg,iframe,canvas," + ANCHOR) || sibling.querySelector("img,svg,iframe,canvas," + ANCHOR))) {
+				return false;
+			}
+		}
+		return true;
+	});
 }
 
 // Match widgets whose DOM nodes are replaced while the app hydrates or virtualizes the reply.
@@ -119,37 +170,11 @@ function neighbors(node, turn) {
 	return { before, after };
 }
 
-function textOf(node) {
-	return node.textContent.trim().replace(/\s+/g, " ");
-}
-
-function matchingNative(turn, slot) {
-	if (!slot.nativeText || !slot.before && !slot.after) {
-		return;
-	}
-	let match;
-	// Only replace a layout block with the same complete text in the same gap.
-	// Matching a value alone could remove an unrelated paragraph or repeated card.
-	for (const block of turn.querySelectorAll("div,section,figure,svg,[role='img']")) {
-		if (match?.contains(block) || textOf(block) != slot.nativeText) {
-			continue;
-		}
-		const { before, after } = neighbors(block, turn);
-		if (before == slot.before && after == slot.after) {
-			if (match) {
-				return; // Two independent candidates are ambiguous.
-			}
-			match = block;
-		}
-	}
-	return match;
-}
-
 function displayLabel(node) {
 	const frame = node.matches("iframe") ? node : node.querySelector("iframe");
 	const nativeText = node.innerText?.trim();
 	const label = frame?.title || node.getAttribute("aria-label") || node.querySelector("canvas[aria-label],figure[aria-label],[role='img'][aria-label]")?.getAttribute("aria-label") ||
-		node.querySelector("svg title")?.textContent || (nativeText && nativeText.length <= 200 ? nativeText : undefined);
+		node.getAttribute("alt") || node.querySelector("svg title")?.textContent || (nativeText && nativeText.length <= 200 ? nativeText : undefined);
 	return label && !LOADING_TEXT.test(label) ? label : undefined;
 }
 
@@ -276,15 +301,6 @@ export function visualizationRevealing(surface) {
 	});
 }
 
-function compositedOpacity(surface) {
-	const win = surface.ownerDocument.defaultView;
-	let value = 1;
-	for (let node = surface; node; node = node.parentElement) {
-		value *= Number(win.getComputedStyle(node).opacity);
-	}
-	return value;
-}
-
 function nextPaint(win) {
 	return new Promise(resolve => {
 		let frame;
@@ -304,27 +320,9 @@ function sameRegion(a, b) {
 	return a && b && ["x", "y", "width", "height", "offset", "fullHeight", "clipped"].every(key => a[key] == b[key]);
 }
 
-function nativeSurface(host) {
-	if (host.matches("canvas,svg,img")) {
-		return host;
-	}
-	// Capture the whole painting before a ChatGPT preview cover is composited.
-	// A card with its own caption or several drawings needs the complete card.
-	if (!host.matches(HOST) || !host.firstElementChild) {
-		return;
-	}
-	const drawings = host.querySelectorAll("canvas,svg,img");
-	if (drawings.length == 1 && host.textContent.trim() == drawings[0].textContent.trim()) {
-		const box = host.getBoundingClientRect(), art = drawings[0].getBoundingClientRect();
-		if (["top", "left", "bottom", "right"].every(key => Math.abs(box[key] - art[key]) <= 1)) {
-			return drawings[0];
-		}
-	}
-}
-
 async function readArtwork(binding, captureSurface, signal, waitForOpacity, onFailure) {
 	const { frame, surface, anchor } = binding;
-	const art = frame || nativeSurface(surface);
+	const art = frame || (surface.matches("canvas,img,svg") && surface);
 	if (!art || frame && frame != surface || !captureSurface) {
 		return;
 	}
@@ -345,13 +343,16 @@ async function readArtwork(binding, captureSurface, signal, waitForOpacity, onFa
 		return { revealing: true };
 	}
 	if (result?.pending) {
-		return { revealing: true };
+		return { revealing: true, kind: result.kind };
 	}
 	const box = art.getBoundingClientRect();
 	const width = frame ? frame.clientWidth : Math.round(box.width), height = frame ? frame.clientHeight : Math.round(box.height);
 	if (result?.data && result.width == width && result.height == height) {
-		return { data: result.data, source: true, dimmed: result.dimmed, region: { x: 0, y: 0, width: result.width, height: result.height,
+		return { data: result.data, source: true, kind: result.kind, dimmed: result.dimmed, region: { x: 0, y: 0, width: result.width, height: result.height,
 			fullHeight: result.height, offset: 0, clipped: false } };
+	}
+	if (result?.kind) {
+		return { kind: result.kind };
 	}
 }
 
@@ -425,58 +426,20 @@ async function readPixels(binding, marker, turn, view, slot, captureRegion, sign
 	}
 }
 
-function sample(image, doc) {
+function hasContrast(image, doc) {
 	const canvas = doc.createElement("canvas");
 	canvas.width = 48;
 	canvas.height = 36;
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
-	// Ignore a frame's outline. A flat blank canvas can be "complete" for seconds before it draws.
 	const inset = Math.min(4, Math.floor(Math.min(image.width, image.height) / 8));
 	ctx.drawImage(image, inset, inset, image.width - 2 * inset, image.height - 2 * inset, 0, 0, canvas.width, canvas.height);
 	const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-	let contrast = 0, light = 0, dark = 0, hash = 0;
-	for (let i = 0; i < data.length; i += 4) {
-		contrast = Math.max(contrast, Math.abs(data[i] - data[0]), Math.abs(data[i + 1] - data[1]), Math.abs(data[i + 2] - data[2]), Math.abs(data[i + 3] - data[3]));
-		if (Math.min(data[i], data[i + 1], data[i + 2]) >= 198) {
-			light++;
-		} else if (Math.max(data[i], data[i + 1], data[i + 2]) <= 57) {
-			dark++;
+	for (let i = 4; i < data.length; i++) {
+		if (Math.abs(data[i] - data[i % 4]) > 2) {
+			return true;
 		}
-		hash = (Math.imul(hash, 31) + (data[i] >> 2) * 4096 + (data[i + 1] >> 2) * 64 + (data[i + 2] >> 2) + (data[i + 3] << 18)) | 0;
 	}
-	const pale = Math.max(light, dark) >= data.length / 4 * .985;
-	// A pale original still has real (sometimes very subtle) variation. Its actual
-	// bytes are retained after a longer look. A uniformly blank frame keeps waiting.
-	return { ink: contrast > (pale ? 2 : 8), pale, hash, data };
-}
-
-// Opacity moving across the entire scene preserves shapes: the same affine
-// change in RGB explains most of the change at the very same sampled locations.
-// Ordinary chart motion changes individual features, so it can settle on a still.
-function changingOpacity(previous, current) {
-	if (!previous) {
-		return false;
-	}
-	let x = 0, y = 0, xx = 0, yy = 0, xy = 0;
-	for (let i = 0; i < current.length; i++) {
-		if (i % 4 == 3) {
-			continue;
-		}
-		const a = previous[i], b = current[i];
-		x += a;
-		y += b;
-		xx += a * a;
-		yy += b * b;
-		xy += a * b;
-	}
-	const count = current.length * .75, change = xx + yy - 2 * xy, variance = xx - x * x / count;
-	if (change <= count || variance <= count) {
-		return false;
-	}
-	const covariance = xy - x * y / count;
-	const slope = covariance / variance;
-	const residual = yy - y * y / count - covariance * slope;
-	return slope > 0 && Math.abs(slope - 1) > .008 && residual <= Math.max(count, change * .12);
+	return false;
 }
 
 function addSlice(slot, region, image, doc) {
@@ -529,19 +492,19 @@ function loading(host, frame) {
 		!host.querySelector("canvas,svg:not([aria-hidden='true']),img") && !host.innerText?.trim() && !host.shadowRoot;
 }
 
-// Only native HTML or vector content with something readable/paintable can be a complete
-// fallback. A canvas, an external frame, a skeleton or an empty marker needs verified pixels.
+// Keep a usable inline SVG as searchable vector content, even if it is a
+// single solid color. Never treat a loading label as a finished drawing.
 export function nativeVisualization(node) {
-	if (node.matches("iframe,canvas") || node.querySelector("iframe,canvas") || node.matches(FAILED) || node.querySelector(FAILED) || loading(node)) {
+	if (node.matches(FAILED) || node.querySelector(FAILED) || loading(node)) {
 		return false;
 	}
-	return !!node.innerText?.trim() || node.matches("svg") || !!node.querySelector("svg:not([aria-hidden='true'])") ||
-		Array.from(node.querySelectorAll("img")).some(image => image.complete && image.naturalWidth);
+	return node.matches("svg") ? svgHasDrawing(node) :
+		!node.matches("iframe,canvas,img," + PENDING) && !node.querySelector("iframe,canvas,img,svg") && !!node.innerText?.trim();
 }
 
 function identity(node) {
-	const anchor = node.matches(ANCHOR) ? node : node.querySelector(ANCHOR);
-	const chart = node.matches("[data-chart-content-reference]") ? node : node.querySelector("[data-chart-content-reference]");
+	const anchor = node.closest(ANCHOR);
+	const chart = node.closest("[data-chart-content-reference]");
 	return anchor?.getAttribute("data-visualization-frame-anchor") || (chart && "chart:" + chart.getAttribute("data-chart-content-reference"));
 }
 
@@ -574,12 +537,83 @@ function findSlot(node, turn, slots, candidates, used) {
 	return slot;
 }
 
-export function conversationVisualizations(doc, captureRegion, now, signal, captureSurface, debugStop) {
+function frameKind(frame) {
+	const document = frame?.contentDocument;
+	return document && drawingKind(document);
+}
+
+// Firefox runs this test inside the drawing frame as well as in the main
+// document. Frame dimensions and chart titles say nothing about the artwork.
+export function drawingKind(doc) {
+	let other;
+	for (const node of doc.querySelectorAll("svg,img")) {
+		if (node.ownerSVGElement || !node.getClientRects().length || !node.checkVisibility({ visibilityProperty: true })) {
+			continue;
+		}
+		if (isVisualizationSvg(node)) {
+			return "visualization";
+		}
+		if (isSvgIcon(node) || isReferenceIcon(node)) {
+			other ||= "icon";
+		} else {
+			other = "image";
+		}
+	}
+	return other;
+}
+
+function copyExternalSvg(node, doc) {
+	const source = node.currentSrc || node.src;
+	if (/^data:image\/svg\+xml(?:;|,)/i.test(source)) {
+		return source;
+	}
+	const canvas = doc.createElement("canvas");
+	const box = node.getBoundingClientRect();
+	canvas.width = Math.round(box.width);
+	canvas.height = Math.round(box.height);
+	if (canvas.width * canvas.height <= 24 * 1024 * 1024) {
+		try {
+			canvas.getContext("2d").drawImage(node, 0, 0, canvas.width, canvas.height);
+			return canvas.toDataURL();
+		} catch { /* Firefox can still copy a cross-origin drawing from the tab. */ }
+	}
+}
+
+function nativeStatus(node) {
+	if (node.matches("svg")) {
+		return nativeVisualization(node) && !visualizationRevealing(node) ? "ready" : "loading";
+	}
+	if (node.matches("img")) {
+		if (!node.complete || !node.currentSrc && !node.getAttribute("src")) {
+			return "loading";
+		}
+		if (!node.naturalWidth) {
+			return "failed";
+		}
+	}
+}
+
+export function conversationVisualizations(doc, captureRegion, now, signal, captureSurface, debugStop, media) {
 	const messages = new Map(), win = doc.defaultView;
-	let detected = 0, captured = 0;
+	let detected = 0, captured = 0, screen = Promise.resolve();
+	function classify(slot, kind) {
+		if (kind == "visualization" && slot.item.kind != "visualization") {
+			detected++;
+			slot.item.kind = kind;
+		} else if (kind == "image" && slot.item.kind == "graphic") {
+			slot.item.kind = kind;
+		}
+	}
+	function completed(slot) {
+		if (!slot.saved && slot.item.kind == "visualization") {
+			captured++;
+		}
+		slot.saved = true;
+		slot.item.done();
+	}
 	async function read(entry, view, collecting) {
 		const slots = messages.get(entry.key) || [];
-		const elements = targets(entry.node, slots), candidates = new Set(elements);
+		const elements = targets(entry.node), candidates = new Set(elements);
 		const marks = new Map(), projections = new Map(), used = new Set();
 		let capturedStill = false, waiting = false, unavailable = false, nextOffset;
 		const top = Math.max(0, view.top), bottom = Math.min(win.innerHeight, view.top + view.size);
@@ -589,270 +623,246 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 				return true;
 			}
 		}
-		for (const node of elements) {
+
+		// Start all visible waits together. Only the fallback screen capture
+		// needs exclusive access while it temporarily hides the progress panel.
+		async function inspect(node) {
 			const slot = findSlot(node, entry.node, slots, candidates, used);
-			if (!slot.known && (node.matches(HOST + ",iframe,canvas," + STATUS + ",[role='img'],figure[aria-label]") ||
-				node.querySelector(HOST + ",iframe,canvas") || nativeVisualization(node))) {
-				slot.known = true;
-				detected++;
-			}
+			slot.item ||= media.item(entry.key, "graphic", slot.index);
+			const item = slot.item;
 			messages.set(entry.key, slots);
-			slot.label = displayLabel(node) || slot.label || "Visualization";
-			if (slot.known) {
-				marks.set(node, slot.index);
-				if (slot.png && slot.projection) {
-					projections.set(node, slot.projection.deref() || null);
-				}
+			const vector = node.matches("svg,img");
+			if (vector) {
+				classify(slot, "visualization");
 			}
-			const box = positionOf(node);
-			if (slot.png && !(slot.retry && slot.recheckColor) || !collecting || box.bottom < top || box.top > bottom + view.size / 4) {
-				continue;
+			slot.label = displayLabel(node) || slot.label;
+			slot.marker = node.matches(PENDING);
+			marks.set(node, slot.index);
+			if (slot.png && slot.projection) {
+				projections.set(node, slot.projection.deref() || null);
 			}
+			if (slot.saved || slot.failure || item.skipped || !collecting || !entry.onScreen) {
+				return;
+			}
+			const surfaceBox = positionOf(node);
+			const box = surfaceBox.width && surfaceBox.height ? surfaceBox : pendingLocation(node, entry.node);
 			const exposure = Math.min(box.bottom, bottom) - Math.max(box.top, top);
 			const span = Math.min(box.height, bottom - top);
 			const center = box.top - top - ((bottom - top) - span) / 2;
-			if (exposure < span * .93 && approach(center)) {
-				continue; // A sliver can never trigger the app's viewport threshold.
-			}
-			if (!entry.onScreen || box.top >= bottom || box.bottom <= top) {
-				continue;
+			// A waiting widget can be visible yet still below the page's threshold for
+			// starting the download. Bring it fully into view before starting its clock.
+			if (box.bottom <= top || box.top > bottom + view.size / 4 ||
+				exposure < span * .93 && approach(center) || box.top >= bottom ||
+				slot.marker && exposure < span * .8 && view.position > 1 && view.position + 1 < view.max) {
+				return;
 			}
 			const binding = paintSurface(node, doc);
 			const { frame, host, surface, anchor } = binding;
+			const owner = node.closest(HOST);
+			const explicit = !!owner || slot.marker || frame?.hasAttribute("partition");
 			slot.label = displayLabel(frame || host) || slot.label;
-			slot.started ??= now();
-			const retained = !!anchor || node.matches("[data-visualization-frame-anchor][data-overlay-owner]") || frame?.hasAttribute("partition");
-			const dimPreview = slot.recheckColor && slot.rendererDimAt !== undefined;
-			const budget = !slot.known ? 7500 : (slot.retry ? dimPreview : retained) ? RETAINED_WAIT : LOAD_WAIT;
-			const mayWait = now() - slot.started < budget;
-			const issue = debugStop && ((message, error) => debugStop("visualization", message, {
-				entry, watch: true, watchNode: () => surface.isConnected ? surface : entry.node,
-				occurrence: JSON.stringify([entry.key, slot.index, message, !!slot.retry]),
-				details: { graphicNumber: slot.index + 1, label: slot.label, reservedSpaceOnly: !slot.known, positionInReply: slot.offset,
-					waitedMilliseconds: now() - slot.started, waitingLimitMilliseconds: budget, visibleHeight: exposure, graphicHeight: box.height,
-					recoveryVisit: !!slot.retry, firefoxCapturedPixels: !!slot.png, previouslyDimmed: !!slot.recheckColor,
-					savedPicture: slot.png, placeholderHTML: node.outerHTML, surfaceHTML: surface.outerHTML,
-					exception: error && String(error), stack: error?.stack } }));
-			if (!mayWait && !slot.known) {
-				await issue?.("A possible visualization stayed blank until the extension finished waiting.");
-			}
-			if (slot.png && !mayWait) {
-				if (slot.recheckColor) {
-					await issue?.("The visualization was still dim when its second visit ended.");
+			classify(slot, frameKind(frame));
+
+			async function fail(message, error) {
+				item.done();
+				if (item.skipped || slot.failure) {
+					return;
 				}
-				slot.recheckColor = false;
-				continue;
-			}
-			if (host.matches(FAILED) || host.querySelector(FAILED)) {
-				await issue?.("ChatGPT marked this visualization as unavailable.");
-				slot.recheckColor = false;
-				unavailable ||= !!slot.known && !slot.png;
-				continue;
-			}
-			const busy = loading(host, frame);
-			const inspectHidden = busy && captureSurface && frame == surface && frame?.clientWidth && frame.clientHeight &&
-				(frame.hasAttribute("srcdoc") || frame.hasAttribute("src")) && (retained || host.matches(HOST));
-			if (busy && !inspectHidden) {
-				slot.readySince = undefined;
-				waiting ||= mayWait;
-				unavailable ||= !!slot.known && !mayWait;
-				if (!mayWait && slot.known) {
-					await issue?.("The visualization still showed its loading indicator when the wait ended.");
+				if (slot.png) {
+					completed(slot);
+					return; // A dim but real still is better than a missing drawing.
 				}
-				continue;
+				slot.failure = true;
+				unavailable = true;
+				await debugStop?.("visualization", message, {
+					entry, watch: true, watchNode: () => surface.isConnected ? surface : entry.node,
+					occurrence: JSON.stringify([entry.key, slot.index, message]),
+					details: { graphicNumber: slot.index + 1, label: slot.label, kind: item.kind, positionInReply: slot.offset,
+						waitedMilliseconds: now() - (slot.started ?? now()), visibleHeight: exposure, graphicHeight: box.height,
+						recoveryVisit: !!slot.retry, placeholderHTML: node.outerHTML, surfaceHTML: surface.outerHTML,
+						exception: error && String(error), stack: error?.stack } });
 			}
-			if (mayWait && (visualizationRevealing(surface) || anchor && visualizationRevealing(anchor))) {
-				slot.probe = undefined;
-				waiting = true;
-				continue;
-			}
-			// Before the transition starts, a mounted app can sit at low opacity with no
-			// active animation. Observe that live style before removing copied alpha to
-			// collect its pixels. A permanently translucent chart retains its real opacity.
-			const alpha = compositedOpacity(surface);
-			if (!(captureSurface && frame == surface) && alpha > 0 && alpha < .98) {
-				slot.dimSince ??= now();
-				if (mayWait && now() - slot.dimSince < PALE_PAINT_WAIT) {
+			function pending() {
+				slot.started ??= now();
+				if (item.wait(slot.label)) {
 					waiting = true;
-					continue;
+				} else {
+					return fail("The wait for the drawing ended before Firefox could save it.");
 				}
-			} else {
-				slot.dimSince = undefined;
 			}
-			if (!frame && !node.matches("canvas") && !node.querySelector("canvas")) {
-				slot.nativeText = textOf(node);
+			if (item.stopped) {
+				return fail("The wait for the drawing ended before Firefox could save it.");
 			}
-			if (!captureRegion) {
-				unavailable ||= !!slot.known && !nativeVisualization(node);
-				if (slot.known && !nativeVisualization(node)) {
-					await issue?.("Firefox had no way to copy this visualization.");
+			if (node.closest(FAILED) || host.matches(FAILED) || host.querySelector(FAILED)) {
+				return fail("ChatGPT marked this drawing as unavailable.");
+			}
+			if (slot.marker) {
+				return pending();
+			}
+			if (vector) {
+				const status = nativeStatus(node);
+				if (status == "failed") {
+					return fail("Firefox could not load the SVG.");
 				}
-				continue;
+				if (status == "loading") {
+					return pending();
+				}
+				if (status == "ready") {
+					// Capture text and vector paths together with the surrounding reply.
+					completed(slot);
+					capturedStill = true;
+					return;
+				}
+				slot.png = copyExternalSvg(node, doc);
+				if (slot.png) {
+					completed(slot);
+					capturedStill = true;
+					return;
+				}
 			}
-			if (slot.surface?.deref() != surface || slot.readySince === undefined) {
-				slot.surface = new WeakRef(surface);
-				slot.readySince = now();
-				slot.probe = undefined;
+			if (!frame && !vector && !node.matches("canvas")) {
+				if (nativeVisualization(node)) {
+					completed(slot);
+					capturedStill = true;
+					return;
+				}
+				return pending();
 			}
-			const confirmed = host.matches("[data-internal-render-app-block-state='ready']") ||
-				frame?.hasAttribute("partition") && !!frame.closest("[role='group'][aria-busy='false']");
-			// An ordinary opaque frame exposes no document-ready signal for its painted
-			// chart. Give it a paint interval after it actually appeared, not after its anchor.
-			if (mayWait && now() - slot.readySince < (frame && !confirmed ? 1400 : 450)) {
-				waiting ||= mayWait;
-				continue;
+
+			const busy = !vector && loading(host, frame);
+			const inspectHidden = busy && captureSurface && frame == surface && frame?.clientWidth && frame.clientHeight &&
+				(frame.hasAttribute("srcdoc") || frame.hasAttribute("src")) && explicit;
+			if (busy && !inspectHidden) {
+				if (explicit || item.kind != "graphic") {
+					return pending();
+				}
+				return;
 			}
+			if (item.kind == "visualization" && (visualizationRevealing(surface) || anchor && visualizationRevealing(anchor))) {
+				return pending();
+			}
+
 			try {
-				// The final chart can reach the recovery visit only seconds after its first
-				// sample. Allow the same renderer startup interval from the first observed
-				// global opacity, regardless of how little conversation follows it.
-				const waitForOpacity = slot.retry && dimPreview && now() - slot.rendererDimAt < RETAINED_WAIT;
-				const result = await readArtwork(binding, captureSurface, signal, waitForOpacity, issue) ||
-					!busy && await readPixels(binding, node, entry.node, view, slot, captureRegion, signal, mayWait);
-				if (result?.revealing) {
-					slot.probe = undefined;
-					waiting ||= mayWait;
-					unavailable ||= !mayWait;
-					if (!mayWait && slot.known) {
-						await issue?.("The visualization was still appearing when the wait ended.");
+				const read = promise => item.kind != "graphic" || slot.started !== undefined ? item.run(promise) : promise;
+				let result = await read(readArtwork(binding, captureSurface, item.signal, !!slot.png));
+				signal?.throwIfAborted();
+				if (item.stopped) {
+					return fail("The wait for the drawing ended before Firefox could save it.");
+				}
+				classify(slot, result?.kind);
+				const mayWait = (explicit || item.kind != "graphic") && result?.kind != "icon";
+				if (result?.revealing || mayWait && (visualizationRevealing(surface) || anchor && visualizationRevealing(anchor))) {
+					if (mayWait) {
+						return pending();
 					}
-					continue;
+					return;
+				}
+				if (!result?.data && captureRegion && !busy) {
+					const request = screen.then(() => !item.stopped && readPixels(binding, node, entry.node, view, slot, captureRegion, item.signal, mayWait));
+					screen = request.catch(() => {});
+					result = await read(request);
+					signal?.throwIfAborted();
 				}
 				if (result?.covered) {
+					item.done();
 					approach(box.top - top + slot.rows.indexOf(0) - (bottom - top) * .35);
-					continue;
+					return;
 				}
-				if (!result) {
-					if (Math.abs(center) > 2 && approach(center)) {
-						continue;
+				if (!result?.data) {
+					if (mayWait) {
+						return pending();
 					}
-					waiting ||= mayWait;
-					unavailable ||= !mayWait;
-					if (!mayWait && slot.known) {
-						await issue?.("Firefox had no usable drawing when the wait ended.");
-					}
-					continue;
+					return;
 				}
-				const { region, data } = result;
 				const image = new win.Image();
-				image.src = data;
-				await image.decode();
-				const paint = sample(image, doc);
-				const { ink, hash } = paint;
-				const sameBand = sameRegion(slot.probe?.region, region) && slot.probe.source == result.source;
-				if (!sameBand) {
-					slot.probe = { region, source: result.source, since: now() };
+				image.src = result.data;
+				await read(image.decode());
+				signal?.throwIfAborted();
+				if (item.stopped) {
+					return fail("Firefox could not finish reading the drawing in time.");
 				}
-				const observed = now();
-				if (result.dimmed) {
-					slot.rendererDimAt ??= observed;
-				}
-				const stable = sameBand && slot.probe.hash == hash && observed - slot.probe.at >= 350;
-				if (slot.probe.hash != hash && changingOpacity(slot.probe.pixels, paint.data)) {
-					slot.probe.fadeAt = observed;
-				}
-				slot.probe.pixels = paint.data;
-				if (ink && paint.pale) {
-					slot.probe.paleAt ??= observed;
-				} else {
-					slot.probe.paleAt = undefined;
-				}
-				const watchingPale = mayWait && !(slot.retry && dimPreview) && slot.probe.paleAt !== undefined && (!slot.hasInk || slot.recheckColor) && observed - slot.probe.paleAt < PALE_PAINT_WAIT;
-				const fading = slot.probe.fadeAt !== undefined && observed - slot.probe.fadeAt < 750;
-				// A ready sandbox can still show a flat blank while its chart paints. A blank
-				// band is usable after some of a tall graphic has demonstrably rendered.
-				const painted = ink || !slot.png && slot.hasInk;
-				if (painted) {
-					if (!mayWait || !watchingPale && !fading && (stable || observed - slot.probe.since >= 2000)) {
-						const previous = slot.png;
-						if (!previous || result.source && !result.dimmed && (!paint.pale || dimPreview)) {
-							addSlice(slot, region, image, doc);
-						}
-						if (slot.png) {
-							// Keep a valid pale original. One later visit can replace it with a
-							// settled full-color rendering supplied by the drawing itself.
-							slot.recheckColor = !slot.retry && result.source && (paint.pale || result.dimmed);
-							capturedStill ||= previous != slot.png;
-							if (!node.contains(surface)) {
-								slot.projection = new WeakRef(surface);
-								projections.set(node, surface);
-							}
-							if (!previous) {
-								captured++;
-							}
-						}
-						slot.started = now();
-						slot.hasInk ||= ink;
-						slot.probe = undefined;
-						continue;
+				const { region } = result;
+				if ((!result.source || node.matches("canvas")) && !slot.rows && !hasContrast(image, doc) && mayWait) {
+					if (region.height < Math.min(region.fullHeight, 48)) {
+						item.done();
+						return;
 					}
-				} else if (region.height < Math.min(region.fullHeight, 48)) {
-					continue; // A thin blank edge cannot establish whether the graphic is ready.
+					return pending();
 				}
-				if (slot.probe.hash != hash) {
-					slot.probe.hash = hash;
-					slot.probe.at = now();
+				addSlice(slot, region, image, doc);
+				if (slot.png && !node.contains(surface)) {
+					slot.projection = new WeakRef(surface);
+					projections.set(node, surface);
 				}
-				waiting ||= mayWait;
-				unavailable ||= !mayWait && !painted;
-				if (!mayWait && !painted && slot.known) {
-					await issue?.("The drawing area was still blank when the wait ended.");
+				if (slot.png) {
+					capturedStill = true;
+					if (result.dimmed && item.kind == "visualization") {
+						return pending();
+					}
+					completed(slot);
+				} else {
+					item.done();
 				}
 			} catch (error) {
 				signal?.throwIfAborted();
-				await issue?.("Firefox could not capture the visualization.", error);
-				waiting ||= mayWait;
-				unavailable ||= !mayWait;
+				return fail("Firefox could not capture the drawing.", error);
+			}
+		}
+		await Promise.all(elements.map(inspect));
+		for (const slot of slots) {
+			if (slot.marker && !used.has(slot) && !slot.item.stopped) {
+				// The loading marker can resolve to ordinary text or an image.
+				slot.item.done();
+				slot.retired = true;
+			} else if (used.has(slot)) {
+				slot.retired = false;
 			}
 		}
 		return { marks, projections, capturedStill, waiting, unavailable, nextOffset };
 	}
 
 	function finish(record) {
-		let missing = 0;
+		const totals = { failed: 0, skipped: 0, imageFailed: 0, imageSkipped: 0, graphicFailed: 0, graphicSkipped: 0 };
 		for (const slot of messages.get(record.key) || []) {
-			if (!slot.known) {
-				continue; // A blank layout reservation alone is not evidence of a missing graphic.
-			}
 			const article = record.article;
 			const marker = article.querySelector("[" + MARK + "='" + slot.index + "']");
-			const native = marker ? marker.hasAttribute("data-native-visualization") && marker.firstElementChild : matchingNative(article, slot);
-			if (!slot.png && native) {
-				// A full static copy with its original text is preferable to an incomplete still.
-				if (marker) {
-					marker.replaceWith(native);
-				}
-				if (!slot.savedNative) {
-					slot.savedNative = true;
-					captured++;
-				}
+			const { skipped, kind } = slot.item;
+			if (slot.retired) {
+				marker?.remove();
+				continue;
+			}
+			const native = marker?.hasAttribute("data-native-visualization") && marker.firstElementChild;
+			if (!slot.png && !skipped && native) {
+				marker.replaceWith(native);
+				completed(slot);
 				continue;
 			}
 			const output = article.ownerDocument;
-			let data = slot.png;
-			if (!data && slot.canvas) {
-				try { data = slot.canvas.toDataURL(); } catch { /* Keep the fallback below. */ }
-			}
+			const label = slot.label || { visualization: "Visualization", image: "Image", graphic: "Embedded graphic" }[kind];
 			let replacement;
-			if (data && data != "data:,") {
-				const image = output.createElement("img");
-				image.alt = slot.label;
-				image.src = data;
-				image.style.cssText = "display:block;max-width:100%;height:auto";
-				replacement = image;
-				if (!slot.png) {
-					const caption = output.createElement("figcaption");
-					caption.textContent = slot.label + " (partially captured)";
-					replacement = output.createElement("figure");
-					replacement.append(image, caption);
-				}
+			if (slot.png && !skipped) {
+				replacement = output.createElement("img");
+				replacement.alt = label;
+				replacement.src = slot.png;
+				replacement.style.cssText = "display:block;max-width:100%;height:auto";
 			} else {
+				if (kind == "visualization" && slot.saved) {
+					captured--;
+				}
+				if (kind == "visualization") {
+					totals[skipped ? "skipped" : "failed"]++;
+				} else {
+					totals[kind + (skipped ? "Skipped" : "Failed")]++;
+				}
 				replacement = output.createElement("span");
-				replacement.textContent = slot.label + " (unavailable)";
+				replacement.textContent = label + (skipped ? " (skipped)" : " (unavailable)");
+				replacement.style.cssText = "display:block;max-width:100%;overflow-wrap:anywhere";
 			}
-			const target = marker || native;
-			if (target) {
-				target.replaceWith(replacement);
+			if (marker) {
+				if (replacement.localName == "span") {
+					collapseEmptyFrame(marker);
+				}
+				marker.replaceWith(replacement);
 			} else {
 				const blocks = Array.from(article.querySelectorAll(PROSE));
 				const after = blocks.find(block => block.textContent.trim() == slot.after);
@@ -865,19 +875,16 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 					article.append(replacement);
 				}
 			}
-			if (!slot.png && !slot.savedNative) {
-				missing++;
-			}
 		}
-		return missing;
+		return totals;
 	}
-	function pendingKeys(recheckColors = false) {
-		return new Set(Array.from(messages).filter(([, slots]) => slots.some(slot => slot.known && (!slot.png && !slot.savedNative || recheckColors && slot.recheckColor))).map(([key]) => key));
+	function pendingKeys() {
+		return new Set(Array.from(messages).filter(([, slots]) => slots.some(slot =>
+			!slot.saved && !slot.failure && !slot.retired && !slot.item.stopped)).map(([key]) => key));
 	}
 	function retry() {
 		for (const slots of messages.values()) {
 			for (const slot of slots) {
-				slot.started = slot.readySince = slot.probe = undefined;
 				slot.retry = true;
 			}
 		}

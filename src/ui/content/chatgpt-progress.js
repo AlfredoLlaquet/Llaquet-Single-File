@@ -31,7 +31,7 @@ function createPanel(tagName, mode = "open") {
 			box-sizing: border-box; width: max-content; max-width: min(25rem, calc(100vw - 1.5rem));
 			max-height: 80vh; overflow: auto; padding: 12px 16px; border: 1px solid GrayText; border-radius: 8px;
 			z-index: 2147483647; color-scheme: light dark; color: CanvasText; background: Canvas;
-			box-shadow: 0 2px 12px #0003; font: 14px/1.45 system-ui, sans-serif; text-align: start; }
+			box-shadow: 0 2px 12px #0003; font: 14px/1.45 system-ui, sans-serif; text-align: start; overflow-wrap: anywhere; }
 		[role=status], summary { font-weight: 600; }
 		[role=alert] { font-weight: 700; border-inline-start: .25rem solid #c33; padding-inline-start: .5rem; }
 		summary { cursor: pointer; }
@@ -70,25 +70,44 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	details.open = true;
 	details.append(heading, list);
 	const warnings = new Set();
-	let phase = "seeking", attempt, limit, historyWarning, pause, resume;
+	let phase = "seeking", attempt, limit, seconds, historyWarning, currentWait, pause, resume;
+	let pausedAt, totalPaused = 0;
+	const clock = () => document.defaultView.performance.now();
+	const skipButton = makeButton("chatCaptureSkip", () => {
+		const selected = currentWait;
+		currentWait = undefined;
+		displayPhase();
+		selected?.skip();
+	});
+	const waitingFor = { image: "chatCaptureWaitingForImage", visualization: "chatCaptureWaitingForVisuals", graphic: "chatCaptureWaitingForGraphic" };
 
 	const pauseButton = makeButton("pendingsPauseButton", () => {
 		if (pause) {
 			releasePause();
 		} else {
+			pausedAt = clock();
 			pause = new Promise(resolve => { resume = resolve; });
 		}
 		displayPhase();
 	});
 
 	function releasePause() {
-		resume?.();
-		pause = resume = undefined;
+		if (pause) {
+			totalPaused += clock() - pausedAt;
+			resume();
+			pause = resume = undefined;
+		}
 	}
 
 	function displayPhase() {
-		if (!pause && phase == "retryingHistory" && attempt) {
-			status.textContent = browser.i18n.getMessage("chatCaptureRetryingHistory", [String(attempt), String(limit)]);
+		skipButton.hidden = !currentWait;
+		skipButton.disabled = !!pause;
+		if (!pause && currentWait && waitingFor[currentWait.kind]) {
+			const label = currentWait.label?.trim().slice(0, 100);
+			status.textContent = getMessage(waitingFor[currentWait.kind]) + (label ? " (“" + label + "”)" : "");
+		} else if (!pause && phase == "retryingHistory" && attempt) {
+			const key = seconds ? (seconds == 1 ? "chatCaptureRetryInOneSecond" : "chatCaptureRetryCountdown") : "chatCaptureRetryingHistory";
+			status.textContent = browser.i18n.getMessage(key, [String(attempt), String(limit), String(seconds || 0)]);
 		} else {
 			status.textContent = getMessage(pause ? "chatCapturePaused" : phaseMessages[phase]);
 		}
@@ -127,15 +146,23 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 	if (debugging) {
 		panel.append(getMessage("chatDebugActive"));
 	}
-	panel.append(status, count, visualCount, details, pauseButton, makeButton("optionsCancelButton", onCancel));
+	panel.append(status, count, visualCount, details, pauseButton, skipButton, makeButton("optionsCancelButton", onCancel));
 	displayPhase();
 	onProgress(0);
 	return {
 		onProgress,
 		onVisualProgress,
 		onWarning,
-		onPhase(nextPhase, nextAttempt, maximumAttempts) {
-			if (nextPhase != phase || nextAttempt != attempt || maximumAttempts != limit) {
+		onWait(next) {
+			currentWait = next;
+			displayPhase();
+		},
+		pausedDuration() {
+			return totalPaused + (pause ? clock() - pausedAt : 0);
+		},
+		onPhase(nextPhase, nextAttempt, maximumAttempts, remainingSeconds) {
+			if (nextPhase != phase || nextAttempt != attempt || maximumAttempts != limit || seconds != remainingSeconds) {
+				seconds = remainingSeconds;
 				phase = nextPhase;
 				attempt = nextAttempt;
 				limit = maximumAttempts;
@@ -156,6 +183,7 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 			for (const message of messages) {
 				onWarning(message, message == historyWarning ? "history" : undefined);
 			}
+			currentWait = undefined;
 			phase = "finalizing";
 			displayPhase();
 			pauseButton.hidden = true;
@@ -164,10 +192,10 @@ export function startConversationProgress(signal, onCancel, debugging = false) {
 			signal.removeEventListener("abort", releasePause);
 			releasePause();
 			host.remove();
-			if (completed && (warnings.size || !visualCount.hidden)) {
+			if (completed && warnings.size) {
 				const summary = createPanel("singlefile-conversation-summary");
 				summaryHost = summary.host;
-				summary.panel.append(count, visualCount, details, makeButton("chatCaptureDismiss", clearConversationSummary));
+				summary.panel.append(details, makeButton("chatCaptureDismiss", clearConversationSummary));
 			}
 		}
 	};

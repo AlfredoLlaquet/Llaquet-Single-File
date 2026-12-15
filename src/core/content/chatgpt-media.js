@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// One clock per picture or drawing, even when ChatGPT replaces its elements.
+// The collector supplies a clock that stops during pauses and diagnostic stops.
+export const WAIT_LIMIT = 20000;
+
+export function mediaWaits(win, now, signal, onWait) {
+	const items = new Map(), pending = new Set();
+	let pass = 0, visible, visibleKind, visibleLabel;
+
+	function showNext() {
+		const next = pending.values().next().value;
+		if (next != visible || next?.kind != visibleKind || next?.label != visibleLabel) {
+			visible = next;
+			visibleKind = next?.kind;
+			visibleLabel = next?.label;
+			onWait?.(next && { kind: next.kind, label: next.label, skip: next.skip });
+		}
+	}
+
+	function item(key, kind, index) {
+		const id = JSON.stringify([key, kind, index]);
+		if (items.has(id)) {
+			return items.get(id);
+		}
+		const controller = new win.AbortController();
+		let deadline, skipped = false;
+		const task = {
+			kind,
+			signal: controller.signal,
+			remaining: () => deadline === undefined ? WAIT_LIMIT : Math.max(0, deadline - now()),
+			get skipped() { return skipped; },
+			get expired() { return !skipped && task.remaining() == 0; },
+			get stopped() {
+				if (task.expired && !controller.signal.aborted) {
+					controller.abort();
+					task.done();
+				}
+				return controller.signal.aborted;
+			},
+			wait(label) {
+				if (task.stopped) {
+					return false;
+				}
+				deadline ??= now() + WAIT_LIMIT;
+				if (label) {
+					task.label = label;
+				}
+				task.pass = pass;
+				pending.add(task);
+				showNext();
+				return true;
+			},
+			done() {
+				if (pending.delete(task)) {
+					showNext();
+				}
+			},
+			skip() {
+				if (pending.has(task) && !task.stopped) {
+					skipped = true;
+					controller.abort();
+					task.done();
+				}
+			},
+			// A browser capture can outlive its frame. Stop waiting even if the
+			// browser cannot cancel that operation. Ignore any late result.
+			async run(promise) {
+				const result = Promise.resolve(promise);
+				if (!task.wait()) {
+					result.catch(() => {});
+					return;
+				}
+				let timer, stop;
+				const stopped = new Promise(resolve => {
+					stop = resolve;
+					controller.signal.addEventListener("abort", stop, { once: true });
+					function checkTime() {
+						if (!task.stopped) {
+							timer = win.setTimeout(checkTime, Math.ceil(task.remaining()));
+						}
+					}
+					checkTime();
+				});
+				try {
+					const value = await Promise.race([result, stopped]);
+					if (!task.stopped) {
+						return value;
+					}
+				} catch (error) {
+					if (!task.stopped) {
+						throw error;
+					}
+				} finally {
+					controller.signal.removeEventListener("abort", stop);
+					win.clearTimeout(timer);
+				}
+			},
+			cancel: () => controller.abort()
+		};
+		items.set(id, task);
+		return task;
+	}
+
+	function close() {
+		signal?.removeEventListener("abort", close);
+		for (const task of items.values()) {
+			task.cancel();
+		}
+		pending.clear();
+		showNext();
+	}
+	signal?.addEventListener("abort", close, { once: true });
+	return {
+		item, close,
+		beginPass() { pass++; },
+		endPass() {
+			// A completed item might no longer have a corresponding live node.
+			for (const task of pending) {
+				if (task.pass != pass || task.stopped) {
+					task.done();
+				}
+			}
+			return pending.size > 0;
+		}
+	};
+}
+
+// The saved page keeps its own capture notes. These counts belong only to
+// the warning panel in the original tab.
+export function mediaWarnings({ icons, images, visualizations, graphics, deleted, skippedImages, skippedVisualizations, skippedGraphics }, otherWarnings) {
+	function names(counts) {
+		const parts = [];
+		for (const [name, count] of Object.entries(counts)) {
+			if (count) {
+				parts.push(count + " " + name + (count == 1 ? "" : "s"));
+			}
+		}
+		return parts.length < 2 ? parts[0] : parts.slice(0, -1).join(", ") + " and " + parts.at(-1);
+	}
+	const failed = names({ icon: icons, image: images, visualization: visualizations, "embedded graphic": graphics });
+	const skipped = names({ image: skippedImages, visualization: skippedVisualizations, "embedded graphic": skippedGraphics });
+	const messages = [];
+	if (failed) {
+		messages.push(failed + " failed to load.");
+	}
+	if (deleted && (otherWarnings || failed || skipped)) {
+		messages.push("ChatGPT marked " + names({ image: deleted }) + " as deleted.");
+	}
+	if (skipped) {
+		messages.push("You skipped " + skipped + ".");
+	}
+	return messages;
+}

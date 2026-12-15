@@ -1737,6 +1737,26 @@
 		"message": "تعذّر على ChatGPT تحميل الرسائل السابقة. جارٍ إعادة المحاولة ($1 من $2).",
 		"description": "Shown when ChatGPT fails to load earlier messages. $1 is the current attempt and $2 is the retry limit."
 	},
+	"chatCaptureRetryCountdown": {
+		"message": "ChatGPT couldn't load earlier messages. Retrying in $3 seconds (attempt $1 of $2).",
+		"description": "The extension will click Retry in $3 seconds for attempt $1 of $2."
+	},
+	"chatCaptureRetryInOneSecond": {
+		"message": "ChatGPT couldn't load earlier messages. Retrying in 1 second (attempt $1 of $2).",
+		"description": "One second remains before attempt $1 of $2."
+	},
+	"chatCaptureSkip": {
+		"message": "Skip",
+		"description": "End the current wait and continue saving the conversation."
+	},
+	"chatCaptureWaitingForImage": {
+		"message": "Waiting for an image to load",
+		"description": "An image in the conversation is loading."
+	},
+	"chatCaptureWaitingForGraphic": {
+		"message": "Waiting for an embedded graphic to load",
+		"description": "ChatGPT has marked a graphic as loading but has not shown its contents yet."
+	},
 	"chatCaptureWaitingAtStart": {
 		"message": "في انتظار تحميل الرسائل السابقة",
 		"description": "Shown while ChatGPT can still add earlier messages at the top"

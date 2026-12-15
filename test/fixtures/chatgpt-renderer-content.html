@@ -51,12 +51,12 @@ for (let n = 0; n <= 2 * count; n++) {
         if (entry.intersectionRatio < .8) return;
         observer.disconnect();
         const graphics = '<div style="position:absolute;inset:0 75% 0 0;background:' + firstColor + '">A</div>' +
-            '<svg width="80" height="88" style="position:absolute;left:80px"><defs><linearGradient id="g"><stop stop-color="#ffd577"/></linearGradient></defs><rect width="80" height="88" fill="url(#g)"/></svg>' +
+            '<svg width="100" height="88" style="position:absolute;left:80px"><defs><linearGradient id="g"><stop stop-color="#ffd577"/></linearGradient></defs><rect width="80" height="88" fill="url(#g)"/></svg>' +
             '<canvas width="80" height="88" style="position:absolute;left:160px"></canvas>' +
             '<div style="position:absolute;inset:0 0 0 75%;background:#75364a"></div>';
         const page = '<!doctype html><style>html,body{margin:0}' +
             (kind === "latched" ? 'html{background:white} body{position:relative;height:100vh;opacity:.125}' : '') + '</style><body><script>' +
-            (kind === "latched" ? 'setTimeout(()=>document.body.style.opacity="1",32000);' : '') +
+            (kind === "latched" ? 'setTimeout(()=>document.body.style.opacity="1",14500);' : '') +
             (kind === "never" ? '' : 'setTimeout(() => { document.body.insertAdjacentHTML("beforeend",' + JSON.stringify(graphics) + '); const ctx=document.querySelector("canvas").getContext("2d");ctx.fillStyle="#97d4d6";ctx.fillRect(0,0,80,88) },' + (kind === "delayed" ? 11500 : 0) + ')') + '<\/script>';
         const inner = document.createElement("iframe");
         inner.id = "root";

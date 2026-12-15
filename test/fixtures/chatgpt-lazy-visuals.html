@@ -209,6 +209,11 @@
 			mountApp(before, number, cleanups);
 			return;
 		}
+		// ChatGPT announces these graphics before inserting them. A plain gap
+		// with no announcement must never trigger the same wait.
+		const pending = document.createElement("span");
+		pending.hidden = true;
+		pending.setAttribute("data-response-widget-pending", "");
 		let placeholder;
 		if (number % 4 == 0) {
 			// The reader can see the introduction, but the graphic has no element until hydration.
@@ -220,7 +225,14 @@
 			if (number % 4 == 3) placeholder.dataset.testid = "genui-block";
 			before.after(placeholder);
 		}
+		if (placeholder) {
+			placeholder.setAttribute("data-response-widget-pending", "");
+		} else {
+			before.after(pending);
+		}
 		function hydrate() {
+			pending.remove();
+			placeholder?.removeAttribute("data-response-widget-pending");
 			const surface = makeSurface(number);
 			if (placeholder) {
 				placeholder.style.background = "";
