@@ -220,6 +220,8 @@ On the downloaded HTML, check the first and last messages, a message from the mi
 
 The common ancestor was SingleFile 1.47.0, `3e2feec`. The 26 upstream commits include 1.47.1. Resolved 12 conflicts. The Arabic catalog needed both groups of new messages. The Dutch and Brazilian Portuguese directories now use `nl` and `pt_BR`. Comparing every key in the 19 catalogs against both parents and the common ancestor confirmed 513 fork changes and 342 upstream changes, including removals. The production build regenerated the four conflicting bundles from the merged sources.
 
+**[Release run 1](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50680479145)** started from [commit `9e6f341`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/9e6f3415a530ff4d7d6050bbff8201497133ce67).
+
 **Release preparation.** The source and runtime are ready. Run the manual Firefox release workflow on the merge commit. Check the build, the upgrade alongside SingleFile and every browser group. If a check fails, inspect the failing job before publishing. Verify both ZIPs and their SHA-256 checksums, refresh the four download paths, then fast-forward `main` and verify the README downloads. The previous public version is 1.47.0.10.
 
 ### Startup and image waits in version 1.47.0.10, December 15, 2026
