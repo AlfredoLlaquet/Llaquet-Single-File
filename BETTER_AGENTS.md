@@ -222,7 +222,7 @@ The common ancestor was SingleFile 1.47.0, `3e2feec`. The 26 upstream commits in
 
 **[Release run 1](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50680479145)** started from [commit `9e6f341`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/9e6f3415a530ff4d7d6050bbff8201497133ce67).
 
-**Release preparation.** The source and runtime are ready. Run the manual Firefox release workflow on the merge commit. Check the build, the upgrade alongside SingleFile and every browser group. If a check fails, inspect the failing job before publishing. Verify both ZIPs and their SHA-256 checksums, refresh the four download paths, then fast-forward `main` and verify the README downloads. The previous public version is 1.47.0.10.
+**Release preparation.** The first candidate passed the build, the upgrade alongside SingleFile, all 300 ordinary Firefox checks and the picture tests. The long source name stayed visible, but Firefox reported overflow. The long conversation checks are still running. The next manual run measures the same source name in 1.47.0.10 and the first candidate on one GitHub machine. It uses the two ZIPs as shipped and changes line spacing only in the open test page after reading its original dimensions. Restore the full release checks, address the cause and rerun them before publishing either ZIP. The four public download paths still contain 1.47.0.10.
 
 ### Startup and image waits in version 1.47.0.10, December 15, 2026
 
