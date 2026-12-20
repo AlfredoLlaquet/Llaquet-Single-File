@@ -226,6 +226,8 @@ The common ancestor was SingleFile 1.47.0, `3e2feec`. The 26 upstream commits in
 
 [The first Firefox check](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50680479145/job/156384937888) found a long source name overflowing its label. [The comparison](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682255508/job/156390297701) reproduced the same two pixels of overflow in 1.47.0.10 and the first candidate on one machine. In both themes at all three widths, Firefox used 12-pixel text lines with only 9 pixels between baselines. Normal line spacing gave the three lines 36 pixels. The second candidate applies that spacing only to expanded citation labels. The original test and its tolerances are unchanged.
 
+**[Release run 3](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682704382)** started from [commit `accc902`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/accc902abd8c8401da79735558cf30359aa504ae).
+
 **Release preparation.** The full release workflow is ready for the second candidate. Check the build from the source ZIP, both sets of 300 ordinary Firefox tests, the upgrade alongside SingleFile and every conversation group. Inspect the reference checks at all three widths in each theme. Publish only the two verified ZIPs from this run. Check the four download paths, record their checksums and verify the README links after the fast-forward. The previous public version is 1.47.0.10.
 
 ### Startup and image waits in version 1.47.0.10, December 15, 2026
