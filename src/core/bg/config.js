@@ -136,6 +136,8 @@ const DEFAULT_CONFIG = {
 	saveRawPage: false,
 	saveToClipboard: false,
 	addProof: false,
+	proofMethod: "woleet",
+	proofCalendarUrls: [],
 	saveWithWebDAV: false,
 	webDAVURL: "",
 	webDAVUser: "",

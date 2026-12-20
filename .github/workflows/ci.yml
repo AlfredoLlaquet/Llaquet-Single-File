@@ -1,132 +1,99 @@
-name: CI
+name: Build and verify the Firefox release
 
 on:
-  push:
-    branches: [development, main]
-  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  packages:
     runs-on: ubuntu-26.04
-    timeout-minutes: 35
+    timeout-minutes: 15
     steps:
-      -
-        name: Checkout sources
-        uses: actions/checkout@v5
-      -
-        name: Set up Node.js
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
         with:
           node-version: 26
           cache: npm
-      -
-        name: Install dependencies
-        run: npm ci
-      -
-        name: Run linter
-        run: npx eslint .
-      -
-        name: Run the unit tests
-        run: npm test
-      -
-        name: Build the extension packages
-        run: ./build-extension.sh
-      # the checked-in files in lib/ must be exactly what the sources produce
-      -
-        name: Check the committed build output
-        run: git diff --exit-code
-      # this file is inlined into every self-extracting page, which declares
-      # windows-1252, so one non-ASCII character in it is re-decoded there and the
-      # CP437 table it carries is shifted, which mangles the entry names read
-      # through it (single-file-core doc/singlefile-archive.md, 2.1 and 5.8). terser
-      # emits the shortest form unless told otherwise, so a rollup config that loses
-      # ascii_only reintroduces this silently
-      -
-        name: Check the inlined zip build is pure ASCII
-        run: |
-          strays=$(LC_ALL=C tr -d '\11\12\15\40-\176' < lib/single-file-zip.min.js | wc -c)
-          if [ "$strays" -ne 0 ]; then
-            echo "lib/single-file-zip.min.js holds $strays bytes outside printable ASCII"
-            exit 1
-          fi
-      # the repository and the packages built without WOLEET_API_KEY must stay keyless
-      -
-        name: Check the Woleet API key stays out of the repository
-        run: |
-          grep -q WOLEET_API_KEY_PLACEHOLDER src/lib/woleet/woleet.js
-          grep -q WOLEET_API_KEY_PLACEHOLDER lib/single-file-extension-background.js
-          if git grep -q "eyJhbGciOiJIUzI1NiJ9" -- ':!.github'; then
-            echo "a committed file contains a JWT"
-            exit 1
-          fi
-          unzip -p singlefile-extension-firefox.zip lib/single-file-extension-background.js | grep -q WOLEET_API_KEY_PLACEHOLDER
-      -
-        name: Check saved conversations, message recovery and formatting in Firefox
-        run: |
-          python3 -m venv "$RUNNER_TEMP/chatgpt-tests"
-          "$RUNNER_TEMP/chatgpt-tests/bin/pip" install selenium==4.54.0
-          curl -fsSL --retry 3 https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz -o "$RUNNER_TEMP/geckodriver.tar.gz"
-          tar -xzf "$RUNNER_TEMP/geckodriver.tar.gz" -C "$RUNNER_TEMP" geckodriver
-          export GECKODRIVER="$RUNNER_TEMP/geckodriver"
-          FIREFOX_BINARY=$(npx --yes @puppeteer/browsers install firefox@stable --path "$RUNNER_TEMP/browsers" | tail -1 | cut -d' ' -f2-)
-          export FIREFOX_BINARY
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-order.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-history.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-fixed-width.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-debug.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-controls.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-references.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-shared-icons.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-startup.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-media.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-placeholders.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-image-layout.py singlefile-extension-firefox.zip
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt.py singlefile-extension-firefox.zip lazy-visuals-30 portal-visuals graphic-colors renderer-content reply-images reply-images-unavailable bar-chart attachments deleted-images
-          "$RUNNER_TEMP/chatgpt-tests/bin/python" test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip light dark
+      - name: Build both unsigned ZIPs and check the bundled code
+        run: bash test/check-firefox.sh build
+      - name: Keep the exact packages for the browser checks and publication
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-packages
+          if-no-files-found: error
+          path: |
+            singlefile-extension-firefox.zip
+            singlefile-extension-source.zip
+            SHA256SUMS
 
-  # The functional suite of single-file-tests drives this extension in a real browser and checks the
-  # files it saves, the way the release gate does on a packaged build. A group that fails makes the
-  # workflow fail: a test failing now and then gets its cause found, it is not tolerated here.
-  functional:
+  firefox:
+    needs: packages
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    # the specs are split into groups of similar length, one machine each, to shorten the run
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        group: [conversations, controls, pictures, upgrade]
+        include:
+          - group: functional
+            part: 1/3
+          - group: functional
+            part: 2/3
+          - group: functional
+            part: 3/3
     steps:
-      -
-        name: Checkout sources
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           path: single-file
-      -
-        name: Checkout the functional suite
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: firefox-packages
+          path: single-file
+      - name: Match both ZIP files to the build
+        working-directory: single-file
+        run: sha256sum --check SHA256SUMS
+      - name: Get the original SingleFile extension for the upgrade check
+        if: matrix.group == 'upgrade'
+        uses: actions/checkout@v5
+        with:
+          repository: gildas-lormeau/SingleFile
+          ref: 24f893720ab2499f3d734bb5ccd98cd1ba441437
+          path: upstream
+          persist-credentials: false
+      - name: Get the Firefox tests for ordinary pages and proofs
+        if: matrix.group == 'functional'
         uses: actions/checkout@v5
         with:
           repository: gildas-lormeau/single-file-tests
-          ref: 20f4930db62ddd65830d73c57ecb5157b685b828
+          ref: 04d33c5db3cc7fa5d6487ebbb8d7f2e107c75b74
           path: single-file-tests
-      -
-        name: Check archive metadata against the installed fork's manifest
-        working-directory: single-file-tests
-        run: git apply --index --unidiff-zero ../single-file/test/upstream-singlefile-variables.patch
-      -
-        name: Set up Node.js
-        uses: actions/setup-node@v5
+          persist-credentials: false
+      - uses: actions/setup-node@v5
         with:
           node-version: 26
-      # the suite looks for the extension in the sibling directory, and for the browser where these
-      # variables say: a browser and a driver installed together are of the same version
-      -
-        name: Install the browser
+      - name: Install Firefox
         run: |
+          set -o pipefail
           firefox=$(npx --yes @puppeteer/browsers install firefox@stable --path "$RUNNER_TEMP/browsers" | tail -1 | cut -d' ' -f2-)
-          echo "SF_FIREFOX_PATH=$firefox" >> "$GITHUB_ENV"
-      -
-        name: Run the functional suite
-        working-directory: single-file-tests
-        run: node extension/run.mjs --browser=firefox --shard=${{ matrix.shard }}/3
+          "$firefox" --version
+          echo "FIREFOX_BINARY=$firefox" >> "$GITHUB_ENV"
+      - name: Install the Firefox driver for the Python tests
+        if: matrix.group != 'functional'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-tests"
+          "$RUNNER_TEMP/browser-tests/bin/pip" install selenium==4.54.0
+          echo "$RUNNER_TEMP/browser-tests/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz -o "$RUNNER_TEMP/geckodriver.tar.gz"
+          tar -xzf "$RUNNER_TEMP/geckodriver.tar.gz" -C "$RUNNER_TEMP" geckodriver
+          echo "GECKODRIVER=$RUNNER_TEMP/geckodriver" >> "$GITHUB_ENV"
+      - name: Test the packaged extension in Firefox
+        working-directory: single-file
+        env:
+          CHECKS: ${{ matrix.group }}
+          PART: ${{ matrix.part }}
+        run: bash test/check-firefox.sh "$CHECKS" "$PART"

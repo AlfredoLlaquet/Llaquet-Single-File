@@ -30,7 +30,7 @@ import * as archiveStore from "./archive-store.js";
 import * as editor from "./editor.js";
 import { sendMessage } from "./tabs-util.js";
 import * as ui from "./../../ui/bg/index.js";
-import * as woleet from "./../../lib/woleet/woleet.js";
+import * as proof from "./proof.js";
 import { WebDAV } from "./../../lib/webdav/webdav.js";
 import { GitHub } from "./../../lib/github/github.js";
 import { S3 } from "./../../lib/s3/s3.js";
@@ -82,7 +82,7 @@ async function onMessage(message, sender) {
 	if (message.method.endsWith(".end")) {
 		if (message.hash) {
 			try {
-				await woleet.anchor(message.hash, message.woleetKey);
+				await proof.add(message.hash, Object.assign({ incognito: sender.tab.incognito }, message));
 			} catch (error) {
 				ui.onError(sender.tab.id, error.message, error.link, error.stack);
 			}
@@ -263,6 +263,9 @@ async function downloadContent(blob, tab, incognito, message) {
 			} else {
 				await openViewerTab(tab, URL.createObjectURL(blob));
 			}
+		}
+		if (message.hash && proof.isSavedWithPage(message) && !message.openEditor && !skipped) {
+			await proof.add(message.hash, Object.assign({ incognito: tab.incognito }, message), response);
 		}
 	} catch (error) {
 		if (!error.message || error.message != "upload_cancelled") {
@@ -507,7 +510,7 @@ async function saveCompressedContent(blob, mimeType, message, tab) {
 		}
 	}
 	if (hash && !skipped && !downloadCancelled) {
-		await woleet.anchor(hash, message.woleetKey);
+		await proof.add(hash, Object.assign({ incognito: tab.incognito }, message), response);
 	}
 }
 
@@ -640,7 +643,7 @@ async function downloadPage(pageData, options) {
 			}
 			url = "file:///" + encodeSharpCharacter(url);
 		}
-		return { url };
+		return { url, downloadedFilename: downloadData.filename, requestedFilename: downloadData.requestedFilename };
 	}
 	if (downloadData.cancelled) {
 		business.cancelTask(pageData.taskId);

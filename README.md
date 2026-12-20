@@ -22,6 +22,7 @@ Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleF
     - [Loading an extracted checkout](#loading-an-extracted-checkout)
     - [Building from source](#building-from-source)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.48.0.1](#version-14801)
     - [Version 1.47.0.10](#version-147010)
     - [Version 1.47.0.9](#version-14709)
     - [Version 1.47.0.8](#version-14708)
@@ -59,7 +60,7 @@ You’ll find **Llaquetian Get Single File** in Firefox’s **Extensions** menu.
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.47.0.10** shows **Preparing to save…** while Firefox loads the conversation saver. The buttons stay together at the right edge of the panel. If ChatGPT replaces an empty picture box with text, the extension keeps the text and moves on.
+**Version 1.48.0.1** includes SingleFile 1.48.0. Firefox can now recover some images that a frame couldn’t load. Saving an archived page again preserves more embedded illustrations and PDF files. The new [OpenTimestamps option](#version-14801) is off by default.
 
 Versions before 1.47.0.5 could silently leave out the beginning of a conversation when ChatGPT failed to load older messages. They could also misalign columns in plain-text tables.
 
@@ -69,7 +70,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.47.0.10.zip?raw=true
+[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.48.0.1.zip?raw=true
 
 ## Save a conversation
 
@@ -199,7 +200,7 @@ Firefox downloads pages to your computer by default. You can choose a different 
 
 ### Build, verification, and maintenance
 
-Fork version **1.47.0.10** incorporates [SingleFile 1.47.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.47.0) at revision `3e2feec`, with **single-file-core 1.29.0**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.47.0-llaquetian.10`. Firefox loads the checked-in runtime from `lib/`.
+Fork version **1.48.0.1** incorporates [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) at revision `24f8937`, with **single-file-core 1.33.1**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.48.0-llaquetian.1`. Firefox loads the checked-in runtime from `lib/`.
 
 This distribution is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build of this fork. [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -209,7 +210,7 @@ The GitHub project ZIP includes the built extension inside a top-level folder. A
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.47.0.10.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.48.0.1.zip?raw=true).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -241,6 +242,14 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.48.0.1
+
+SingleFile can keep a separate record that helps establish when a particular copy of a page existed. To use OpenTimestamps, open the extension’s settings, select **OpenTimestamps** under **proof method** and enable **add proof of existence**. Firefox asks you to confirm before sending a number derived from the saved file to public timestamp servers. The servers receive no page contents. [What Firefox stores and sends](privacy.md).
+
+When Firefox saves the page to disk in the background, the extension also downloads a proof with `.ots` added to the filename. Keep both files together. Even a small edit changes which file the proof matches. In a regular window, **View the proofs of existence...** opens the list of proofs the extension keeps. Use **Check now** to check pending proofs. **Export all** saves a copy of the list’s proof files. Export them before removing the extension. A private window leaves no copy in the list.
+
+The [upgrade test](test/firefox-upgrade.py) installs the preceding version alongside SingleFile, gives each extension its own settings and updates just the fork. It checks the profiles, keyboard shortcuts and saved pages. The [build guide](README-BUILD.md) explains how to repeat the checks.
 
 #### Version 1.47.0.10
 

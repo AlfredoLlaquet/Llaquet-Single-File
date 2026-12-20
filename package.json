@@ -1,6 +1,6 @@
 {
 	"name": "llaquetian-get-single-file",
-	"version": "1.47.0-llaquetian.10",
+	"version": "1.48.0-llaquetian.1",
 	"private": true,
 	"description": "SingleFile Firefox fork for saving ChatGPT conversations",
 	"author": "Gildas Lormeau (SingleFile), Alfredo Llaquet-Alsina (Firefox fork)",
@@ -13,7 +13,7 @@
 	"type": "module",
 	"dependencies": {
 		"modern-screenshot": "4.7.0",
-		"single-file-core": "^1.29.0"
+		"single-file-core": "^1.33.1"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

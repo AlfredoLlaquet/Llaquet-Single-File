@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Run one part of the Firefox checks, or all parts in order on a clean desktop.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+package=singlefile-extension-firefox.zip
+
+case ${1:-all} in
+    build)
+        ./build-extension.sh --keyless
+        git diff --exit-code HEAD -- lib
+        npx --no-install eslint .
+        npm test
+        if [[ $(LC_ALL=C tr -d '\11\12\15\40-\176' < lib/single-file-zip.min.js | wc -c) -ne 0 ]]; then
+            echo "The ZIP reader embedded in saved pages must contain only ASCII characters." >&2
+            exit 1
+        fi
+        grep -q WOLEET_API_KEY_PLACEHOLDER src/lib/woleet/woleet.js
+        grep -q WOLEET_API_KEY_PLACEHOLDER lib/single-file-extension-background.js
+        if git grep -q 'eyJhbGciOiJIUzI1NiJ9' -- ':!.github' ':!test/check-firefox.sh'; then
+            echo "A tracked file appears to contain a private token." >&2
+            exit 1
+        fi
+        unzip -p "$package" lib/single-file-extension-background.js | grep WOLEET_API_KEY_PLACEHOLDER >/dev/null
+        unzip -tq "$package"
+        unzip -tq singlefile-extension-source.zip
+        sha256sum "$package" singlefile-extension-source.zip | tee SHA256SUMS
+        ;;
+    conversations)
+        python3 test/firefox-chatgpt.py "$package"
+        ;;
+    controls|pictures)
+        if [[ $1 == controls ]]; then
+            checks=(order history fixed-width debug controls references shared-icons startup)
+        else
+            checks=(tab-icon media placeholders image-layout appearance)
+        fi
+        failed=()
+        for check in "${checks[@]}"; do
+            echo "Running the Firefox $check checks"
+            python3 "test/firefox-chatgpt-$check.py" "$package" || failed+=("$check")
+        done
+        if (( ${#failed[@]} )); then
+            echo "The following Firefox checks failed: ${failed[*]}" >&2
+            exit 1
+        fi
+        ;;
+    upgrade)
+        python3 test/firefox-upgrade.py "$package" ../upstream
+        ;;
+    functional)
+        suite=../single-file-tests
+        expected=04d33c5db3cc7fa5d6487ebbb8d7f2e107c75b74
+        if [[ $(git -C "$suite" rev-parse HEAD) != "$expected" ]]; then
+            echo "Use the single-file-tests revision listed in README-BUILD.md." >&2
+            exit 1
+        fi
+        patch="$PWD/test/upstream-singlefile-variables.patch"
+        cd "$suite"
+        if ! git apply --reverse --check --unidiff-zero "$patch" 2>/dev/null; then
+            git apply --unidiff-zero "$patch"
+        fi
+        export SF_FIREFOX_PATH="${FIREFOX_BINARY:-${SF_FIREFOX_PATH:-}}"
+        node extension/run.mjs --browser=firefox --release --shard="${2:-1/1}"
+        ;;
+    all)
+        for group in build upgrade conversations controls pictures functional; do
+            bash test/check-firefox.sh "$group"
+        done
+        ;;
+    *)
+        echo "Choose build, upgrade, conversations, controls, pictures, functional or all." >&2
+        exit 2
+        ;;
+esac

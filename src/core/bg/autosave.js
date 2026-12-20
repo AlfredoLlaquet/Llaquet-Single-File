@@ -30,7 +30,7 @@ import * as downloads from "./downloads.js";
 import * as tabsData from "./tabs-data.js";
 import * as ui from "./../../ui/bg/index.js";
 import { getPageData } from "./../../index.js";
-import * as woleet from "./../../lib/woleet/woleet.js";
+import * as proof from "./proof.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
 import { enableReferrerOnError } from "./requests.js";
 import { fetchResource } from "./../../lib/single-file/fetch/bg/fetch.js";
@@ -188,7 +188,7 @@ async function saveContent(message, tab) {
 						pageData.hash = await singlefile.helper.digest("SHA-256", pageData.content);
 					}
 				}
-				let skipped;
+				let skipped, pageDownload;
 				if (!options.saveWithWebDAV && !options.saveWithMCP && !options.saveToGitHub && !options.saveWithCompanion && !options.saveToRestFormApi && !options.saveToS3) {
 					const testSkip = await downloads.testSkipSave(pageData.filename, options);
 					skipped = testSkip.skipped;
@@ -250,7 +250,7 @@ async function saveContent(message, tab) {
 							content = new Blob([content], { type });
 						}
 						pageData.url = URL.createObjectURL(content);
-						await downloads.downloadPage(pageData, options);
+						pageDownload = await downloads.downloadPage(pageData, options);
 					}
 					if (options.openSavedPage) {
 						const createTabProperties = { active: true, url: "/src/ui/pages/viewer.html?compressed=true&blobURI=" + URL.createObjectURL(content), windowId: tab.windowId };
@@ -265,7 +265,7 @@ async function saveContent(message, tab) {
 						browser.tabs.create(createTabProperties);
 					}
 					if (pageData.hash) {
-						await woleet.anchor(pageData.hash, options.woleetKey);
+						await proof.add(pageData.hash, Object.assign({}, options, { originalUrl: options.url, title: pageData.title, filename: pageData.filename }), pageDownload);
 					}
 				}
 			}
@@ -290,6 +290,7 @@ async function fetch(url, options = {}) {
 	const response = await fetchResource(url, options);
 	return {
 		status: response.status,
+		url: response.url,
 		headers: {
 			get: name => response.headers[name]
 		},

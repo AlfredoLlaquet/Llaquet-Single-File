@@ -27,7 +27,7 @@ CSS Tree in mhtml-to-html
 Copyright (C) 2016-2024 by Roman Dvornov. See the complete MIT license
 in src/lib/mhtml-to-html/vendor/LICENSE.txt.
 
-single-file-core 1.29.0
+single-file-core 1.33.1
 -----------------------
 
 The following notices are from the vendor directory of the pinned capture

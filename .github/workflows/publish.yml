@@ -1,8 +1,6 @@
-name: Publish
+name: Check credentials or submit to Mozilla
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -11,7 +9,7 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: publish
@@ -40,16 +38,6 @@ jobs:
           test -n "$WOLEET_API_KEY"
           test -n "$MOZILLA_JWT_ISSUER"
           test -n "$MOZILLA_JWT_SECRET"
-      -
-        name: Check the release tag matches the manifest version
-        if: github.event_name == 'release'
-        run: |
-          tag="${{ github.event.release.tag_name }}"
-          version=$(jq -r .version manifest.json)
-          if [ "${tag#v}" != "$version" ]; then
-            echo "release tag $tag does not match manifest version $version"
-            exit 1
-          fi
       -
         name: Build the extension packages
         env:
@@ -103,14 +91,8 @@ jobs:
             fi
           done
       -
-        name: Attach the packages to the release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" singlefile-extension-firefox.zip singlefile-extension-source.zip --clobber
-      -
         name: Submit to addons.mozilla.org
-        if: github.event_name == 'release' || !inputs.dry_run
+        if: inputs.dry_run == false
         env:
           MOZILLA_JWT_ISSUER: ${{ secrets.MOZILLA_JWT_ISSUER }}
           MOZILLA_JWT_SECRET: ${{ secrets.MOZILLA_JWT_SECRET }}

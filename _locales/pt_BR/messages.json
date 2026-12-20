@@ -159,6 +159,10 @@
 		"message": "Ver o arquivo em andamento...",
 		"description": "Menu entry: 'View the archive in progress...'"
 	},
+	"menuViewProofs": {
+		"message": "Ver as provas de existência...",
+		"description": "Menu entry: 'View the proofs of existence...'"
+	},
 	"menuBatchSaveUrls": {
 		"message": "Salvar em lote as URLs...",
 		"description": "Menu entry: 'Batch save URLs...'"
@@ -940,6 +944,18 @@
 	"optionsAddProofConfirm": {
 		"message": "Confirme que você permite que o SingleFile envie para a API do Woleet um hash SHA256 de cada página que você vai salvar. Você pode obter mais informações sobre esse recurso na página de ajuda ou clicando no ponto de interrogação ao lado da opção.",
 		"description": "Popup text displayed wen enabling the option 'add proof of existence'"
+	},
+	"optionsAddProofOpenTimestampsConfirm": {
+		"message": "Confirme que você permite que o SingleFile envie para os servidores de calendário do OpenTimestamps um hash derivado de cada página que você vai salvar, e salve um arquivo de prova (.ots) ao lado da página. Você pode obter mais informações sobre esse recurso na página de ajuda ou clicando no ponto de interrogação ao lado da opção.",
+		"description": "Popup text displayed when enabling the option 'add proof of existence' with the proof method 'OpenTimestamps'"
+	},
+	"optionProofMethod": {
+		"message": "método de prova",
+		"description": "Options page label: 'proof method'"
+	},
+	"proofFileNotSavedError": {
+		"message": "O arquivo de prova não pode ser salvo com este destino",
+		"description": "Error message displayed when the proof file (.ots) cannot be saved next to the page"
 	},
 	"optionWoleetKey": {
 		"message": "token de acesso",
@@ -1800,5 +1816,61 @@
 	"archiveFailedPages": {
 		"message": "Páginas não salvas: $1",
 		"description": "Text displayed in the 'Archive in progress' page with the number of pages that could not be saved"
+	},
+	"proofsTitle": {
+		"message": "Provas de existência",
+		"description": "Title of the 'Proofs of existence' page"
+	},
+	"proofsNoProofs": {
+		"message": "Nenhuma prova",
+		"description": "Text displayed in the 'Proofs of existence' page when it lists no proof"
+	},
+	"proofsStatePending": {
+		"message": "pendente",
+		"description": "State displayed in the 'Proofs of existence' page for a proof that is not in a Bitcoin block yet"
+	},
+	"proofsStateComplete": {
+		"message": "completa (bloco Bitcoin $1)",
+		"description": "State displayed in the 'Proofs of existence' page for a proof that is in a Bitcoin block, with the height of the block"
+	},
+	"proofsDownloadButton": {
+		"message": "Baixar a prova",
+		"description": "Tooltip of the button downloading a proof in the 'Proofs of existence' page"
+	},
+	"proofsRemoveButton": {
+		"message": "Remover",
+		"description": "Tooltip of the button removing a proof in the 'Proofs of existence' page"
+	},
+	"proofsCheckFileButton": {
+		"message": "Verificar um arquivo...",
+		"description": "Button label in the 'Proofs of existence' page: 'Check a file...'"
+	},
+	"proofsCheckButton": {
+		"message": "Verificar agora",
+		"description": "Button label in the 'Proofs of existence' page: 'Check now'"
+	},
+	"proofsExportButton": {
+		"message": "Exportar tudo",
+		"description": "Button label in the 'Proofs of existence' page: 'Export all'"
+	},
+	"proofsRemoveAllButton": {
+		"message": "Remover tudo",
+		"description": "Button label in the 'Proofs of existence' page: 'Remove all'"
+	},
+	"proofsRemoveAllConfirm": {
+		"message": "Remover todas as provas? Uma prova que não foi salva como arquivo será perdida.",
+		"description": "Confirmation displayed in the 'Proofs of existence' page before removing all the proofs"
+	},
+	"proofsFileMatch": {
+		"message": "O arquivo é o da prova criada em $1",
+		"description": "Text displayed in the 'Proofs of existence' page when the checked file matches a proof, with the date of the proof"
+	},
+	"proofsFileNoMatch": {
+		"message": "Nenhuma prova corresponde a este arquivo",
+		"description": "Text displayed in the 'Proofs of existence' page when the checked file matches no proof"
+	},
+	"proofsCheckFailures": {
+		"message": "Não foi possível consultar alguns servidores: $1",
+		"description": "Text displayed in the 'Proofs of existence' page with the servers that failed"
 	}
 }

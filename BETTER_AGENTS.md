@@ -20,8 +20,10 @@ Design and implement for performance, reliability and robustness. Replace an exi
 
 - Alfredo and ChatGPT maintain this fork. Follow Alfredo’s current directions when they supersede earlier decisions. Use a single agent unless Alfredo requests otherwise. Write code that ChatGPT agents can navigate, recognize and safely change with little surrounding context. Keep responsibilities modular and names explicit. Avoid unnecessary complexity, abstraction, fragmentation and duplication.
 - Write in plain American English throughout the code, interface and documentation. Name the person or program performing each action. Identify the file, picture or control a reader needs before referring to it.
-- Build the packages and check the versioned downloads before publication. When Alfredo requests promotion, fast-forward `main` to the verified commit. Verify that both branches identify that commit and that the README serves the tested Firefox package. For an upstream synchronization, merge the tag GitHub identifies as SingleFile’s latest stable release so both projects’ history is preserved. Resolve identity and version differences in the fork’s manifest and package metadata. Rebuild generated bundles from the merged sources and lockfile, then refresh both public ZIPs. Run CI for software changes and assess the need for workflows on documentation-only changes.
-- Before a push that can launch GitHub Actions, include all changes and a concise entry here describing the work completed, unresolved issues, checks still needed and how to resume. Keep the work on GitHub before starting a separate workflow. Record each run number here as soon as GitHub assigns it. Use a documentation-only commit that skips the workflow for that update. The coordinating agent checks that all participants have preserved their work.
+- When synchronizing, merge the tag GitHub identifies as SingleFile’s latest stable release. Retain both parents, reconcile the manifest and package versions, and regenerate the runtime from the merged source and lockfile. Compare each translation key against the common ancestor, including directories renamed upstream. Preserve both the proof settings and the fork’s diagnostic flag on the final download message.
+- Use the Debian 13 QEMU desktop for checks after software changes and before integrating a proposed change. Follow [the build guide](README-BUILD.md) to reproduce them. For a release, use GitHub’s machines to build and check the packages. Start the release workflow manually. Do not trigger workflows on pushes, pull requests or publication. Keep the Mozilla submission workflow separate. Never run it without an explicit request from Alfredo.
+- When Alfredo authorizes publication, verify the release checks and both packages before fast-forwarding `main`. Check that the two branches match, then download both files through the public README and verify their checksums.
+- Before a workflow or another long unattended operation, commit and push the changes with a brief note here recording completed work, unresolved issues, pending checks and how to resume. Add the run number and link here as soon as GitHub assigns them. Keep the tested sources unchanged. The coordinating AI fellow checks that everyone involved has saved their work.
 - Read this guide before editing. In the same change, update the affected file-map entries, explain any new behavior or convention, and record the reason, date and verification. Keep the one-sentence instruction in `AGENTS.md`, the opening paragraph of this guide and the attribution directly beneath the README title verbatim.
 - **Treat upstream projects as read-only.** Everyone working on this fork, including automated workflows, can read upstream documentation, source and tags. Never send upstream projects changes, issues, requests, messages, comments, reviews or support inquiries. Check the destination of every push and issue, and the base repository of every pull request. Keep them in Alfredo’s `AlfredoLlaquet/Llaquetian-Get-Single-File` fork.
 - **Keep both Firefox add-ons usable side by side.** A reader can enable SingleFile and Llaquetian Get Single File in the same Firefox profile and choose either toolbar button on the same tab. Preserve the fork's distinct display name, tooltips and Gecko ID, along with its independent settings. The fork assigns only Ctrl+Alt+E to “Save the selected tabs or their selected contents.” Keep all Firefox commands available for readers to customize.
@@ -185,6 +187,8 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-15 | Firefox could spend several seconds loading the capture code before giving any feedback. The gap reserved for Skip separated the other two buttons. | Version `1.47.0.10` opens the panel from the script already in the tab and passes the same controls to the collector. Keep Cancel at the far right and show Skip at the left only when useful. |
 | 2026-12-15 | Two completed replies displayed a title while an earlier copy still contained a loading box with no image address. The collector waited 20 seconds for each box. | Exclude empty boxes when comparing copies. Drop a vanished box immediately. Allow up to three active seconds for an address, including time spent on earlier visits. Preserve saved pictures when a neighboring box disappears. |
 | 2026-12-15 | The next picture could inherit the first picture’s report number when Firefox recognized the first as an icon. An interrupted save could also lose an icon Firefox had already displayed. | Keep the picture’s original number with its clock. Back up the pixels of a loaded small icon when the profile allows it. Always prefer the original data when available. |
+| 2026-12-20 | Merged [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) at `24f893720ab2499f3d734bb5ccd98cd1ba441437` into the fork at `a428911db2abb7d9c4ed0fe51b1b7ae7e5784c09` for version 1.48.0.1. | Use single-file-core 1.33.1 with modern-screenshot 4.7.0. Keep the Gecko ID, Ctrl+Alt+E, separate profiles, ChatGPT capture and debug controls. The new proof methods use the existing save destinations. Keep both retired services out of manual and automatic saves. |
+| 2026-12-20 | A browser check must exercise exactly the ZIP that readers receive. | Build once, pass both ZIPs and their checksums to the Firefox jobs, then publish the same bytes. Move routine checks to `test/check-firefox.sh`. Reserve GitHub machines for manual release work. Remove automatic Mozilla publication. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
@@ -211,6 +215,12 @@ For changes predating the fork, the upstream commit above and its ancestors cont
 | `python3 test/firefox-chatgpt-appearance.py ./singlefile-extension-firefox.zip` | Compares the live conversation with the reopened offline archive in Firefox using the same browser and window size. |
 
 On the downloaded HTML, check the first and last messages, a message from the middle, order, repeated wording from distinct messages, and the rendering of rich content. Check that the open conversation returns to its reading position after the capture.
+
+### SingleFile 1.48.0 and fork 1.48.0.1, December 20, 2026
+
+The common ancestor was SingleFile 1.47.0, `3e2feec`. The 26 upstream commits include 1.47.1. Resolved 12 conflicts. The Arabic catalog needed both groups of new messages. The Dutch and Brazilian Portuguese directories now use `nl` and `pt_BR`. Comparing every key in the 19 catalogs against both parents and the common ancestor confirmed 513 fork changes and 342 upstream changes, including removals. The production build regenerated the four conflicting bundles from the merged sources.
+
+**Release preparation.** The source and runtime are ready. Run the manual Firefox release workflow on the merge commit. Check the build, the upgrade alongside SingleFile and every browser group. If a check fails, inspect the failing job before publishing. Verify both ZIPs and their SHA-256 checksums, refresh the four download paths, then fast-forward `main` and verify the README downloads. The previous public version is 1.47.0.10.
 
 ### Startup and image waits in version 1.47.0.10, December 15, 2026
 
@@ -522,13 +532,13 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `rollup.config.dev.js` | Defines the development build using a neighboring single-file-core checkout. |
 | `eslint.config.mjs` | JavaScript lint rules, code style and generated or vendored exclusions. |
 | `.gitattributes` | Keeps text files on Unix line endings across checkouts. |
-| `.gitignore` | Excludes dependency trees, local keys, editor settings, staging and generated release ZIPs. |
+| `.gitignore` | Excludes dependency trees, local keys, editor settings, staging, working ZIPs and the build’s checksum list. |
 | `.claude/skills/verify/SKILL.md` | Upstream procedure for exercising an extension save in a real browser with its companion test checkout. |
 | `.github/FUNDING.yml` | Upstream funding links recognized by GitHub. |
 | `.github/ISSUE_TEMPLATE/bug_report.md` | GitHub template for reporting a reproducible defect. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | GitHub template for proposing a feature. |
-| `.github/workflows/ci.yml` | Installs dependencies, lints, tests, builds, and checks committed output and package invariants. Uses the packaged Firefox add-on to test earlier-message recovery, fixed-width text, message order, debug reports, optional tab icons, inactive message controls, fixed button positions, picture and caption placement, Skip, early startup, three-second waits for an address, simultaneous 20-second waits, attachments, deletions, delayed graphics, detached frames, fading pictures within replies, missing images, the size and color of HTML chart bars, archived colors and the painted thickness of dividers. Runs the pinned upstream functional suite with the fork’s archive identity assertion. |
-| `.github/workflows/publish.yml` | Inherited Firefox publishing workflow with credential checks, validation and store-submission steps. |
+| `.github/workflows/ci.yml` | Builds a release on request. The Firefox jobs check the same two ZIPs by checksum and test the packaged add-on, including an upgrade with SingleFile installed. |
+| `.github/workflows/publish.yml` | Checks credentials on request. Submits to Mozilla only if the operator explicitly turns off the dry run. |
 
 ### Firefox translations
 
@@ -542,10 +552,10 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `_locales/fr/messages.json` | French strings for Firefox localization keys, including the preparation message. |
 | `_locales/it/messages.json` | Italian strings for Firefox localization keys, including the preparation message. |
 | `_locales/ja/messages.json` | Japanese strings for Firefox localization keys, including the preparation message. |
-| `_locales/nl_NL/messages.json` | Dutch (Netherlands) strings for Firefox localization keys, including the preparation message. |
+| `_locales/nl/messages.json` | Dutch (Netherlands) strings for Firefox localization keys, including the preparation message. |
 | `_locales/pl/messages.json` | Polish strings for Firefox localization keys, including the preparation message. |
 | `_locales/pt_PT/messages.json` | Portuguese (Portugal) strings for Firefox localization keys, including the preparation message. |
-| `_locales/pt_br/messages.json` | Portuguese (Brazil) strings for Firefox localization keys, including the preparation message. |
+| `_locales/pt_BR/messages.json` | Portuguese (Brazil) strings for Firefox localization keys, including the preparation message. |
 | `_locales/ru/messages.json` | Russian strings for Firefox localization keys, including the preparation message. |
 | `_locales/sv/messages.json` | Swedish strings for Firefox localization keys, including the preparation message. |
 | `_locales/tr/messages.json` | Turkish strings for Firefox localization keys, including the preparation message. |
@@ -592,6 +602,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/bg/config.js` | Defines defaults, clears obsolete sign-ins and destination settings, resolves URL rules and manages profiles and menu layout. |
 | `src/core/bg/devtools.js` | Relays stylesheet and script edits made through developer tools to the target tab. |
 | `src/core/bg/download-util.js` | Calls the browser download API and handles invalid filename characters and retry naming. |
+| `src/core/bg/proof.js` | Creates Woleet or OpenTimestamps proofs, handles private downloads and checks pending proofs. |
+| `src/core/bg/proofs-store.js` | Stores OpenTimestamps proofs and their page details in Firefox for regular windows. |
 | `src/core/bg/downloads.js` | Sends the archive to the configured destination. Skips opening the viewer and submitting a proof after a canceled download. |
 | `src/core/bg/editor.js` | Opens editor tabs and transfers archived contents and editing options to them. |
 | `src/core/bg/external-capture-permissions.js` | Tracks consent requests for external capture clients and validates responses from the options UI. |
@@ -619,6 +631,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/bg/ui-menus.js` | Builds live context menus, requests clipboard permission for a single debug save, and dispatches menu actions. |
 | `src/ui/bg/ui-options-editor.js` | Loads, validates and writes raw JSON configuration in the options editor. |
 | `src/ui/bg/ui-options-menus.js` | Displays the menu editor link and current menu configuration state in options. |
+| `src/ui/bg/ui-proofs.js` | Lists, checks, downloads, exports and removes stored proofs. |
 | `src/ui/bg/ui-options.js` | Loads, displays and persists profiles, per-site rules and capture preferences. |
 | `src/ui/bg/ui-panel.js` | Switches the sidebar between options, pending jobs, batch URLs and archive pages. |
 | `src/ui/bg/ui-pendings.js` | Lists active or queued tasks, selects their tabs and handles cancellation. |
@@ -634,6 +647,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/pages/editor.html`, `src/ui/pages/editor.css` | Annotation editor shell, toolbar and layout. |
 | `src/ui/pages/help.html`, `src/ui/pages/help_zh_CN.html`, `src/ui/pages/help.css` | English help, Simplified Chinese help and their shared styling. |
 | `src/ui/pages/menus.html`, `src/ui/pages/menus.css` | Context-menu layout editor and its presentation. |
+| `src/ui/pages/proofs.html` | Provides the proof list and file picker. |
+| `src/ui/pages/proofs.css` | Styles the proof list and its controls. |
 | `src/ui/pages/options.html`, `src/ui/pages/options.css` | Preferences and profile interface and its presentation. |
 | `src/ui/pages/options-editor.html` | Standalone JSON editor for the extension configuration. |
 | `src/ui/pages/panel.html`, `src/ui/pages/panel.css` | Firefox sidebar shell and its pane and navigation styles. |
@@ -735,6 +750,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-reply-images.html` | Generates 30 original PNGs to check reply images at different stages of their fade, plus a three-picture case in which the middle image never loads. |
 | `test/fixtures/chatgpt-renderer-content.html` | Supplies covered, late and empty drawings and a 30-chart variation with distinct colors. |
 | `test/fixtures/chatgpt-graphic-colors.html` | Supplies charts with full-graphic fades and deliberately translucent colors, including nested renderers and a separately positioned frame. |
+| `test/check-firefox.sh` | Runs the build and Firefox checks on a Debian desktop or in separate release jobs. |
+| `test/firefox-upgrade.py` | Installs both extensions, updates the fork and checks their separate settings, keyboard shortcuts and saved pages. |
 | `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |
 | `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, persistent report numbers, repeated visits to a prompt with uploads and failed requests. |
@@ -757,6 +774,9 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/firefox-chatgpt-appearance.py` | Compares the live conversation with the reopened offline archive, measures divider pixels away from the scrollbar in both themes and checks that message controls remain visible and inactive while the sidebar and composer stay out. |
 | `test/chatgpt-debug.test.js` | Checks resizing, a picture loading in a frame, simultaneous failures, a recurring issue and cancellation with another report waiting. |
 | `test/download-proof-bom.test.js` | Checks that a page’s proof matches the bytes actually saved when the UTF-8 byte order mark is enabled. |
+| `test/content-fetch-chain.test.js` | Checks the order of resource requests in pages, frames and the background after errors or refusals. |
+| `test/proof-private.test.js` | Verifies that private windows leave no proof in the extension’s database. |
+| `test/proofs-menu.test.js` | Checks when the proofs command appears as profiles and stored proofs change. |
 | `test/profile-destinations.test.js` | Tests local upgrades, imports, profile changes and synchronized settings for the retired destinations. |
 | `test/removed-destinations.test.js` | Stops packaging if a future update brings back the two clients, sign-in permissions, upload code or interface controls. |
 | `test/domain-profile-menu.test.js` | Verifies that the selected profile shown in a context menu follows the active domain. |
