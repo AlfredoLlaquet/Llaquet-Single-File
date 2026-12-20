@@ -476,6 +476,9 @@ function appearance(source, target, context, math, citation, control, insideCont
 			properties.set("max-height", "none");
 			properties.set("text-overflow", "clip");
 			if (citation) {
+				// The live label can use less space per line than its font needs.
+				// Let the font set the spacing when the name wraps in the archive.
+				properties.set("line-height", "normal");
 				fitReferenceName(source, citation, context);
 			}
 		}

@@ -58,9 +58,6 @@ def measure(driver, width):
         const inside = (a, b) => a.width > 0 && a.height > 0 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1 &&
             a.left >= b.left - 1 && a.right <= b.right + 1;
         const longSource = {
-            width: [label.scrollWidth, label.clientWidth], height: [label.scrollHeight, label.clientHeight],
-            lines: [...words.getClientRects()].map(r => [r.width, r.height]),
-            font: getComputedStyle(label).font, display: getComputedStyle(label).display,
             name: label.textContent, attached: paragraph.contains(label) && paragraph.contains(following),
             fits: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1,
             visible: inside(text, background) && inside(background, paragraph.getBoundingClientRect()),
@@ -122,10 +119,7 @@ def check(package, theme):
                 reader.execute_script("Services.io.offline = true")
             reader.get(saved.as_uri())
             for width in WIDTHS:
-                for height in ("", "normal", "1.25", "1.5"):
-                    reader.execute_script("document.getElementById('long-label').style.lineHeight = arguments[0]", height)
-                    result = measure(reader, width)["longSource"]
-                    print(package.name, theme, width, height or "original", result, flush=True)
+                compare(original[width], measure(reader, width), theme, width)
 
 
 if __name__ == "__main__":

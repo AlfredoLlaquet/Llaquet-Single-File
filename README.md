@@ -249,6 +249,8 @@ SingleFile can keep a separate record that helps establish when a particular cop
 
 When Firefox saves the page to disk in the background, the extension also downloads a proof with `.ots` added to the filename. Keep both files together. Even a small edit changes which file the proof matches. In a regular window, **View the proofs of existence...** opens the list of proofs the extension keeps. Use **Check now** to check pending proofs. **Export all** saves a copy of the list’s proof files. Export them before removing the extension. A private window leaves no copy in the list.
 
+When ChatGPT shortens a source name to a single line, the saved conversation shows the full name. Firefox now uses the font’s normal line spacing so the extra lines fit inside the label.
+
 The [upgrade test](test/firefox-upgrade.py) installs the preceding version alongside SingleFile, gives each extension its own settings and updates just the fork. It checks the profiles, keyboard shortcuts and saved pages. The [build guide](README-BUILD.md) explains how to repeat the checks.
 
 #### Version 1.47.0.10

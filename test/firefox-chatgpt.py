@@ -977,6 +977,13 @@ def main():
                             "gap", "empty", "busy", "incomplete", "completing", "anonymous", "tool", "accessories", "stream", "stream-late",
                             "disclosure", "attachments", "visuals", "missing-visual", "lazy-visuals-30", "portal-visuals", "graphic-colors", "bar-chart", "reply-images", "reply-images-unavailable", "renderer-content", "renderer-many", "deleted-images", "mixed", "no-messages", "cancel", "navigate", "navigate-late", "branch", "ordinary", "selection", "frame",
                             "shortcut-window", "shortcut-selection"]
+    # Give each 500-message capture its own Firefox session on GitHub.
+    # Share the remaining cases among four machines. A desktop runs them all.
+    if group := os.environ.get("CONVERSATION_GROUP"):
+        shorter = [mode for mode in modes if mode not in LARGE_CASES]
+        groups = {mode: [mode] for mode in modes if mode in LARGE_CASES}
+        groups.update({str(index + 1): shorter[index::4] for index in range(4)})
+        modes = groups[group]
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         downloads = root / "downloads"

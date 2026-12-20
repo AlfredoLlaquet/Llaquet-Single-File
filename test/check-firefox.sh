@@ -23,14 +23,26 @@ case ${1:-all} in
         unzip -p "$package" lib/single-file-extension-background.js | grep WOLEET_API_KEY_PLACEHOLDER >/dev/null
         unzip -tq "$package"
         unzip -tq singlefile-extension-source.zip
+        echo "Rebuilding the Firefox extension from the source ZIP"
+        comparison=$(mktemp -d)
+        trap 'rm -rf "$comparison"' EXIT
+        unzip -q singlefile-extension-source.zip -d "$comparison/source"
+        "$comparison/source/build-extension.sh" --keyless
+        unzip -q "$package" -d "$comparison/original"
+        unzip -q "$comparison/source/$package" -d "$comparison/rebuilt"
+        diff -qr "$comparison/original" "$comparison/rebuilt"
+        echo "The source ZIP reproduced every file in the Firefox ZIP."
         sha256sum "$package" singlefile-extension-source.zip | tee SHA256SUMS
         ;;
     conversations)
-        python3 test/firefox-chatgpt.py "$package"
+        CONVERSATION_GROUP="${2:-}" python3 test/firefox-chatgpt.py "$package"
+        ;;
+    history)
+        python3 test/firefox-chatgpt-history.py "$package"
         ;;
     controls|pictures)
         if [[ $1 == controls ]]; then
-            checks=(order history fixed-width debug controls references shared-icons startup)
+            checks=(references order fixed-width debug controls shared-icons startup)
         else
             checks=(tab-icon media placeholders image-layout appearance)
         fi
@@ -47,7 +59,7 @@ case ${1:-all} in
     upgrade)
         python3 test/firefox-upgrade.py "$package" ../upstream
         ;;
-    functional)
+    functional|unpacked)
         suite=../single-file-tests
         expected=04d33c5db3cc7fa5d6487ebbb8d7f2e107c75b74
         if [[ $(git -C "$suite" rev-parse HEAD) != "$expected" ]]; then
@@ -60,15 +72,19 @@ case ${1:-all} in
             git apply --unidiff-zero "$patch"
         fi
         export SF_FIREFOX_PATH="${FIREFOX_BINARY:-${SF_FIREFOX_PATH:-}}"
-        node extension/run.mjs --browser=firefox --release --shard="${2:-1/1}"
+        arguments=(--browser=firefox --shard="${2:-1/1}")
+        if [[ $1 == functional ]]; then
+            arguments+=(--release)
+        fi
+        node extension/run.mjs "${arguments[@]}"
         ;;
     all)
-        for group in build upgrade conversations controls pictures functional; do
+        for group in build upgrade conversations controls history pictures functional unpacked; do
             bash test/check-firefox.sh "$group"
         done
         ;;
     *)
-        echo "Choose build, upgrade, conversations, controls, pictures, functional or all." >&2
+        echo "Choose build, upgrade, conversations, controls, history, pictures, functional, unpacked or all." >&2
         exit 2
         ;;
 esac
