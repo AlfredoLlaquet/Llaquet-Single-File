@@ -218,17 +218,24 @@ On the downloaded HTML, check the first and last messages, a message from the mi
 
 ### SingleFile 1.48.0 and fork 1.48.0.1, December 20, 2026
 
-The common ancestor was SingleFile 1.47.0, `3e2feec`. The 26 upstream commits include 1.47.1. Resolved 12 conflicts. The Arabic catalog needed both groups of new messages. The Dutch and Brazilian Portuguese directories now use `nl` and `pt_BR`. Comparing every key in the 19 catalogs against both parents and the common ancestor confirmed 513 fork changes and 342 upstream changes, including removals. The production build regenerated the four conflicting bundles from the merged sources.
-
-**[Release run 1](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50680479145)** started from [commit `9e6f341`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/9e6f3415a530ff4d7d6050bbff8201497133ce67).
-
-**[Release run 2](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682255508)** started from [commit `3dff679`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/3dff679fcf8d694b1ec4deac7f4134abef85601b).
+The common ancestor was SingleFile 1.47.0, `3e2feec`. The [merge](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/9e6f3415a530ff4d7d6050bbff8201497133ce67) incorporated 26 upstream commits, including 1.47.1, and resolved 12 conflicts. The Arabic catalog needed both groups of new messages. The Dutch and Brazilian Portuguese directories now use `nl` and `pt_BR`. Comparing every key in the 19 catalogs against both parents and the common ancestor confirmed 513 fork changes and 342 upstream changes, including removals. The production build regenerated the four conflicting bundles from the merged sources.
 
 [The first Firefox check](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50680479145/job/156384937888) found a long source name overflowing its label. [The comparison](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682255508/job/156390297701) reproduced the same two pixels of overflow in 1.47.0.10 and the first candidate on one machine. In both themes at all three widths, Firefox used 12-pixel text lines with only 9 pixels between baselines. Normal line spacing gave the three lines 36 pixels. The second candidate applies that spacing only to expanded citation labels. The original test and its tolerances are unchanged.
 
-**[Release run 3](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682704382)** started from [commit `accc902`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/accc902abd8c8401da79735558cf30359aa504ae).
+[Release run 3](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682704382) passed all 17 jobs on [commit `accc902`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/accc902abd8c8401da79735558cf30359aa504ae). The GitHub machines used Node.js 26.15.0, Firefox 162.0.1, geckodriver 0.37.1 and Selenium 4.54.0. All conversation tests used synthetic pages served locally.
 
-**Release preparation.** The full release workflow is ready for the second candidate. Check the build from the source ZIP, both sets of 300 ordinary Firefox tests, the upgrade alongside SingleFile and every conversation group. Inspect the reference checks at all three widths in each theme. Publish only the two verified ZIPs from this run. Check the four download paths, record their checksums and verify the README links after the fast-forward. The previous public version is 1.47.0.10.
+- ESLint, all 129 Node.js tests and both packaging checks passed. Rebuilding the source ZIP reproduced all 215 files in the Firefox ZIP byte for byte. The source archive contained 247 files from the build commit and 85 files from the two pinned dependencies.
+- Firefox upgraded the fork from 1.47.0.10 with SingleFile 1.48.0 installed in the same profile. Both extensions kept their own settings and shortcuts. Ctrl+Alt+E saved 24 messages in order. The original extension saved an ordinary page.
+- All 42 conversation and saving cases passed, including two 500-message histories. Firefox preserved all 217 messages in the grouped conversation exactly once and in order. The ten history and retry checks passed.
+- The full source name fit in both themes at 500, 900 and 1,366 pixels. All 52 links kept their destinations and all 88 badges stayed with their text. The 75-line table stayed aligned. The 30 saved PNGs matched the originals. The 30 drawings in the separate rendering test retained their positions and colors when reopened offline.
+- The Firefox suite at `04d33c5db3cc7fa5d6487ebbb8d7f2e107c75b74` passed all 300 cases on the ZIP and all 300 on the checkout. The cases include private windows and proofs of existence.
+
+The versioned and unversioned downloads are copies of the original GitHub build. The repository records these results and checksums after packaging, so the guide inside each ZIP describes the build at the tested commit.
+
+| Package for version 1.48.0.1 | SHA-256 |
+| --- | --- |
+| Firefox | `624dc2138eaaede6906e86979508506707af8b2cf4910ee5c84a6d5528beb85a` |
+| Source | `75949c3b16d0ca5e2ae46816fa4e975fdee154a6c371875d4c349db53a2a26e1` |
 
 ### Startup and image waits in version 1.47.0.10, December 15, 2026
 
