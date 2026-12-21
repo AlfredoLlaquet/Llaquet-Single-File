@@ -14,7 +14,9 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 
 Version 1.48.0.2 adds a local Chrome installation alongside Firefox. The two verified SingleFile 1.48.0 commits are in `upstream-revisions.json`. Both repositories use the same release tag for different commits. Keep the existing Firefox paths and place only Chrome differences under `chrome/`. Build both packages with one copy of the conversation collector. Keep both services removed, preserve separate extension identities, and retain every existing Firefox test. Chrome uses Ctrl+Shift+E.
 
-The Chrome build, shared source, tests and instructions are ready for release checks. First Debian 13 QEMU check with Chrome for Testing 159.0.8154.112 saved 24 messages in order, at most six mounted at once, then reopened the result offline. Attachments and the Ctrl+Shift+E command also passed. All 171 Node checks and ESLint passed in the assembled build. Run the manual release checks on GitHub, inspect every browser job, compare the three downloads with the build checksums and verify the links after promotion. No Mozilla submission is authorized.
+The Chrome build, shared source, tests and instructions are ready for release checks. First Debian 13 QEMU check with Chrome for Testing 159.0.8154.112 saved 24 messages in order, at most six mounted at once, then reopened the result offline. Attachments and the Ctrl+Shift+E command also passed. All 171 Node checks and ESLint passed in the assembled build. Debian 13 with Firefox 162.0.1 and geckodriver 0.37.1 also passed the 24-message offline test.
+
+[Release check 4](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50742115213) started on development commit `affce1f5fd5eb4b6916cc217280e0833fe6e3d67`. Investigate the QEMU Chrome check in which the offline copy labeled a tall drawing unavailable. Check every job, rerun the full workflow after corrections, compare the three downloads with the build checksums and verify the public links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 
