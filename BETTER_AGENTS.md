@@ -18,7 +18,7 @@ Version 1.48.0.2 adds a local Chrome installation alongside Firefox. The two ver
 
 On the Debian 13 QEMU desktop, Chrome for Testing 159.0.8154.112 and Firefox 162.0.1 with geckodriver 0.37.1 saved 24 messages in order, at most six mounted at once, and reopened the results offline. Chrome passed the attachment, keyboard, clipboard, cancellation and 35-second pause checks. Chrome identified the next paragraph at a half pixel inside the drawing’s lower edge. Sampling at integer coordinates in Chrome preserved all 1,920 color samples in the reopened 960-pixel drawing. Firefox retains its existing sampling. A separate local rehearsal checked both upstream histories and canceling and repeating a merge.
 
-Run the complete release again. Inspect the browser jobs, particularly the Skip button on a pending picture and the tall drawing. Verify the three packages against the build checksums and verify the links after promotion. No Mozilla submission is authorized.
+[Release check 5](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50743630577) started at `913efaa30f98c8a77f655909f99202c5418ae1e0`. The rebuilt extensions passed all 171 Node tests and ESLint. Inspect the browser jobs, particularly startup on Ubuntu, the Pause and Skip controls and the tall drawing. Compare the three downloads to the build checksums and verify the public links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 
