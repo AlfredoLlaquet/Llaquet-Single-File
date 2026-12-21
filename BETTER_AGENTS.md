@@ -24,7 +24,7 @@ On the Debian 13 QEMU desktop, Chrome for Testing 159.0.8154.112 and Firefox 162
 
 Chrome measured the alternative text of a missing 120 × 48 SVG at about 87 × 22 pixels. A temporary image with no source now measures the intended size, including style overrides. The appearance test accounts for the live page’s extra scrollbar. The picture layout check honors the frame’s 100% maximum width. Only in the translucent Chrome drawing test, allow two levels of rounding per displayed color channel and check the wrapper’s exact opacity. Keep the tests for the embedded colors exact.
 
-Repeat the full release checks, inspect both browsers’ results, compare all downloads with the release artifact and verify the public links after promotion. No Mozilla submission is authorized.
+[Release check 7](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50746259628) started at `ddbfecedc2d9a2c4581db1eacf7b09f6117186a4`. All 172 Node tests passed locally. The Chrome desktop test reported the expected four missing icons, two images, one visualization and one deleted image. Check both browsers’ results, the job that records both upstream histories and all three downloads against the release artifact. Verify the public links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 
