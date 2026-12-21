@@ -4,6 +4,7 @@ export default [
 	{
 		ignores: [
 			"lib/**",
+			".staging/**",
 			"src/lib/readability/**",
 			"src/lib/mhtml-to-html/**"
 		]

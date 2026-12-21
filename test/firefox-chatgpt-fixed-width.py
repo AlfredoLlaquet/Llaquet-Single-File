@@ -163,18 +163,17 @@ def check(package, block, expected):
         fixture = root / "conversation.html"
         fixture.write_text(conversation(block), encoding="utf-8")
         with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver:
-            extension = driver.install_web_extension(str(package), permanent=False)
-            print(f"Firefox {driver.capabilities['browserVersion']}, {package.name}", flush=True)
+            extension = common["install_extension"](driver, package)
+            print(f"{driver.name.title()} {driver.capabilities['browserVersion']}, {package.name}", flush=True)
             driver.get(f"https://chatgpt.com:{server.server_port}" + common["CHAT"])
             selected_font = WebDriverWait(driver, 10).until(lambda browser: browser.execute_script("return window.selectedFont"))
-            assert selected_font != "unavailable", "Firefox needs a fixed-width font such as DejaVu Sans Mono for this test."
+            assert selected_font != "unavailable", "The browser needs a fixed-width font such as DejaVu Sans Mono for this test."
             verify(measurements(driver), expected, selected_font)
             common["click_toolbar"](driver, extension.id)
             filename = common["wait_for_file"](driver, downloads, set(), WebDriverWait(driver, 90), "fixed-width text")
             assert "data-single-file-preserved-space-element" not in filename.read_text(encoding="utf-8")
         with common["start_browser"](downloads) as reader:
-            with reader.context("chrome"):
-                reader.execute_script("Services.io.offline = true")
+            common["set_offline"](reader, True)
             reader.get(filename.as_uri())
             reader.set_window_size(1280, 840)
             wide = measurements(reader)
@@ -185,7 +184,7 @@ def check(package, block, expected):
             verify(narrow, expected, selected_font)
             assert narrow["scrolled"] > 0, "A reader cannot reach the right border."
             assert narrow["wrapHeight"] > wide["wrapHeight"], "The wrapped block did not reflow."
-            print("PASS All three borders align on 75 lines offline at both window widths. Firefox preserved "
+            print("PASS All three borders align on 75 lines offline at both window widths. The copy preserves "
                   "spaces, tabs, wrapping, syntax colors, the heading and the surrounding text.")
 
 

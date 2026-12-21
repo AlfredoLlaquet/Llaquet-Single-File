@@ -215,7 +215,7 @@ def verify(reader, filename, result, scenario):
     else:
         assert not (saved["alert"] or saved["notes"] or result["warnings"] or result["summary"]), (result, saved)
     noun = "retry" if retries == 1 else "retries"
-    print(f"PASS {scenario}. Firefox saved {len(saved['messages'])} messages in order after "
+    print(f"PASS {scenario}. {reader.name.title()} saved {len(saved['messages'])} messages in order after "
           f"{retries} {noun} and returned to the original reading position.", flush=True)
 
 
@@ -229,11 +229,10 @@ def main():
         fixture.write_text(HTML, encoding="utf-8")
         with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver, \
                 common["start_browser"](downloads) as reader:
-            extension = driver.install_web_extension(str(package), permanent=False)
-            print(f"Firefox {driver.capabilities['browserVersion']}, {package.name}", flush=True)
+            extension = common["install_extension"](driver, package)
+            print(f"{driver.name.title()} {driver.capabilities['browserVersion']}, {package.name}", flush=True)
             url = f"https://chatgpt.com:{server.server_port}" + common["CHAT"]
-            with reader.context("chrome"):
-                reader.execute_script("Services.io.offline = true")
+            common["set_offline"](reader, True)
             for scenario in sys.argv[2:] or ("persistent", "recovers", "disappears", "quoted", "busy", "twice",
                                               "missing", "ambiguous", "skip", "debug"):
                 filename, result = capture(driver, extension.id, url, downloads, scenario)

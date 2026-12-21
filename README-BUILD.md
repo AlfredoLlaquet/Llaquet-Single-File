@@ -1,10 +1,12 @@
-# Building Llaquetian Get Single File for Firefox
+# Building Llaquetian Get Single File
 
-This fork of Gildas Lormeau’s SingleFile was modified on December 20, 2026. Its Firefox add-on ID is `llaquetian-get-single-file@extensions.thecrumbs.org`. Firefox assigns it separate settings and a separate entry in the Add-ons Manager. The fork assigns Ctrl+Alt+E (Control+Option+E on macOS) to “Save the selected tabs or their selected contents.” Its other commands start unassigned. Firefox’s **Manage Extension Shortcuts** page can assign shortcuts to the fork. The source and Firefox packages include the GNU Affero General Public License, the upstream credits, and the fork’s modification notice. The extension and its changes use AGPL-3.0-or-later. [README.md](README.md) explains the Firefox capture command. [LICENSE](LICENSE) and [the third-party notices](THIRD_PARTY_NOTICES.txt) contain the applicable terms and attributions.
+Version 1.48.0.2, December 21, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
 The repository includes the Firefox runtime in `lib/`. In desktop Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json` from the repository root. Firefox keeps this temporary installation until it restarts.
+
+For Chrome, build the packages first. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select `.staging/chrome` inside the checkout. The top-level `chrome/` folder holds only the Chrome-specific source files. Rebuild and reload the extension after changing its code. For regular use, extract the Chrome ZIP in a separate folder so a future build cannot interrupt a save.
 
 ## Build the packages
 
@@ -14,16 +16,17 @@ Install Node.js 26 with npm, Bash and the `zip` command. If you downloaded the s
 ./build-extension.sh --keyless
 ```
 
-The script installs the dependencies pinned in `package-lock.json`, rebuilds `lib/` with Rollup, checks that the Google Drive and Dropbox integrations are absent, and creates two archives. After every upstream merge, keep both clients and their application credentials out of the fork. The package build stops if `test/removed-destinations.test.js` finds their code, controls or browser permissions. Resolve any reintroduced code before packaging. Use `npm test` to check upgrades and imports of profiles from older versions.
+The script installs the dependencies pinned in `package-lock.json`, rebuilds `lib/` with Rollup, checks that the Google Drive and Dropbox integrations are absent, and creates three archives. The Chrome build copies the shared files, replaces only the files that differ for Chrome and builds the worker, offscreen document and tab scripts in a fresh directory. After every upstream merge, keep both clients and their application credentials out of the fork. The package build stops if `test/removed-destinations.test.js` finds their code, controls or browser permissions. Resolve any reintroduced code before packaging. Use `npm test` to check upgrades and imports of profiles from older versions.
 
 | File | Contents |
 | --- | --- |
 | `singlefile-extension-firefox.zip` | Unsigned Firefox test package. Select this ZIP directly in **Load Temporary Add-on**. |
+| `singlefile-extension-chrome.zip` | Local Manifest V3 extension. Extract it and choose the extracted directory in Chrome. |
 | `singlefile-extension-source.zip` | Corresponding extension sources, the pinned `single-file-core` and `modern-screenshot` packages, build scripts, dependency lock, tests, and license notices. |
 
 After editing `src/`, run the build again. If Firefox loaded the checkout's `manifest.json`, click **Reload** on the fork in `about:debugging`. If it loaded a ZIP, use **Load Temporary Add-on** and select the newly built Firefox ZIP. Refresh any open test conversation to pick up the new content scripts. [Update in Firefox](README.md#update-in-firefox).
 
-The `--keyless` build keeps SingleFile’s public Woleet placeholder in both archives. The separate **Check credentials or submit to Mozilla** workflow runs the script without arguments. In that mode, a supplied `WOLEET_API_KEY` or `.woleet-key` goes only into the packaged extension. Run that workflow only when Alfredo explicitly requests a Mozilla check or submission. Leave `dry_run` checked for a credentials check. The ordinary Firefox downloads require neither a Mozilla submission nor a publisher key.
+The `--keyless` build keeps SingleFile’s public Woleet placeholder in all three archives. The Chrome build always uses the placeholder. The separate **Check credentials or submit to Mozilla** workflow runs the script without arguments. In that mode, a supplied `WOLEET_API_KEY` or `.woleet-key` goes only into the packaged extension. Run that workflow only when Alfredo explicitly requests a Mozilla check or submission. Leave `dry_run` checked for a credentials check. The ordinary Firefox downloads require neither a Mozilla submission nor a publisher key.
 
 ## Check a change on the Debian 13 QEMU desktop
 
@@ -39,22 +42,28 @@ git -C single-file-tests checkout --detach 04d33c5db3cc7fa5d6487ebbb8d7f2e107c75
 
 In the guest, keep those three folders together. Install Git, Node.js 26 with npm, Bash, zip, unzip, OpenSSL, Python 3, Selenium 4.54.0, Firefox and geckodriver 0.37.1. Set `FIREFOX_BINARY` and `GECKODRIVER` to the full paths of the two executables. For an offline guest, prepare the npm cache with `npm ci` in a matching Linux checkout with the same lockfile, copy the cache to the guest and set `npm_config_offline=true`. The browser tests use local pages.
 
-Open a terminal in `single-file` and run `bash test/check-firefox.sh`. The script builds both ZIPs, checks the generated files against the commit, runs ESLint and the Node.js tests, and checks the upgrade, conversations, controls, history, pictures and ordinary pages. Each group must pass. To repeat one group, give its name after the script, for example `bash test/check-firefox.sh pictures`. Use `history` for loading earlier messages and retrying an incomplete save. The `functional` group tests the packaged add-on on ordinary pages, in private windows and when creating and viewing proofs. The `unpacked` group repeats those tests with the extension loaded from the checkout.
+Open a terminal in `single-file` and run `bash test/check-firefox.sh`. The script builds all three ZIPs, checks the generated files against the commit, runs ESLint and the Node.js tests, and checks the upgrade, conversations, controls, history, pictures and ordinary pages. Each group must pass. To repeat one group, give its name after the script, for example `bash test/check-firefox.sh pictures`. Use `history` for loading earlier messages and retrying an incomplete save. The `functional` group tests the packaged add-on on ordinary pages, in private windows and when creating and viewing proofs. The `unpacked` group repeats those tests with the extension loaded from the checkout.
+
+## Test in Chrome
+
+Use a private Linux desktop. The tests send real keystrokes to Chrome and replace the clipboard. Install Xvfb, xauth, xdotool, DejaVu fonts, OpenSSL, Python 3 and Selenium 4.54.0. Use Chrome for Testing with a matching ChromeDriver. The tests use Chrome’s extension automation commands, available in the version selected by the release workflow. The workflow downloads both executables from the same Stable entry in the [Chrome for Testing catalog](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json).
+
+Set `CHROME_BINARY` and `CHROMEDRIVER` to the full paths of the executables. From the directory containing the three ZIPs, run the following command.
+
+```sh
+xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
+```
+
+For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `conversations`, `long`, `graphics`, `controls` and `history`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
 
 ## Build the public packages on GitHub
 
-Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox release**, choose **Run workflow** and select the branch containing the candidate. Confirm the commit on the run page. GitHub builds both ZIPs, then makes a second build in a temporary folder from the source ZIP. Every file inside the rebuilt Firefox package must match its counterpart in the original. Each Firefox job checks the original package checksums. The two 500-message tests run separately. Four more Firefox sessions divide the shorter cases among them. Wait for every job to pass, then download the `firefox-packages` artifact and extract it in the matching checkout. Run `sha256sum --check SHA256SUMS` there. Both filenames must show `OK`.
+Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox and Chrome release**, choose **Run workflow** and select the branch containing the candidate. Confirm the commit on the run page. Leave the separate Mozilla workflow alone unless Alfredo specifically asks for it.
+
+The release job builds all three ZIPs and rebuilds both extensions from the source ZIP. Every file inside each rebuilt package must match its original. The browser jobs verify the SHA-256 checksums before testing the same downloads. The Firefox jobs cover the upgrade, conversations and ordinary SingleFile pages. The Chrome jobs use a fresh display for each group. The workflow stores the ZIPs and `SHA256SUMS` in the `browser-packages` artifact.
 
 ## Refresh the public downloads
 
-Include the four-part Firefox version in both public ZIP filenames and in their README links. Keep the existing unversioned addresses working for readers who bookmarked them. After the release checks pass, copy the two verified ZIPs into `downloads/`.
+After every browser job passes, the workflow on the candidate branch checks that only the maintenance record changed during testing. It adds the three versioned ZIPs and their unversioned copies to `downloads/` in one commit on that branch. It refuses to overwrite an existing version or push over a concurrent change. The default branch is excluded from that step. This repository distributes the files directly from GitHub without a separate store submission.
 
-```sh
-version=$(node -p 'require("./manifest.json").version')
-cp singlefile-extension-firefox.zip "downloads/Llaquetian-Get-Single-File-Firefox-$version.zip"
-cp singlefile-extension-source.zip "downloads/Llaquetian-Get-Single-File-Source-$version.zip"
-cp singlefile-extension-firefox.zip downloads/Llaquetian-Get-Single-File-Firefox.zip
-cp singlefile-extension-source.zip downloads/Llaquetian-Get-Single-File-Source.zip
-```
-
-Commit the packages alongside the source and runtime that produced them. Record the workflow run and the two checksums in `BETTER_AGENTS.md`. Verify the versioned packages before publication. Load the Firefox ZIP and check a saved conversation offline. Use relative README links to the versioned files in `./downloads/` with `?raw=true` appended. GitHub then serves the tested ZIP from the branch the reader is viewing. When Alfredo authorizes publication, fast-forward `main` to the verified commit. Follow **Download for Firefox** in the published README and compare the download with the installer you tested.
+Compare the six files with the checksums in the artifact. Check that the README links select the versioned Firefox, Chrome and source ZIPs. Record the results and the run link in `BETTER_AGENTS.md`. After authorization, fast-forward the default branch and verify the three public links against the same checksums.

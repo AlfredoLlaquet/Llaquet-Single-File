@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Run in a private desktop session. The shortcut tests send real keystrokes to
+# Chrome and the debug test replaces the clipboard with a synthetic report.
+# Example: xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
+set -euo pipefail
+cd "$(dirname "$0")/.."
+package=singlefile-extension-chrome.zip
+export SINGLEFILE_TEST_BROWSER=chrome PYTHONDONTWRITEBYTECODE=1
+unset CONVERSATION_GROUP
+
+failed=()
+check_capture() {
+    local script=$1
+    shift
+    echo "Running $script in Chrome with $package $*"
+    python3 "test/$script.py" "$package" "$@" || failed+=("$script $*")
+}
+
+basic_cases=(window ordinary shortcut-window shortcut-selection)
+case ${1:-all} in
+    smoke)
+        check_capture firefox-chatgpt "${basic_cases[@]}"
+        ;;
+    conversations)
+        check_capture firefox-chatgpt "${basic_cases[@]}"
+        check_capture firefox-chatgpt shells hydrate reverse transcript gap empty busy incomplete completing
+        check_capture firefox-chatgpt anonymous tool accessories stream stream-late disclosure mixed
+        check_capture firefox-chatgpt no-messages cancel navigate navigate-late branch
+        ;;
+    long)
+        for layout in window-500 reverse-500 long; do
+            check_capture firefox-chatgpt "$layout"
+        done
+        check_capture firefox-chatgpt-order
+        ;;
+    graphics)
+        check_capture firefox-chatgpt bar-chart
+        check_capture firefox-chatgpt reply-images reply-images-unavailable
+        check_capture firefox-chatgpt visuals missing-visual
+        check_capture firefox-chatgpt graphic-colors
+        check_capture firefox-chatgpt renderer-content renderer-many
+        check_capture firefox-chatgpt lazy-visuals-30 portal-visuals
+        check_capture chrome-fallback
+        ;;
+    controls)
+        check_capture firefox-chatgpt-appearance controls
+        check_capture firefox-chatgpt-appearance light dark
+        check_capture firefox-chatgpt-media
+        check_capture firefox-chatgpt-placeholders
+        check_capture chrome-debug
+        ;;
+    history)
+        check_capture firefox-chatgpt-history persistent recovers disappears quoted \
+            busy twice missing ambiguous skip
+        check_capture firefox-chatgpt attachments deleted-images
+        check_capture firefox-chatgpt-fixed-width
+        check_capture firefox-chatgpt-image-layout
+        check_capture firefox-chatgpt-references
+        check_capture firefox-chatgpt-shared-icons
+        ;;
+    all)
+        for group in conversations long graphics controls history; do
+            bash test/check-chrome.sh "$group" || failed+=("$group")
+        done
+        ;;
+    *)
+        echo "Choose smoke, conversations, long, graphics, controls, history or all." >&2
+        exit 2
+        ;;
+esac
+
+if (( ${#failed[@]} )); then
+    printf 'Chrome checks failed for %s\n' "${failed[@]}" >&2
+    exit 1
+fi

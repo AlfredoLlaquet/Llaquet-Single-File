@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Firefox checks the same address and message layout before showing the
+// Check the same address and message layout before showing the
 // preparation panel and before the collector starts reading the conversation.
-/* global browser, URL */
+/* global URL */
 
+import { browserName } from "./chatgpt-browser.js";
 import { describe } from "./chatgpt-order.js";
 
 export const TIMELINE = "[data-app-action-timeline-scroll]";
@@ -15,7 +16,7 @@ export const UNITS = [
 
 export function canCaptureConversation(options, address) {
 	return !options.selected && !options.frameId && !options.selectedElementsSelector && !options.saveRawPage &&
-		browser.runtime.getURL("").startsWith("moz-extension:") && !!chatGPTAddress(address);
+		!!browserName && !!chatGPTAddress(address);
 }
 
 function chatGPTAddress(value) {

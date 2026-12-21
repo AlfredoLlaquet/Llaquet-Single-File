@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Count a visualization only after Firefox shows an SVG at the requested size.
+// Count a visualization only after the browser shows an SVG at the requested size.
 // Frames and canvases can contain other useful artwork. Preserve those too.
+import { browserName } from "./chatgpt-browser.js";
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { FILE_TILE } from "./chatgpt-attachments.js";
 import { replaceWithNotice } from "./chatgpt-image-layout.js";
@@ -25,6 +26,42 @@ const MARK = "data-capture-visualization";
 const PENDING = "[data-response-widget-pending]";
 const EXPLICIT = [ANCHOR, PENDING, "[data-internal-render-app-block-state='pending']", "[data-testid='inline-visualization']"].join(",");
 const TARGETS = [EXPLICIT, "svg", "img", "iframe", "canvas", "[data-wide-markdown-block-kind='visualization']"].join(",");
+
+// Firefox supplies a frame number. Chrome lets each content script inspect
+// the positions of nested windows even when their documents are private.
+// Pass only those positions through the extension's own messaging channel.
+export function conversationFrameId(frame) {
+	const path = [];
+	try {
+		if (globalThis.browser?.runtime?.getFrameId) {
+			return globalThis.browser.runtime.getFrameId(frame);
+		}
+		let child = frame.contentWindow;
+		while (child && child != child.parent) {
+			const parent = child.parent;
+			let index = 0;
+			while (index < parent.length && parent[index] !== child) {
+				index++;
+			}
+			if (index == parent.length) {
+				return;
+			}
+			path.unshift(index);
+			child = parent;
+		}
+		if (path.length) {
+			return path;
+		}
+	} catch { /* A frame may have closed while its parent was being inspected. */ }
+}
+
+export function isConversationFrame(path, win) {
+	try {
+		return Array.isArray(path) && path.length > 0 && path.reduce((parent, index) => parent[index], win.top) === win;
+	} catch {
+		return false;
+	}
+}
 
 export function isVisualizationSvg(node) {
 	return isSvg(node) && !isReferenceIcon(node) && visualizationSize(node);
@@ -251,6 +288,7 @@ function visibleSlice(source, view, win, anchor) {
 	}
 	if (bestEnd > bestStart) {
 		return { x: left + Math.round(win.scrollX), y: bestStart + Math.round(win.scrollY), width, height: bestEnd - bestStart,
+			left, top: bestStart, scale: win.devicePixelRatio,
 			offset: bestStart - top, fullHeight: height, clipped: width != fullWidth };
 	}
 }
@@ -294,7 +332,7 @@ function nextPaint(win) {
 			win.cancelAnimationFrame(frame);
 			resolve();
 		}
-		// Two frame callbacks put a painted frame between hiding our UI and Firefox's
+		// Two frame callbacks put a painted frame between hiding our UI and the
 		// screenshot request. A backgrounded tab may stop delivering animation frames.
 		const timer = win.setTimeout(done, 250);
 		frame = win.requestAnimationFrame(() => { frame = win.requestAnimationFrame(done); });
@@ -302,7 +340,9 @@ function nextPaint(win) {
 }
 
 function sameRegion(a, b) {
-	return a && b && ["x", "y", "width", "height", "offset", "fullHeight", "clipped"].every(key => a[key] == b[key]);
+	// Chrome crops a viewport screenshot. The drawing can keep the same
+	// document coordinates while scrolling or zooming moves it on screen.
+	return a && b && ["x", "y", "left", "top", "scale", "width", "height", "offset", "fullHeight", "clipped"].every(key => a[key] == b[key]);
 }
 
 async function readArtwork(binding, captureSurface, signal, waitForOpacity, onFailure) {
@@ -312,6 +352,7 @@ async function readArtwork(binding, captureSurface, signal, waitForOpacity, onFa
 		return;
 	}
 	const source = art.getAttribute("src"), inline = art.getAttribute("srcdoc");
+	const frameId = frame && conversationFrameId(frame);
 	const expiry = art.ownerDocument.defaultView.AbortSignal.timeout(5000);
 	const stop = signal ? art.ownerDocument.defaultView.AbortSignal.any([signal, expiry]) : expiry;
 	const result = await new Promise((resolve, reject) => {
@@ -321,10 +362,10 @@ async function readArtwork(binding, captureSurface, signal, waitForOpacity, onFa
 		captureSurface(art, waitForOpacity).then(resolve, reject).finally(() => stop.removeEventListener("abort", abort));
 	}).catch(async error => {
 		signal?.throwIfAborted();
-		await onFailure?.("Firefox could not read the drawing directly.", error);
+		await onFailure?.(browserName + " could not read the drawing directly.", error);
 	});
 	if (!art.isConnected || !surface.contains(art) || source != art.getAttribute("src") || inline != art.getAttribute("srcdoc") ||
-		anchor && (!anchor.isConnected || !aligned(frame, anchor))) {
+		frame && String(frameId) != String(conversationFrameId(frame)) || anchor && (!anchor.isConnected || !aligned(frame, anchor))) {
 		return { revealing: true };
 	}
 	if (result?.pending) {
@@ -385,14 +426,14 @@ async function readPixels(binding, marker, turn, view, slot, captureRegion, sign
 			captureRegion({ x, y, width, height }, checkFrame ? frame : undefined).then(resolve, reject).finally(() => stop.removeEventListener("abort", abort));
 		});
 		if (data === null) {
-			return { revealing: true }; // The frame's own content script saw an active reveal.
+			return { revealing: true }; // The drawing was fading in or the view changed during capture.
 		}
 		if (surface.isConnected && (!anchor || anchor.isConnected && aligned(surface, anchor)) && sameRegion(region, visibleSlice(surface, view, win, anchor))) {
 			return { region, data };
 		}
 	} finally {
 		for (const [element, hadStyle, opacity, priority, transition, transitionPriority] of shared) {
-			// ChatGPT may update the live inline style while Firefox is capturing. Only
+			// ChatGPT may update the live inline style during capture. Only
 			// remove declarations that still have our exact override value and priority.
 			if (element.style.getPropertyValue("opacity") == "1" && element.style.getPropertyPriority("opacity") == "important") {
 				element.style.setProperty("opacity", opacity, priority);
@@ -527,7 +568,7 @@ function frameKind(frame) {
 	return document && drawingKind(document);
 }
 
-// Firefox runs this test inside the drawing frame as well as in the main
+// The browser runs this test inside the drawing frame as well as in the main
 // document. Frame dimensions and chart titles say nothing about the artwork.
 export function drawingKind(doc) {
 	let other;
@@ -560,7 +601,7 @@ function copyExternalSvg(node, doc) {
 		try {
 			canvas.getContext("2d").drawImage(node, 0, 0, canvas.width, canvas.height);
 			return canvas.toDataURL();
-		} catch { /* Firefox can still copy a cross-origin drawing from the tab. */ }
+		} catch { /* The browser can still copy a cross-origin drawing from the tab. */ }
 	}
 }
 
@@ -672,11 +713,11 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 				if (item.wait(slot.label)) {
 					waiting = true;
 				} else {
-					return fail("The wait for the drawing ended before Firefox could save it.");
+					return fail("The wait for the drawing ended before " + browserName + " could save it.");
 				}
 			}
 			if (item.stopped) {
-				return fail("The wait for the drawing ended before Firefox could save it.");
+				return fail("The wait for the drawing ended before " + browserName + " could save it.");
 			}
 			if (node.closest(FAILED) || host.matches(FAILED) || host.querySelector(FAILED)) {
 				return fail("ChatGPT marked this drawing as unavailable.");
@@ -687,7 +728,7 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 			if (vector) {
 				const status = nativeStatus(node);
 				if (status == "failed") {
-					return fail("Firefox could not load the SVG.");
+					return fail(browserName + " could not load the SVG.");
 				}
 				if (status == "loading") {
 					return pending();
@@ -732,7 +773,7 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 				let result = await read(readArtwork(binding, captureSurface, item.signal, !!slot.png));
 				signal?.throwIfAborted();
 				if (item.stopped) {
-					return fail("The wait for the drawing ended before Firefox could save it.");
+					return fail("The wait for the drawing ended before " + browserName + " could save it.");
 				}
 				classify(slot, result?.kind);
 				const mayWait = (explicit || item.kind != "graphic") && result?.kind != "icon";
@@ -764,7 +805,7 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 				await read(image.decode());
 				signal?.throwIfAborted();
 				if (item.stopped) {
-					return fail("Firefox could not finish reading the drawing in time.");
+					return fail(browserName + " could not finish reading the drawing in time.");
 				}
 				const { region } = result;
 				if ((!result.source || node.matches("canvas")) && !slot.rows && !hasContrast(image, doc) && mayWait) {
@@ -790,7 +831,7 @@ export function conversationVisualizations(doc, captureRegion, now, signal, capt
 				}
 			} catch (error) {
 				signal?.throwIfAborted();
-				return fail("Firefox could not capture the drawing.", error);
+				return fail(browserName + " could not capture the drawing.", error);
 			}
 		}
 		await Promise.all(elements.map(inspect));

@@ -105,8 +105,7 @@ def samples(browser):
 
 
 def verify(browser, saved, theme, expected_icons, expected_samples):
-    with browser.context("chrome"):
-        browser.execute_script("Services.io.offline = true")
+    common["set_offline"](browser, True)
     try:
         browser.get(saved.as_uri())
         result = browser.execute_script("""
@@ -132,8 +131,7 @@ def verify(browser, saved, theme, expected_icons, expected_samples):
             actual = samples(browser)
             assert actual == expected_samples, (width, actual, expected_samples)
     finally:
-        with browser.context("chrome"):
-            browser.execute_script("Services.io.offline = false")
+        common["set_offline"](browser, False)
 
 
 def check(package):
@@ -144,7 +142,7 @@ def check(package):
         fixture = root / "icons.html"
         fixture.write_text(conversation(), encoding="utf-8")
         with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as browser:
-            extension = browser.install_web_extension(str(package), permanent=False)
+            extension = common["install_extension"](browser, package)
             for theme, color in [("light", [29, 72, 130]), ("dark", [240, 192, 128])]:
                 browser.set_window_size(900, 900)
                 browser.get(f"https://chatgpt.com:{server.server_port}" + common["CHAT"])
@@ -157,7 +155,7 @@ def check(package):
                 common["click_toolbar"](browser, extension.id)
                 saved = common["wait_for_file"](browser, downloads, files, WebDriverWait(browser, 90), theme)
                 verify(browser, saved, theme, expected_icons, expected)
-                print("PASS Firefox painted the same icons offline at all three window widths.", flush=True)
+                print("PASS The browser painted the same icons offline at all three window widths.", flush=True)
 
 
 if __name__ == "__main__":

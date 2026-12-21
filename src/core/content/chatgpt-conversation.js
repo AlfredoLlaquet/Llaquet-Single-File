@@ -3,6 +3,7 @@
 /* global document, URL */
 
 import { copyTabIcon, finishCitationIcons, newArchive, snapshot } from "./chatgpt-appearance.js";
+import { browserName } from "./chatgpt-browser.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
 import { clickHistoryRetry, earlierMessage, findHistoryFailure, historyNoticeChanged } from "./chatgpt-history.js";
 import { describe, rowIdentities, analyzeOrder, confirmOrder, missingTurns, reviewPositions } from "./chatgpt-order.js";
@@ -491,7 +492,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 						}
 						if (debug) {
 							for (const { index, element, url, httpStatus } of progress.failures) {
-								await debugStop("archive-resource", "Firefox could not load an image for the saved conversation.",
+								await debugStop("archive-resource", browserName + " could not load an image for the saved conversation.",
 									{ entry, watch: true, occurrence: "image-error:" + key + "/" + index,
 										details: { url, httpStatus, pictureNumber: index + 1, pictureHTML: element?.outerHTML } });
 							}
@@ -617,7 +618,7 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		if (skipped) {
 			reason = "You skipped loading earlier messages.";
 		} else if (clickFailed) {
-			reason = "Firefox could not click Retry to load earlier messages.";
+			reason = browserName + " could not click Retry to load earlier messages.";
 		} else if (attempts) {
 			reason = "The extension clicked Retry " + (attempts == 1 ? "once" : attempts + " times") + " but could not confirm that ChatGPT loaded earlier messages.";
 		} else if (loading) {

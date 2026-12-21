@@ -2,12 +2,14 @@
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
-Save the ChatGPT conversation you have open in desktop Firefox as **one HTML file you can read and search offline**. ChatGPT may show only a handful of messages at a time, even in a chat with hundreds. The extension scrolls to the beginning, then works its way down and copies each message while Firefox can see it. It keeps the appearance of the conversation, including the buttons beside each message, and leaves out the sidebar and the box where you type a new message.
+Save the ChatGPT conversation you have open in desktop Firefox or Google Chrome as **one HTML file you can read and search offline**. ChatGPT may show only a handful of messages at a time, even in a chat with hundreds. The extension scrolls to the beginning, then works its way down and copies each message while the browser can see it. It keeps the appearance of the conversation, including the buttons beside each message, and leaves out the sidebar and the box where you type a new message.
 
-Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleFile. [Visit the parent project](https://github.com/gildas-lormeau/SingleFile).
+Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile for Firefox](https://github.com/gildas-lormeau/SingleFile) and [SingleFile for Chrome](https://github.com/gildas-lormeau/SingleFile-MV3).
 
 ## Contents
 
+- [Install in Chrome](#install-in-chrome)
+- [Update in Chrome](#update-in-chrome)
 - [Install in Firefox](#install-in-firefox)
 - [Update in Firefox](#update-in-firefox)
 - [Save a conversation](#save-a-conversation)
@@ -21,7 +23,9 @@ Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleF
   - [Build, verification, and maintenance](#build-verification-and-maintenance)
     - [Loading an extracted checkout](#loading-an-extracted-checkout)
     - [Building from source](#building-from-source)
+    - [Running the Chrome tests](#running-the-chrome-tests)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.48.0.2](#version-14802)
     - [Version 1.48.0.1](#version-14801)
     - [Version 1.47.0.10](#version-147010)
     - [Version 1.47.0.9](#version-14709)
@@ -48,6 +52,21 @@ Alfredo Llaquet-Alsina's Firefox extension is a fork of Gildas Lormeau's SingleF
     - [Source and maintenance](#source-and-maintenance)
   - [License and credits](#license-and-credits)
 
+## Install in Chrome
+
+1. [Download for Chrome][chrome-download]. Extract the ZIP into a folder you can leave in place, such as `Documents/Llaquetian-Get-Single-File`.
+2. Enter `chrome://extensions` in Chrome’s address bar. Turn on **Developer mode** and click **Load unpacked**.
+3. Select the extracted folder that contains `manifest.json`. Chrome adds **Llaquetian Get Single File** to its list of extensions. To keep the button visible, open the **Extensions** menu on the toolbar and pin the extension.
+4. Reload any ChatGPT tabs you already had open. Save a conversation with **Ctrl+Shift+E** (**Command+Shift+E** on a Mac) or the toolbar button.
+
+Chrome remembers the folder when it restarts. Keep **Developer mode** on and leave the folder where you put it. To change the shortcut or resolve a conflict with another extension, open `chrome://extensions/shortcuts`. To stop using the extension, disable it or click **Remove** on its entry at `chrome://extensions`.
+
+## Update in Chrome
+
+Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquetian Get Single File** and check the version. Refresh any open ChatGPT tabs.
+
+[chrome-download]: ./downloads/Llaquetian-Get-Single-File-Chrome-1.48.0.2.zip?raw=true
+
 ## Install in Firefox
 
 1. [Download for Firefox][firefox-download] and keep the ZIP file in your Downloads folder.
@@ -60,7 +79,7 @@ You’ll find **Llaquetian Get Single File** in Firefox’s **Extensions** menu.
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.48.0.1** includes SingleFile 1.48.0. Firefox can now recover some images that a frame couldn’t load. Saving an archived page again preserves more embedded illustrations and PDF files. The new [OpenTimestamps option](#version-14801) is off by default.
+**Version 1.48.0.2** includes SingleFile 1.48.0. Firefox can recover some images that a frame couldn’t load. Saving an archived page again preserves more embedded illustrations and PDF files. The new [OpenTimestamps option](#version-14801) is off by default.
 
 Versions before 1.47.0.5 could silently leave out the beginning of a conversation when ChatGPT failed to load older messages. They could also misalign columns in plain-text tables.
 
@@ -70,16 +89,23 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.48.0.1.zip?raw=true
+[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.48.0.2.zip?raw=true
 
 ## Save a conversation
 
-Press **Ctrl+Alt+E** (**Control+Option+E** on a Mac) to save the current tab or a group of selected tabs. In each tab, the shortcut saves the highlighted content. When nothing is highlighted, it saves the whole page, including the full conversation on a supported ChatGPT page.
+Use the toolbar button or the shortcut for your browser to save the current tab or a group of selected tabs.
 
-1. Open a conversation or its shared link in desktop Firefox. For a complete copy of the latest reply, give ChatGPT time to finish writing it. You can start anywhere in the conversation.
-2. Press the shortcut or click **Llaquetian Get Single File** in Firefox. Keep the tab in front. **Preparing to save…** appears while Firefox loads the capture tools. **Scrolling to chat start** means it is going back through the chat. At the top, **Waiting for earlier messages to load** explains why the chat can sit still for several seconds. The panel counts messages as the extension collects them from top to bottom. **Checking message order again** means the extension is revisiting part of the chat to see which message came first. **Preparing the HTML file** means collection has finished. A chat with hundreds of messages can take a few minutes.
+| Browser | Windows and Linux | macOS |
+| --- | --- | --- |
+| Chrome | **Ctrl+Shift+E** | **Command+Shift+E** |
+| Firefox | **Ctrl+Alt+E** | **Control+Option+E** |
+
+In each tab, the shortcut saves the highlighted content. When nothing is highlighted, it saves the whole page, including the full conversation on a supported ChatGPT page.
+
+1. Open a conversation or its shared link in Chrome or Firefox. For a complete copy of the latest reply, give ChatGPT time to finish writing it. You can start anywhere in the conversation.
+2. Press the shortcut or click **Llaquetian Get Single File**. Keep the tab in front. **Preparing to save…** appears while the extension loads the capture tools. **Scrolling to chat start** means it is going back through the chat. At the top, **Waiting for earlier messages to load** explains why the chat can sit still for several seconds. The panel counts messages as the extension collects them from top to bottom. **Checking message order again** means the extension is revisiting part of the chat to see which message came first. **Preparing the HTML file** means collection has finished. A chat with hundreds of messages can take a few minutes.
 3. **Cancel** stays at the top right of the panel. Immediately to its left, **Pause** stops the save and changes to **Resume**. When you can skip a wait, **Skip** appears to the left of **Pause**. The buttons stay in place as the panel changes size. The extension restores your reading position when collection ends.
-4. Open the saved HTML file from Firefox's **Downloads**. Use **Ctrl+F** to find text anywhere in the saved conversation, or **Command+F** on a Mac. The file also opens when you are offline.
+4. Open the saved HTML file from your browser’s **Downloads**. Use **Ctrl+F** to find text anywhere in the saved conversation, or **Command+F** on a Mac. The file also opens when you are offline.
 
 **If a picture takes too long**, click **Skip** to continue without the item named in the panel. Several pictures can load at once. The extension never waits for icons or for images that ChatGPT marks as deleted or unavailable.
 
@@ -89,7 +115,7 @@ ChatGPT sometimes shows an empty box before it supplies an image address. The ex
 
 If a message stays empty, ChatGPT is still writing, or the extension detects a gap, it continues with what it can read. When the save finishes without a warning, the panel closes. When problems remain, the panel lists the warnings. For example, you might see “2 icons, 3 images and 4 visualizations failed to load.” The warning lists skipped items and confirmed deletions separately. You can dismiss the panel. The saved file ends with notes about problems that affect that copy. If the chat never shows any readable messages, the extension reports that it could not create an archive.
 
-A note about message order can mean two things. Firefox may never have shown enough neighboring messages together to establish their order, or ChatGPT may have shown the same messages in different orders as the page scrolled. The note tells you which happened. The extension keeps the messages it read and uses their positions to resolve any remaining uncertainty.
+A note about message order can mean two things. The browser may never have shown enough neighboring messages together to establish their order, or ChatGPT may have shown the same messages in different orders as the page scrolled. The note tells you which happened. The extension keeps the messages it read and uses their positions to resolve any remaining uncertainty.
 
 ## What goes into the file
 
@@ -103,7 +129,7 @@ Plain-text tables and code blocks keep their fixed-width lettering, spaces, tabs
 
 Horizontal dividers keep their original thickness and the space above and below them. Bar charts keep their colors and the relative lengths of their bars when you resize the saved conversation.
 
-The saved file shows the pictures you attached directly above your message, in their original order. Any picture Firefox could read is available offline. If ChatGPT supplies only a preview, the file shows that preview.
+The saved file shows the pictures you attached directly above your message, in their original order. Any picture the browser could read is available offline. If ChatGPT supplies only a preview, the file shows that preview.
 
 The archive follows the reply branch you have open. A different regenerated reply can be saved by selecting that branch and saving again. The conversation sidebar and unsent drafts are excluded. Opening a linked file or an interactive tool may still require the original website.
 
@@ -111,12 +137,12 @@ ChatGPT fades some illustrations into view as you scroll. The extension saves th
 
 ## Investigate a capture problem
 
-1. Right-click a blank area of the open conversation in Firefox. Choose **Llaquetian Get Single File → Save conversation in debug mode**. Debug mode applies to this save only. The toolbar button and keyboard shortcut still run an ordinary save.
-2. Allow Firefox to copy text to the clipboard when it asks. At each capture problem, the extension pauses and copies a numbered report. The panel tells you when you can paste the report. If you decline permission, click **Copy report**. If Firefox still prevents copying, the panel selects the report so you can press **Ctrl+C**.
+1. Right-click a blank area of the open conversation. Choose **Llaquetian Get Single File → Save conversation in debug mode**. Debug mode applies to this save only. The toolbar button and keyboard shortcut still run an ordinary save.
+2. Allow your browser to copy text to the clipboard when it asks. At each capture problem, the extension pauses and copies a numbered report. The panel tells you when you can paste the report. If you decline permission, click **Copy report**. If your browser still prevents copying, the panel selects the report so you can press **Ctrl+C**.
 3. **Paste the report somewhere private before pressing Continue.** The next stop can replace the clipboard. If the panel reports a change while a picture is loading, click **Copy report** again. The new copy includes the original report and a timed list of changes. Resizing the window alone can change the dimensions in that list without prompting you to copy the report again.
 4. Choose **Continue** to resume or **Cancel** to end the capture. If the extension can no longer verify which messages belong to the conversation, **Continue** lets it finish with the messages it could verify.
 
-If Firefox cannot start the capture, the extension opens a separate report tab with the error and as much of the page as Firefox lets it read.
+If the extension cannot start the capture, the extension opens a separate report tab with the error and as much of the page as your browser lets it read.
 
 Reports stay on your computer unless you share them. **Review a report before sharing it.** The full page HTML can include private messages, sidebar titles, unsent drafts and links to private files. The extension leaves the report out of the saved conversation.
 
@@ -128,9 +154,9 @@ Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is fr
 
 ### Scope and capture commands
 
-The conversation collector runs on desktop Firefox. The toolbar button and a manual full-page save invoke it on eligible ChatGPT pages. A shortcut that saves a selection will use the collector when there is no selection. Explicit selection, frame, CSS-selector, and raw-page captures keep their SingleFile meanings. Automatic saves have their own upstream capture path. Whole-page saves on ordinary websites continue to use SingleFile.
+The conversation collector runs in desktop Firefox and Chrome. The toolbar button and a manual full-page save invoke it on eligible ChatGPT pages. A shortcut that saves a selection will use the collector when there is no selection. Explicit selection, frame, CSS-selector, and raw-page captures keep their SingleFile meanings. Automatic saves have their own upstream capture path. Whole-page saves on ordinary websites continue to use SingleFile.
 
-The default for **Save the selected tabs or their selected contents** is **Ctrl+Alt+E**. All other fork commands start unassigned. To change a binding, open `about:addons`, use the gear menu, and choose **Manage Extension Shortcuts**. Upstream SingleFile's Linux shortcuts include **Ctrl+Alt+S** and **Ctrl+Shift+U**.
+The only command with a default shortcut is **Save the selected tabs or their selected contents**. To change it, open `chrome://extensions/shortcuts` in Chrome or the gear menu under `about:addons` in Firefox. In Firefox, choose **Manage Extension Shortcuts**.
 
 | Address on `chatgpt.com` or the legacy `chat.openai.com` host | Recognition |
 | --- | --- |
@@ -142,13 +168,13 @@ The default for **Save the selected tabs or their selected contents** is **Ctrl+
 
 Recognition requires HTTPS. Query parameters and fragments can accompany these paths. A particular page must still render a recognized conversation layout.
 
-The small script Firefox loads when you open a tab can display the conversation panel before the main capture script arrives. The capture script takes over the same panel, including a pause you requested during preparation. A failed start or cancellation closes the panel. When the shortcut saves selected text, Firefox skips the conversation panel.
+The small script the browser loads when you open a tab can display the conversation panel before the main capture script arrives. The capture script takes over the same panel, including a pause you requested during preparation. A failed start or cancellation closes the panel. When the shortcut saves selected text, the extension skips the conversation panel.
 
 The conversation's progress panel is independent of SingleFile's ordinary log and page overlay settings. It announces the current phase to assistive technology and keeps collection controls available during a normal toolbar save. An explicitly silent programmatic capture suppresses the panel and still includes lasting warnings in the archive.
 
 ### How the scroll capture works
 
-1. The content script finds the active conversation and its scrollable container. It recognizes the current ordered transcript list, paired prompt-and-reply units in the ChatGPT timeline, and older numbered conversation turns. Firefox can report negative scroll positions in a reverse-direction timeline.
+1. The content script finds the active conversation and its scrollable container. It recognizes the current ordered transcript list, paired prompt-and-reply units in the ChatGPT timeline, and older numbered conversation turns. Browsers can report negative scroll positions in a reverse-direction timeline.
 2. The collector copies the starting window, records the reading position, scrolls to the oldest rendered history, and gives older batches time to appear. It advances in overlapping steps, stopping to bring incoming replies and graphics into view. It tracks the areas already examined within each reply, including replies taller than the viewport.
 3. It copies a message into a separate document while the live elements still exist. A mutation observer detects text and media arriving later. The collector matches individual message identifiers first, then the keys that ChatGPT assigns to searchable sections of the page. A turn can contain several messages from the same speaker. The collector gives each row in the same view a distinct place, even if the labels and text are identical. When an identifier is missing, the collector checks the row’s position and its identified neighbors. A completed message replaces its earlier provisional copy. If the visual copy fails, the collector can keep a readable plain-text version and add a note.
 4. It checks for missing turn numbers, compares the order of neighboring messages across views and checks the messages visible before scrolling. It revisits disputed sections before reporting an unresolved gap or conflicting order. If a message stays empty, the collector retries and moves past it. It keeps readable parts of busy messages and reports gaps. If the scroll stalls, the tab becomes hidden or an in-page navigation replaces the conversation, it can finish with the messages already collected from the original chat. Canceling discards the in-progress save. The collector disconnects its observers and returns the tab to its reading position when possible.
@@ -160,57 +186,59 @@ An unnumbered starting edge must remain stable for 8.5 seconds to allow older hi
 
 ### Formatting, media, and privacy
 
-Firefox supplies the computed styles of each mounted message. The collector saves the colors, font sizes and line spacing, bubble shape and alignment, column widths and padding, and rich-text layout that give the conversation its appearance. Identical sets of declarations share one generated CSS rule. The document keeps responsive column constraints and wraps text as the reader resizes the window. It takes its theme from the open chat at capture time. Layouts that ChatGPT chooses only at particular window sizes can differ when a saved file is reopened at another size.
+The browser supplies the computed styles of each mounted message. The collector saves the colors, font sizes and line spacing, bubble shape and alignment, column widths and padding, and rich-text layout that give the conversation its appearance. Identical sets of declarations share one generated CSS rule. The document keeps responsive column constraints and wraps text as the reader resizes the window. It takes its theme from the open chat at capture time. Layouts that ChatGPT chooses only at particular window sizes can differ when a saved file is reopened at another size.
 
 ChatGPT can put a plain-text table in a code element inside a scrolling container without using an HTML `pre` element. The collector preserves spaces during HTML compression and supplies a fixed-width font for offline reading. The block’s label, toolbar and surrounding paragraphs keep their own type.
 
 Some scrollable ChatGPT tables use a wider area than the surrounding paragraphs. The collector measures that area before removing the app shell and preserves the table's column constraints. In some tables, ChatGPT draws an empty layer over the area that scrolls. Its dimensions can match the entire table. The collector recognizes that layer by its place in the table and keeps looking for real graphics inside the cells and elsewhere in the reply. It also retains styled list markers, text from CSS-generated decorations, SVG drawing styles and the proportions of images that shrink to fit a smaller window.
 
-Headings written in a message remain visible. Each message is an HTML `article` whose accessible name identifies the speaker. The page title appears in Firefox's tab. ChatGPT can display an entire prompt as a button. The collector copies the button’s text, icons and appearance without its command or private destination. It also collects controls that ChatGPT places beside a message. The collector checks the message body separately so the presence of a toolbar alone cannot make an empty reply appear complete. The sidebar and the box for composing a new message stay outside the archive.
+Headings written in a message remain visible. Each message is an HTML `article` whose accessible name identifies the speaker. The page title appears in the browser tab. ChatGPT can display an entire prompt as a button. The collector copies the button’s text, icons and appearance without its command or private destination. It also collects controls that ChatGPT places beside a message. The collector checks the message body separately so the presence of a toolbar alone cannot make an empty reply appear complete. The sidebar and the box for composing a new message stay outside the archive.
 
-When Firefox lets the extension read a font's `@font-face` rules, the collector passes the font sources used in the chat to SingleFile for embedding. If the source stylesheet or font file is inaccessible, the saved page can use the next available typeface in the original font list. A different font can change where a line wraps.
+When the browser lets the extension read a font's `@font-face` rules, the collector passes the font sources used in the chat to SingleFile for embedding. If the source stylesheet or font file is inaccessible, the saved page can use the next available typeface in the original font list. A different font can change where a line wraps.
 
 The collector reads the rendered conversation in the open tab. It needs no separate API key or session token and makes no private conversation API request. It does not submit prompts, edit messages or read other conversations. The downloaded file can contain the conversation's source address along with everything displayed in the active branch.
 
-The collector groups uploaded images with the user message that owns them. Each available picture appears once, before the message text. An image-only message keeps its own place in the exchange. Images within replies stay at their original positions. Firefox supplies the selected image source, which can be a preview. Temporary blob images are copied while their URLs are valid when the browser permits it. The collector also attempts to preserve readable canvases and rendered math. SingleFile embeds ordinary accessible resources according to the active profile. Media that never renders, expired or inaccessible downloads, playable applications, and hidden reply branches cannot be reconstructed from their preview alone. Ordinary links in replies keep their destinations. The collector removes the destinations of links in prompt text and preserves their visible contents, including literal URLs.
+The collector groups uploaded images with the user message that owns them. Each available picture appears once, before the message text. An image-only message keeps its own place in the exchange. Images within replies stay at their original positions. The browser supplies the selected image source, which can be a preview. Temporary blob images are copied while their URLs are valid when the browser permits it. The collector also attempts to preserve readable canvases and rendered math. SingleFile embeds ordinary accessible resources according to the active profile. Media that never renders, expired or inaccessible downloads, playable applications, and hidden reply branches cannot be reconstructed from their preview alone. Ordinary links in replies keep their destinations. The collector removes the destinations of links in prompt text and preserves their visible contents, including literal URLs.
 
 The collector classifies a picture by its role and format. The artwork inside a reference button is always an icon, including a website’s PNG logo. Elsewhere, an SVG counts as a visualization when its longer side measures at least 96 CSS pixels and its shorter side at least 36. A smaller SVG is an icon. If an SVG fails to load, the extension uses the dimensions specified by the page when available. An ordinary PNG, JPEG or other bitmap is an image at any size. When the address gives no clue to the format, the extension checks the response from the server. If the request fails before the format is known, the warning counts the picture as an image. The extension can also save a still of an embedded application. When the application hides its contents, a warning can identify the missing item only as an embedded graphic.
 
-ChatGPT can display a reply before inserting a drawing. An explicit loading marker can start a wait. Blank space alone cannot. Some drawings use a frame mounted elsewhere on the page. The collector matches the frame to its position in the reply. Firefox follows nested frames and copies rendered HTML, SVG, images and canvas pixels into a PNG. If the drawing cannot be read directly, the collector can capture visible bands from the tab and join them for a tall figure.
+ChatGPT can display a reply before inserting a drawing. An explicit loading marker can start a wait. Blank space alone cannot. Some drawings use a frame mounted elsewhere on the page. The collector matches the frame to its position in the reply. The extension follows nested frames and copies rendered HTML, SVG, images and canvas pixels into a PNG. If the drawing cannot be read directly, the collector can capture visible bands from the tab and join them for a tall figure.
 
 Each image or drawing gets up to 20 seconds of active waiting across all visits to its message. The first three seconds can cover a missing image address. When an address arrives, the download can use the time left on the same clock. A replacement page element inherits the original deadline. Pausing the save suspends the timer.
 
 ChatGPT can replace an empty image box with the title of the illustration. The collector once counted the box as a picture and preferred the earlier copy of the reply because it seemed to contain more pictures. The collector now excludes empty boxes from that comparison and drops obsolete waits. A title alone tells us nothing about whether someone deleted the file.
 
-The collector keeps a usable still while it waits for a fade to finish. Intentional transparency and pastel colors remain part of the artwork. An icon can load in the background while collection continues. When collection ends, the extension uses the available icons and cancels outstanding requests. If an address has expired, the extension can often keep the small icon Firefox already displays.
+The collector keeps a usable still while it waits for a fade to finish. Intentional transparency and pastel colors remain part of the artwork. An icon can load in the background while collection continues. When collection ends, the extension uses the available icons and cancels outstanding requests. If an address has expired, the extension can often keep the small icon the browser already displays.
 
 The panel counts only detected SVG visualizations. ChatGPT does not supply a reliable total. A graphic that ChatGPT never inserts or signals while its message is visible can escape detection.
 
 ChatGPT can stretch an invisible button over a picture so you can click anywhere to open it. A photo credit may cover only one corner. The collector measures each of these elements separately while the photo is visible. It discards empty controls and positions the credit over the same corner. The photo sets the size of its frame. Captions keep their own space below it.
 
-ChatGPT can insert a source badge into a paragraph after Firefox has loaded the page. A block element inside the badge can cause Firefox to end the paragraph early when it reads the saved HTML. The extension uses inline elements for these boxes and copies their visual styles. Long source names can wrap so you can read them without opening a preview.
+ChatGPT can insert a source badge into a paragraph after the browser has loaded the page. A block element inside the badge can cause the browser to end the paragraph early when it reads the saved HTML. The extension uses inline elements for these boxes and copies their visual styles. Long source names can wrap so you can read them without opening a preview.
 
-The extension stores the shapes of repeated, identical SVG icons once when doing so saves space. Each visible icon keeps its size, colors and accessible label. Its drawing comes from the same HTML document, so Firefox can display it offline. The collector leaves formulas, visualizations and drawings with their own labels or complex effects intact.
+The extension stores the shapes of repeated, identical SVG icons once when doing so saves space. Each visible icon keeps its size, colors and accessible label. Its drawing comes from the same HTML document, so the browser can display it offline. The collector leaves formulas, visualizations and drawings with their own labels or complex effects intact.
 
-An explicit deletion label or a failed generated thumbnail is saved as text. Firefox can preserve available generated images from the same gallery while it is still mounted. Image load and error events cause the affected message to be read again, even if its text and HTML attributes stayed the same.
+An explicit deletion label or a failed generated thumbnail is saved as text. The extension can preserve available generated images from the same gallery while it is still mounted. Image load and error events cause the affected message to be read again, even if its text and HTML attributes stayed the same.
 
 For an upload, the collector prefers a readable image file linked by the attachment. If that file is unavailable, it tries the displayed preview. Pictures retain their proportions and shrink to fit the archive window. The collector reuses downloaded data and can retry a temporary failure within the same 20 seconds. If it cannot recover either the image or its preview, it keeps the available name or file link and includes the omission in **Capture notes**.
 
-Firefox downloads pages to your computer by default. You can choose a different destination, such as a WebDAV server, in the active profile. The fork omits SingleFile’s Google Drive and Dropbox clients because the original extension’s application registrations belong to SingleFile. The fork no longer requests Firefox’s `identity` permission. [Privacy and optional services](privacy.md) · [SingleFile documentation](https://github.com/gildas-lormeau/SingleFile#readme).
+The extension downloads pages to your computer by default. You can choose a different destination, such as a WebDAV server, in the active profile. The fork omits SingleFile’s Google Drive and Dropbox clients because the original extension’s application registrations belong to SingleFile. The fork no longer requests the browser’s `identity` permission. [Privacy and optional services](privacy.md) · [SingleFile documentation](https://github.com/gildas-lormeau/SingleFile#readme).
 
 ### Build, verification, and maintenance
 
-Fork version **1.48.0.1** incorporates [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) at revision `24f8937`, with **single-file-core 1.33.1**. Firefox Manifest V2 declares the independent add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The npm version is `1.48.0-llaquetian.1`. Firefox loads the checked-in runtime from `lib/`.
+Version **1.48.0.2** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
-This distribution is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build of this fork. [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
+The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
+
+Chrome uses Manifest V3. Its service worker handles commands and coordinates downloads. The open tab holds the messages and the position in the conversation while you save. When Chrome cannot copy a drawing directly, the extension can capture the visible tab and crop the image to the drawing. It discards the screenshot if the active tab changes. Keep the tab visible until the save ends.
 
 #### Loading an extracted checkout
 
-The GitHub project ZIP includes the built extension inside a top-level folder. After extracting it, use **Load Temporary Add-on** in `about:debugging#/runtime/this-firefox` and select that folder’s `manifest.json`. When updating the same folder in place, click **Reload** on the extension’s entry. When switching to a new folder, select its `manifest.json` with **Load Temporary Add-on**. Refresh open ChatGPT tabs after updating. To check the installed version, open **Extensions** in `about:addons` and select **Llaquetian Get Single File**.
+The GitHub project ZIP includes the built Firefox extension inside a top-level folder. For Chrome, use the [Chrome package][chrome-download] or build it from source. The repository’s `chrome/` directory contains only the parts that differ from Firefox. After extracting it, use **Load Temporary Add-on** in `about:debugging#/runtime/this-firefox` and select that folder’s `manifest.json`. When updating the same folder in place, click **Reload** on the extension’s entry. When switching to a new folder, select its `manifest.json` with **Load Temporary Add-on**. Refresh open ChatGPT tabs after updating. To check the installed version, open **Extensions** in `about:addons` and select **Llaquetian Get Single File**.
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.48.0.1.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.48.0.2.zip?raw=true).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -220,7 +248,11 @@ npm test
 npx eslint .
 ```
 
-The build uses the dependency lockfile and Rollup. It produces `singlefile-extension-firefox.zip` for the Firefox loader and `singlefile-extension-source.zip` with corresponding source, build inputs, tests, and notices. The keyless build needs no publisher credentials. [Full build instructions](README-BUILD.md).
+The build uses the dependency lockfile and Rollup. It produces `singlefile-extension-firefox.zip` for the Firefox loader, `singlefile-extension-chrome.zip` to extract for **Load unpacked**, and `singlefile-extension-source.zip` with corresponding source, build inputs, tests, and notices. The keyless build needs no publisher credentials. [Full build instructions](README-BUILD.md).
+
+#### Running the Chrome tests
+
+The [Chrome tests](test/check-chrome.sh) unpack the Chrome ZIP, install it in a fresh Chrome for Testing profile and save synthetic conversations. The tests use a private Linux display for the toolbar, keyboard and clipboard checks. They reopen the saved conversations offline. See [the build guide](README-BUILD.md#test-in-chrome) for the required tools and commands.
 
 #### Running the Firefox tests
 
@@ -242,6 +274,10 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.48.0.2
+
+This is the first version with a [Chrome download][chrome-download]. The Firefox download keeps its existing add-on ID and keyboard shortcut. Both browsers use the same code to find earlier messages, put replies in order, wait for pictures and show the capture controls. You can update either browser independently. Each browser stores its own settings.
 
 #### Version 1.48.0.1
 

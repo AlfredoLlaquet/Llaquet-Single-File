@@ -30,6 +30,7 @@ import * as business from "./business.js";
 import * as editor from "./editor.js";
 import * as tabsData from "./tabs-data.js";
 import * as ui from "./../../ui/bg/index.js";
+import { conversationGraphicRevealing, readConversationRenderer } from "./chatgpt-frames.js";
 
 const DELAY_MAYBE_INIT = 1500;
 
@@ -56,22 +57,10 @@ async function onMessage(message, sender) {
 		await browser.tabs.update(message.tabId, { active: true });
 	}
 	if (message.method == "tabs.readConversationRenderer" && sender.frameId === 0 && sender.tab?.id !== undefined) {
-		let frameId = message.frameId;
-		const visited = new Set();
-		while (Number.isInteger(frameId) && frameId > 0 && !visited.has(frameId)) {
-			visited.add(frameId);
-			try {
-				const result = await browser.tabs.sendMessage(sender.tab.id, { method: "content.readConversationRenderer", waitForOpacity: message.waitForOpacity }, { frameId });
-				if (!result?.child) {
-					return result;
-				}
-				frameId = result.child;
-			} catch { break; } // A navigated or inaccessible frame can still have usable screen pixels.
-		}
-		return;
+		return readConversationRenderer(browser.tabs, sender.tab.id, message);
 	}
 	if (message.method == "tabs.getConversationGraphic" && sender.frameId === 0 && sender.tab?.id !== undefined) {
-		if (message.frameId > 0 && await conversationGraphicRevealing(sender.tab.id, message.frameId)) {
+		if (await conversationGraphicRevealing(browser.tabs, sender.tab.id, message.frameId)) {
 			return null;
 		}
 		return browser.tabs.captureTab(sender.tab.id, { format: "png", scale: 1, rect: message.rect });
@@ -79,21 +68,6 @@ async function onMessage(message, sender) {
 	if (message.method.endsWith(".getScreenshot")) {
 		return captureTab(sender.tab.id, message);
 	}
-}
-
-async function conversationGraphicRevealing(tabId, frameId) {
-	try {
-		const paint = await browser.tabs.sendMessage(tabId, { method: "content.getConversationGraphicPaint" }, { frameId });
-		if (paint?.revealing) {
-			return true;
-		}
-		for (const child of paint?.frames || []) {
-			if (child > 0 && await conversationGraphicRevealing(tabId, child)) {
-				return true;
-			}
-		}
-	} catch { /* A remounted or inaccessible renderer can still be checked through its pixels. */ }
-	return false;
 }
 
 async function onInit(tab, options) {

@@ -185,10 +185,7 @@ def compare(theme, width, live, archive):
 
 
 def disable_normal_logs(driver, extension_id):
-    with driver.context("chrome"):
-        options = driver.execute_script(
-            'return WebExtensionPolicy.getByID(arguments[0]).getURL("src/ui/pages/options.html")', extension_id)
-    driver.get(options)
+    toolbar.open_options(driver, extension_id)
     settings = driver.execute_async_script("""
         const done = arguments[arguments.length - 1];
         (async () => {
@@ -203,6 +200,8 @@ def disable_normal_logs(driver, extension_id):
 
 
 def set_offline(driver, value):
+    if driver.name == "chrome":
+        return toolbar.set_offline(driver, value)
     with driver.context("chrome"):
         offline = driver.execute_script("Services.io.offline = arguments[0]; return Services.io.offline", value)
     assert offline == value
@@ -335,7 +334,9 @@ def controls(driver, extension_id, url, directory):
         paused = panel_state(driver)
         count = re.search(r"\b\d+\b", paused[1] or "")
         assert count and 0 < int(count.group()) < 38, f"Unexpected paused message count: {paused[1]}"
-        time.sleep(1)
+        # Chrome normally suspends an idle extension worker after 30 seconds.
+        # Leave one capture paused past that point, then resume and reopen it.
+        time.sleep(35 if driver.name == "chrome" and not cancel else 1)
         assert panel_state(driver) == paused, "Capture advanced while paused"
         if cancel:
             control(driver, "Cancel")
@@ -346,6 +347,8 @@ def controls(driver, extension_id, url, directory):
             control(driver, "Resume")
             filename = download(driver, directory, before)
             assert reading_position(driver) == original, "Resume did not restore the reading position"
+            if driver.name == "chrome":
+                set_offline(driver, True)
             driver.get(filename.as_uri())
             assert driver.execute_script("return document.querySelectorAll('article[data-message-author-role]').length") == 38
         print(f"PASS {'cancel while paused' if cancel else 'pause and resume'} with normal logs disabled; "
@@ -367,8 +370,8 @@ def main():
         with toolbar.start_server(root, FIXTURE, RESOURCES) as server:
             url = f"https://chatgpt.com:{server.server_port}" + toolbar.CHAT
             with toolbar.start_browser(directory) as driver:
-                extension_id = driver.install_web_extension(str(package), permanent=False).id
-                print(f"Firefox {driver.capabilities['browserVersion']}, {package.name}", flush=True)
+                extension_id = toolbar.install_extension(driver, package).id
+                print(f"{driver.name.title()} {driver.capabilities['browserVersion']}, {package.name}", flush=True)
                 disable_normal_logs(driver, extension_id)
                 for case in cases:
                     if case == "controls":

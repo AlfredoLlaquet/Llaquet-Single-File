@@ -3,6 +3,7 @@
  * contact : gildas.lormeau <at> gmail.com
  *
  * This file is part of SingleFile.
+ * Modified for Llaquetian Get Single File on December 21, 2026.
  *
  *   The code in this file is free software: you can redistribute it and/or
  *   modify it under the terms of the GNU Affero General Public License
@@ -23,7 +24,6 @@
 
 /* global browser, URL, setTimeout, clearTimeout */
 
-import { showDebugStartupError } from "./chatgpt-debug-start.js";
 import * as config from "./../../core/bg/config.js";
 import { queryTabs } from "./../../core/bg/tabs-util.js";
 import * as tabsData from "./../../core/bg/tabs-data.js";
@@ -33,7 +33,7 @@ import { refreshAutoSaveTabs } from "./../../core/bg/autosave-util.js";
 import * as button from "./ui-button.js";
 import { ACTIONS, CONTEXTS, getDefaultLayout } from "./../common/menu-layout.js";
 
-const menus = browser.menus;
+const menus = browser.menus || browser.contextMenus;
 const BROWSER_MENUS_API_SUPPORTED = config.BROWSER_MENUS_API_SUPPORTED;
 const DEBUG_CONVERSATION_MENU = "save-conversation-in-debug-mode";
 const PAGE_CONTEXTS = {
@@ -43,7 +43,7 @@ const PAGE_CONTEXTS = {
 	link: ["link"]
 };
 const SURFACE_CONTEXTS = {
-	button: ["browser_action"],
+	button: [browser.menus ? "browser_action" : "action"],
 	tab: ["tab"]
 };
 const EDITOR_HIDDEN_ACTIONS = ["edit-and-save-page", "save-selected-links", "save-selection", "edit-and-save-selection", "save-frame", "auto-save", "domain-rule", "add-tab-to-archive"];
@@ -66,8 +66,8 @@ let menuItems = new Map();
 let contextMenuVisibleState = true;
 let allMenuVisibleState = true;
 let menusCreated, pendingRefresh, business, refreshMenusTimeout, createMenusPromise;
-Promise.resolve().then(initialize);
 if (BROWSER_MENUS_API_SUPPORTED) {
+	initialize();
 	browser.storage.onChanged.addListener(onStorageChanged);
 }
 export {
@@ -104,7 +104,7 @@ async function buildMenus(tab) {
 			options = await config.getOptions();
 			options.profileName = config.DISABLED_PROFILE_NAME;
 		}
-		if (options.tabMenuEnabled) {
+		if (browser.menus && options.tabMenuEnabled) {
 			try {
 				await menus.create({
 					id: "temporary-id",
@@ -136,7 +136,7 @@ async function buildMenus(tab) {
 		if (options.browserActionMenuEnabled) {
 			createEntries("button", layout.button, state);
 		}
-		if (options.tabMenuEnabled) {
+		if (browser.menus && options.tabMenuEnabled) {
 			createEntries("tab", layout.tab, state);
 		}
 	}
@@ -321,10 +321,12 @@ async function getProfileOptions(profileName) {
 
 async function initialize() {
 	if (BROWSER_MENUS_API_SUPPORTED) {
-		createMenus();
+		// Register the click listener as the worker starts. Profiles and menu
+		// entries can finish loading after the browser delivers the first click.
+		createMenusPromise = Promise.resolve().then(() => buildMenus());
 		menus.onClicked.addListener(async (event, tab) => {
 			if (event.menuItemId == DEBUG_CONVERSATION_MENU) {
-				// Firefox requires the permission request to start in the actual menu click.
+				// Request clipboard access while the browser still recognizes the click.
 				let automaticCopy = false;
 				try {
 					automaticCopy = await browser.permissions.request({ permissions: ["clipboardWrite"] });
@@ -336,7 +338,7 @@ async function initialize() {
 					await business.saveTabs([tab], { conversationDebug: true, debugAutomaticCopy: automaticCopy, silent: false,
 						selected: false, optionallySelected: false, selectedElementsSelector: "", saveRawPage: false, autoClose: false });
 				} catch (error) {
-					await showDebugStartupError(tab, error, automaticCopy);
+					await business.showDebugStartupError(tab, error, automaticCopy);
 				}
 				return;
 			}

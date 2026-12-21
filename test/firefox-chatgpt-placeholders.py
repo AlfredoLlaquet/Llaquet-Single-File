@@ -216,9 +216,8 @@ def main():
         with (common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver,
               common["start_browser"](downloads) as reader):
             driver.set_window_size(850, 982)
-            with reader.context("chrome"):
-                reader.execute_script("Services.io.offline = true")
-            extension_id = driver.install_web_extension(str(package), permanent=False).id
+            common["set_offline"](reader, True)
+            extension_id = common["install_extension"](driver, package).id
             url = f"https://chatgpt.com:{server.server_port}" + common["CHAT"]
             release = threading.Event()
 

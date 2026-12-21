@@ -1,5 +1,6 @@
 """Run with: python3 test/firefox-chatgpt.py <built Firefox extension.zip> [layout ...]
 
+For Chrome, run test/check-chrome.sh on a private X display.
 Requires OpenSSL, Selenium 4.54+, Firefox and geckodriver 0.37.1+. FIREFOX_BINARY
 and GECKODRIVER can select their executables. All fixture traffic is loopback-only.
 With no layouts selected, the harness runs every case. To exercise large conversations
@@ -129,6 +130,9 @@ def start_server(directory, fixture=FIXTURE, resources=None):
 
 
 def start_browser(downloads):
+    if os.environ.get("SINGLEFILE_TEST_BROWSER") == "chrome":
+        from chrome_session import start_chrome
+        return start_chrome(downloads)
     options = webdriver.FirefoxOptions()
     binary = os.environ.get("FIREFOX_BINARY") or shutil.which("firefox") or shutil.which("firefox-esr")
     if binary:
@@ -151,7 +155,35 @@ def start_browser(downloads):
     return webdriver.Firefox(service=service, options=options)
 
 
+def install_extension(driver, package):
+    if driver.name == "chrome":
+        from chrome_session import install_chrome_extension
+        return install_chrome_extension(driver, package)
+    return driver.install_web_extension(str(package), permanent=False)
+
+
+def set_offline(driver, value):
+    if driver.name == "chrome":
+        from chrome_session import set_chrome_offline
+        return set_chrome_offline(driver, value)
+    with driver.context("chrome"):
+        return driver.execute_script("const old = Services.io.offline; Services.io.offline = arguments[0]; return old", value)
+
+
+def open_options(driver, extension_id):
+    if driver.name == "chrome":
+        options = f"chrome-extension://{extension_id}/src/ui/pages/options.html"
+    else:
+        with driver.context("chrome"):
+            options = driver.execute_script(
+                'return WebExtensionPolicy.getByID(arguments[0]).getURL("src/ui/pages/options.html")', extension_id)
+    driver.get(options)
+
+
 def click_toolbar(driver, extension_id):
+    if driver.name == "chrome":
+        from chrome_session import click_chrome_toolbar
+        return click_chrome_toolbar(driver, extension_id)
     # Pin and click the actual add-on toolbar button in this disposable Firefox profile.
     with driver.context("chrome"):
         driver.execute_script("""
@@ -169,8 +201,7 @@ def verify_attachments(driver, filename, origin, summary_warnings):
                 9: [landscape], 11: [landscape], 13: [(8, 8), (8, 8)], 15: [landscape], 16: [(12, 12)],
                 17: [landscape], 19: [landscape], 21: [landscape, (160, 240)]}
     window = driver.get_window_size()
-    with driver.context("chrome"):
-        previous = driver.execute_script("const old = Services.io.offline; Services.io.offline = true; return old")
+    previous = set_offline(driver, True)
     try:
         driver.get(filename.as_uri())
         notes = driver.execute_script("return [...document.querySelectorAll('footer[data-capture-warnings] li')].map(li => li.textContent)")
@@ -244,8 +275,7 @@ def verify_attachments(driver, filename, origin, summary_warnings):
         return list(range(1, len(rows) + 1))
     finally:
         driver.set_window_size(window["width"], window["height"])
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = arguments[0]", previous)
+        set_offline(driver, previous)
 
 
 def verify_lazy_visuals(driver, mode):
@@ -339,9 +369,7 @@ def verify_lazy_visuals(driver, mode):
 
 
 def verify_rich_media(driver, filename, mode, summary_warnings):
-    with driver.context("chrome"):
-        previous = driver.execute_script("return Services.io.offline")
-        driver.execute_script("Services.io.offline = true")
+    previous = set_offline(driver, True)
     try:
         driver.get(filename.as_uri())
         rows = driver.find_elements(By.CSS_SELECTOR, "article[data-message-author-role]")
@@ -402,8 +430,7 @@ def verify_rich_media(driver, filename, mode, summary_warnings):
                 assert not notes and not summary_warnings, (notes, summary_warnings)
         return rows
     finally:
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = arguments[0]", previous)
+        set_offline(driver, previous)
 
 
 def verify_archive(driver, filename, origin, count, mode, summary_warnings):
@@ -568,6 +595,9 @@ def click_context_command(driver, title, element):
 
 
 def press_save_shortcut(driver):
+    if driver.name == "chrome":
+        from chrome_session import press_chrome_shortcut
+        return press_chrome_shortcut(driver)
     # Firefox handles extension shortcuts in the browser window.
     with driver.context("chrome"):
         (ActionChains(driver).key_down(Keys.CONTROL).key_down(Keys.ALT)
@@ -641,8 +671,7 @@ def run_graphic_colors(driver, extension_id, origin, downloads):
     click_toolbar(driver, extension_id)
     archive = wait_for_file(driver, downloads, before, WebDriverWait(driver, 180), "graphic-colors")
     differences = []
-    with driver.context("chrome"):
-        driver.execute_script("Services.io.offline = true")
+    set_offline(driver, True)
     try:
         driver.get(archive.as_uri())
         assert driver.execute_script("return navigator.onLine === false")
@@ -685,8 +714,7 @@ def run_graphic_colors(driver, extension_id, origin, downloads):
         """, image), "The projected graphic must remain between its captions after resize"
         print("PASS graphic-colors: six graphics, 24 live/embedded/offline swatches, two captions and responsive reading order", flush=True)
     finally:
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = false")
+        set_offline(driver, False)
 
 
 def measure_bars(driver):
@@ -738,8 +766,7 @@ def run_bar_chart(driver, extension_id, origin, downloads):
     before = set(downloads.glob("*.html"))
     click_toolbar(driver, extension_id)
     archive = wait_for_file(driver, downloads, before, WebDriverWait(driver, 150), "bar-chart")
-    with driver.context("chrome"):
-        driver.execute_script("Services.io.offline = true")
+    set_offline(driver, True)
     try:
         driver.get(archive.as_uri())
         assert not driver.execute_script("return navigator.onLine")
@@ -754,8 +781,7 @@ def run_bar_chart(driver, extension_id, origin, downloads):
             assert driver.execute_script("const p = document.querySelector('#prose'); return p.clientHeight >= p.scrollHeight")
         print("PASS bar-chart: bar heights, relative lengths, label widths and painted pixels at two window widths", flush=True)
     finally:
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = false")
+        set_offline(driver, False)
 
 
 def run_reply_images(driver, extension_id, origin, downloads, mode):
@@ -765,8 +791,7 @@ def run_reply_images(driver, extension_id, origin, downloads, mode):
     before = set(downloads.glob("*.html"))
     click_toolbar(driver, extension_id)
     archive = wait_for_file(driver, downloads, before, WebDriverWait(driver, 180), mode)
-    with driver.context("chrome"):
-        driver.execute_script("Services.io.offline = true")
+    set_offline(driver, True)
     try:
         driver.get(archive.as_uri())
         rows = driver.find_elements(By.CSS_SELECTOR, "article[data-message-author-role='assistant']")
@@ -801,8 +826,7 @@ def run_reply_images(driver, extension_id, origin, downloads, mode):
             assert not notes
             print("PASS reply-images: all 30 PNGs byte-identical, 120 offline color samples, captions and controls preserved", flush=True)
     finally:
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = false")
+        set_offline(driver, False)
 
 
 def run_renderer_content(driver, extension_id, origin, downloads, mode):
@@ -811,8 +835,7 @@ def run_renderer_content(driver, extension_id, origin, downloads, mode):
     before = set(downloads.glob("*.html"))
     click_toolbar(driver, extension_id)
     archive = wait_for_file(driver, downloads, before, WebDriverWait(driver, 720 if many else 240), mode)
-    with driver.context("chrome"):
-        driver.execute_script("Services.io.offline = true")
+    set_offline(driver, True)
     try:
         driver.get(archive.as_uri())
         rows = driver.find_elements(By.CSS_SELECTOR, "article[data-message-author-role]")
@@ -845,8 +868,7 @@ def run_renderer_content(driver, extension_id, origin, downloads, mode):
         assert not differences, "\n" + "\n".join(differences)
         print(f"PASS {mode}: checked {len(names)} graphic positions, embedded pixels and offline display", flush=True)
     finally:
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = false")
+        set_offline(driver, False)
 
 
 def run_standard_save(driver, extension_id, origin, downloads, mode):
@@ -874,6 +896,8 @@ def run_standard_save(driver, extension_id, origin, downloads, mode):
             click_context_command(driver, "Save frame", driver.find_element(By.TAG_NAME, "p"))
             driver.switch_to.default_content()
     filename = wait_for_file(driver, downloads, before, WebDriverWait(driver, 60), mode)
+    if driver.name == "chrome":
+        set_offline(driver, True)
     driver.get(filename.as_uri())
     text = driver.execute_script("return document.body.innerText.trim()")
     if mode == "ordinary":
@@ -964,6 +988,8 @@ def run_case(driver, extension_id, origin, downloads, mode):
             assert not driver.find_elements(By.CSS_SELECTOR, "singlefile-conversation-summary"), driver.execute_script('return document.querySelector("singlefile-conversation-summary").shadowRoot.querySelector("details").textContent')
             if mode == "lazy-visuals-30":
                 assert driver.execute_script("return document.documentElement.dataset.hydratedGraphics") == ",".join(map(str, range(1, 31)))
+        if driver.name == "chrome":
+            set_offline(driver, True)
         numbers = verify_archive(driver, filename, origin, count, mode, summary_warnings)
         summary = f" ({len(numbers)} archived in order, at most {peak} mounted)"
     print(f"PASS {mode}{summary} in {time.monotonic() - started:.1f}s", flush=True)
@@ -989,9 +1015,12 @@ def main():
         downloads = root / "downloads"
         downloads.mkdir()
         with start_server(root) as server, start_browser(downloads) as driver:
-            extension_id = driver.install_web_extension(str(package), permanent=False).id
-            print(f"Firefox {driver.capabilities['browserVersion']}, {package.name}", flush=True)
+            extension_id = install_extension(driver, package).id
+            print(f"{driver.name.title()} {driver.capabilities['browserVersion']}, {package.name}", flush=True)
             for mode in modes:
+                if driver.name == "chrome":
+                    print(f"Checking {mode} in Chrome", flush=True)
+                    set_offline(driver, False)
                 run_case(driver, extension_id, f"https://chatgpt.com:{server.server_port}", downloads, mode)
 
 

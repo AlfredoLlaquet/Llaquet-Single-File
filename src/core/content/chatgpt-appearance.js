@@ -3,6 +3,7 @@
 /* global URL */
 
 import { awaitingImageAddress, copyUserAttachments, stageImage, stageImageNotice } from "./chatgpt-attachments.js";
+import { browserName } from "./chatgpt-browser.js";
 import { codeBlockStyle, fontFamilies } from "./chatgpt-code-blocks.js";
 import { CONTROL, controlKind, isActionArea, isEmptyReferenceIcon, isPromptLink, isReferenceButton, isReferenceIcon, isReplyLink, restorePromptLabel, staticControl } from "./chatgpt-controls.js";
 import { generatedImageStatus, REPLY_IMAGE_COMPONENT, REPLY_IMAGE_COVER } from "./chatgpt-generated-images.js";
@@ -652,7 +653,7 @@ function copyNode(source, context, insideMath = false, insideCitation = false, i
 			return image;
 		} catch (error) {
 			if (context.mediaError) {
-				images.push(context.mediaError("Firefox could not copy a canvas drawing.", source.outerHTML, error));
+				images.push(context.mediaError(browserName + " could not copy a canvas drawing.", source.outerHTML, error));
 			}
 		}
 	}

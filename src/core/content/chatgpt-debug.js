@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Llaquetian Get Single File, 2026-12-14.
 
+import { browserName } from "./chatgpt-browser.js";
+
 // HTML omits the documents inside frames and the contents of shadow roots.
-// Keep their locations and explicitly record frames that Firefox cannot read.
+// Keep their locations and explicitly record frames that the browser cannot read.
 function documentHTML(doc) {
 	const doctype = doc.doctype ? new doc.defaultView.XMLSerializer().serializeToString(doc.doctype) + "\n" : "";
 	return doctype + doc.documentElement.outerHTML;
@@ -39,7 +41,7 @@ function additionalDocuments(root, location, sections) {
 					sections.push(documentHTML(frame));
 					additionalDocuments(frame, name, sections);
 				} else {
-					sections.push("Firefox did not expose a document for this frame.");
+					sections.push(browserName + " did not expose a document for this frame.");
 				}
 			} catch (error) {
 				sections.push(String(error));
@@ -88,7 +90,7 @@ function artworkState(node) {
 				item.source = element.getAttribute("src");
 				try {
 					const frame = element.contentDocument;
-					item.frame = frame ? { ready: frame.readyState, artwork: artworkState(frame.documentElement) } : "Firefox could not read the frame.";
+					item.frame = frame ? { ready: frame.readyState, artwork: artworkState(frame.documentElement) } : browserName + " could not read the frame.";
 				} catch (error) {
 					item.frame = String(error);
 				}

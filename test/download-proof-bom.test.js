@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import test from "node:test";
+import { URL } from "node:url";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
@@ -41,37 +43,89 @@ globalThis.Blob = class {
 		blobs.push(parts.join(""));
 	}
 };
-globalThis.URL.createObjectURL = () => "blob:test";
-globalThis.URL.revokeObjectURL = () => { };
-
-const download = await import("../src/core/common/download.js");
+URL.createObjectURL = () => "blob:test";
+URL.revokeObjectURL = () => { };
 
 function sha256(text) {
 	return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-async function save(options) {
-	sentMessages.length = 0;
-	blobs.length = 0;
-	await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html", hash: sha256(CONTENT) }, { backgroundSave: true, addProof: true, ...options });
-	return { hash: sentMessages.find(message => message.method == "downloads.end").hash, content: blobs[0] };
+await test("Firefox", t => checkBuild(t, "Firefox", new URL("../", import.meta.url)));
+const chrome = new URL("../.staging/chrome/", import.meta.url);
+if (existsSync(chrome)) {
+	await test("Chrome", t => checkBuild(t, "Chrome", chrome));
 }
 
-test("the proof of a page saved with a BOM is the hash of the file with its BOM", async () => {
-	const { hash, content } = await save({ includeBOM: true });
-	assert.equal(content, BOM + CONTENT, "the test does not save the content with a BOM");
-	assert.equal(hash, sha256(BOM + CONTENT));
-	assert.notEqual(hash, sha256(CONTENT));
-});
+async function checkBuild(t, name, root) {
+	globalThis.browser.runtime.getURL = () => name == "Chrome" ? "chrome-extension://test/" : "moz-extension://test/";
+	const download = await import(new URL("src/core/common/download.js", root));
 
-test("control: without a BOM the hash is the one the page came with", async () => {
-	const { hash, content } = await save({ includeBOM: false });
-	assert.equal(content, CONTENT);
-	assert.equal(hash, sha256(CONTENT));
-});
+	async function save(options, onTransferFailure) {
+		sentMessages.length = 0;
+		blobs.length = 0;
+		await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html", hash: sha256(CONTENT) }, { backgroundSave: true, addProof: true, ...options }, onTransferFailure);
+		return { hash: sentMessages.find(message => message.method == "downloads.end").hash, content: blobs[0] };
+	}
 
-test("control: a page without a hash gets none", async () => {
-	sentMessages.length = 0;
-	await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html" }, { backgroundSave: true, includeBOM: true });
-	assert.equal(sentMessages.find(message => message.method == "downloads.end").hash, undefined);
-});
+	await t.test("the proof of a page saved with a BOM is the hash of the file with its BOM", async () => {
+		const { hash, content } = await save({ includeBOM: true });
+		assert.equal(content, BOM + CONTENT, "the test does not save the content with a BOM");
+		assert.equal(hash, sha256(BOM + CONTENT));
+		assert.notEqual(hash, sha256(CONTENT));
+	});
+
+	await t.test("control: without a BOM the hash is the one the page came with", async () => {
+		const { hash, content } = await save({ includeBOM: false });
+		assert.equal(content, CONTENT);
+		assert.equal(hash, sha256(CONTENT));
+	});
+
+	await t.test("control: a page without a hash gets none", async () => {
+		sentMessages.length = 0;
+		await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html" }, { backgroundSave: true, includeBOM: true });
+		assert.equal(sentMessages.find(message => message.method == "downloads.end").hash, undefined);
+	});
+
+	await t.test("the download keeps the proof settings and debug flag when the first transfer fails", async () => {
+		let retries = 0;
+		const sendMessage = globalThis.browser.runtime.sendMessage;
+		globalThis.browser.runtime.sendMessage = async message => {
+			await sendMessage(message);
+			return { error: !!message.blobURL };
+		};
+		try {
+			const settings = { conversationDebug: true, proofMethod: "woleet", proofCalendarUrls: ["https://calendar.test"] };
+			await save(settings, () => retries++);
+			assert.equal(retries, 1);
+			const [first, retry, end] = sentMessages;
+			assert.equal(first.blobURL, "blob:test");
+			assert.equal("blob" in first, name == "Firefox");
+			assert.equal(retry.content, CONTENT);
+			assert.ok(!retry.blobURL && !retry.blob);
+			assert.equal(end.method, "downloads.end");
+			for (const message of [first, retry, end]) {
+				assert.equal(message.conversationDebug, true);
+				assert.equal(message.proofMethod, settings.proofMethod);
+				assert.deepEqual(message.proofCalendarUrls, settings.proofCalendarUrls);
+			}
+		} finally {
+			globalThis.browser.runtime.sendMessage = sendMessage;
+		}
+	});
+
+	await t.test("a compressed retry keeps diagnostics active through the last message", async () => {
+		const sendMessage = globalThis.browser.runtime.sendMessage;
+		globalThis.browser.runtime.sendMessage = async message => {
+			await sendMessage(message);
+			return { error: !!message.blobURL };
+		};
+		try {
+			await save({ conversationDebug: true, compressContent: true });
+			assert.ok(sentMessages.some(message => message.data?.length));
+			assert.equal(sentMessages.at(-1).method, "downloads.end");
+			assert.ok(sentMessages.every(message => message.conversationDebug));
+		} finally {
+			globalThis.browser.runtime.sendMessage = sendMessage;
+		}
+	});
+}

@@ -94,8 +94,8 @@ def capture(package, root, downloads, messages):
     fixture = root / "conversation.html"
     fixture.write_text(HTML.replace("MESSAGES", json.dumps(messages)), encoding="utf-8")
     with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver:
-        extension = driver.install_web_extension(str(package), permanent=False)
-        print(f"Firefox {driver.capabilities['browserVersion']}, {package.name}", flush=True)
+        extension = common["install_extension"](driver, package)
+        print(f"{driver.name.title()} {driver.capabilities['browserVersion']}, {package.name}", flush=True)
         driver.get(f"https://chatgpt.com:{server.server_port}" + common["CHAT"])
         start = driver.execute_script("return viewport.scrollTop")
         assert start > 0
@@ -113,8 +113,7 @@ def capture(package, root, downloads, messages):
 
 def verify(filename, downloads, messages, peak, notes):
     with common["start_browser"](downloads) as reader:
-        with reader.context("chrome"):
-            reader.execute_script("Services.io.offline = true")
+        common["set_offline"](reader, True)
         reader.get(filename.as_uri())
         rows, warnings = reader.execute_script("""
             const rows = Array.from(document.querySelectorAll("article[data-message-author-role]"), article => {
@@ -138,7 +137,7 @@ def verify(filename, downloads, messages, peak, notes):
             assert previous_top is None or row[7] > previous_top, row
             previous_top = row[7]
         print(f"PASS {len(rows)} messages exactly once in order, at most {peak} mounted. "
-              "Firefox preserved identical prompts, text formatting and the reading position without warnings.")
+              f"{reader.name.title()} preserved identical prompts, text formatting and the reading position without warnings.")
 
 
 # The first sweep sees a missing connection or two different orders for
@@ -197,7 +196,7 @@ def verify_review(package, root, downloads, scenario, warning):
     fixture.write_text(REVIEW_HTML, encoding="utf-8")
     before = set(downloads.glob("*.html"))
     with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver:
-        extension = driver.install_web_extension(str(package), permanent=False)
+        extension = common["install_extension"](driver, package)
         driver.get(f"https://chatgpt.com:{server.server_port}" + common["CHAT"] + "?case=" + scenario)
         common["click_toolbar"](driver, extension.id)
         wait = WebDriverWait(driver, 90)
@@ -212,8 +211,7 @@ def verify_review(package, root, downloads, scenario, warning):
         position_count = len(set(reviews))
         assert position_count >= (2 if scenario.startswith("conflict") else 1), (scenario, reviews)
 
-        with driver.context("chrome"):
-            driver.execute_script("Services.io.offline = true")
+        common["set_offline"](driver, True)
         driver.get(filename.as_uri())
         rows, warnings = driver.execute_script("""
             return [Array.from(document.querySelectorAll("article"), item => [item.dataset.messageId, item.innerText.trim()]),
@@ -231,7 +229,7 @@ def verify_review(package, root, downloads, scenario, warning):
         assert rows == expected, (scenario, rows)
         places = "position" if position_count == 1 else "positions"
         outcome = "with one warning" if warnings else "without warnings"
-        print(f"PASS {scenario}. Firefox revisited {position_count} {places} "
+        print(f"PASS {scenario}. {driver.name.title()} revisited {position_count} {places} "
               f"and saved all eight messages {outcome}.", flush=True)
 
 

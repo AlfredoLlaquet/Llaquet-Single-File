@@ -1,37 +1,36 @@
 /*
  * Copyright 2010-2020 Gildas Lormeau
  * contact : gildas.lormeau <at> gmail.com
- * 
- * This file is part of SingleFile.
  *
- *   The code in this file is free software: you can redistribute it and/or 
- *   modify it under the terms of the GNU Affero General Public License 
+ * This file is part of SingleFile.
+ * Modified for Llaquetian Get Single File on December 21, 2026.
+ *
+ *   The code in this file is free software: you can redistribute it and/or
+ *   modify it under the terms of the GNU Affero General Public License
  *   (GNU AGPL) as published by the Free Software Foundation, either version 3
  *   of the License, or (at your option) any later version.
- * 
- *   The code in this file is distributed in the hope that it will be useful, 
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of 
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero 
+ *
+ *   The code in this file is distributed in the hope that it will be useful,
+ *   but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero
  *   General Public License for more details.
  *
- *   As additional permission under GNU AGPL version 3 section 7, you may 
- *   distribute UNMODIFIED VERSIONS OF THIS file without the copy of the GNU 
- *   AGPL normally required by section 4, provided you include this license 
- *   notice and a URL through which recipients can access the Corresponding 
+ *   As additional permission under GNU AGPL version 3 section 7, you may
+ *   distribute UNMODIFIED VERSIONS OF THIS file without the copy of the GNU
+ *   AGPL normally required by section 4, provided you include this license
+ *   notice and a URL through which recipients can access the Corresponding
  *   Source.
  */
 
 /* global browser */
 
-import { showDebugStartupError } from "./../../ui/bg/chatgpt-debug-start.js";
+import { configureCapture, injectScript, isPDFDocument, prepareConversation, showDebugStartupError } from "./capture-scripts.js";
 import { canCaptureConversation } from "../content/chatgpt-page.js";
 import * as config from "./config.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
 import * as editor from "./editor.js";
 import * as archiveStore from "./archive-store.js";
-import * as requests from "./requests.js";
 import * as ui from "./../../ui/bg/index.js";
-import { injectScript } from "./../../index.js";
 
 const ERROR_CONNECTION_ERROR_CHROMIUM = "Could not establish connection. Receiving end does not exist.";
 const ERROR_CONNECTION_LOST_CHROMIUM = "The message port closed before a response was received.";
@@ -47,7 +46,6 @@ const ARCHIVE_PASSWORD_ERROR = "Saving tabs in one archive is not supported with
 const NO_TAB_GROUP_ERROR = "The tab is not in a tab group.";
 const NO_GROUP_ID = -1;
 const TAB_UNLOADED_STATUS = "unloaded";
-const PDF_CONTENT_TYPE = "application/pdf";
 const ARCHIVE_PRIVATE_TAB_ERROR = "The tabs of a private window cannot be added to the archive in progress.";
 const ARCHIVE_POSITION_FACTOR = 1000;
 const PAUSED_TASKS_STORAGE_KEY = "pausedTasks";
@@ -92,14 +90,10 @@ const ARCHIVE_PAGE_OPTIONS = {
 	archiveTask: true
 };
 
-const extensionScriptFiles = [
-	"lib/single-file-extension.js"
-];
-
 const tasks = [];
-let currentTaskId = 1, maxParallelWorkers, processInForeground, onArchiveEnd, paused = false, endedTasksCount = 0, tasksStored = false, tasksStorePending = false;
+let maxParallelWorkers, processInForeground, onArchiveEnd, paused = false, endedTasksCount = 0, tasksStored = false, tasksStorePending = false;
 const tasksRestored = restoreTasks();
-ui.init({ isSavingTab, saveTabs, saveTabGroup, saveTabsInArchive, saveTabGroupInArchive, addTabsToArchive, addTabGroupToArchive, addUrlsToArchive, saveUrls, cancelTab, openEditor, saveSelectedLinks, batchSaveUrls });
+ui.init({ showDebugStartupError, isSavingTab, saveTabs, saveTabGroup, saveTabsInArchive, saveTabGroupInArchive, addTabsToArchive, addTabGroupToArchive, addUrlsToArchive, saveUrls, cancelTab, openEditor, saveSelectedLinks, batchSaveUrls });
 
 export {
 	saveTabs,
@@ -130,7 +124,7 @@ export {
 };
 
 async function saveSelectedLinks(tab) {
-	const tabOptions = { extensionScriptFiles, tabId: tab.id, tabIndex: tab.index };
+	const tabOptions = configureCapture({ tabId: tab.id, tabIndex: tab.index });
 	let scriptsInjected;
 	try {
 		scriptsInjected = await injectScript(tab.id, tabOptions);
@@ -177,10 +171,7 @@ async function saveUrls(urls, options = {}, profileName, archive) {
 			}
 			tabOptions.autoClose = true;
 			tabOptions.originalUrl = url;
-			tabOptions.extensionScriptFiles = extensionScriptFiles;
-			if (tabOptions.passReferrerOnError) {
-				requests.enableReferrerOnError();
-			}
+			configureCapture(tabOptions);
 			return {
 				tab: { url },
 				status: TASK_PENDING_STATE,
@@ -279,7 +270,7 @@ async function testArchivePassword(tabs, options) {
 async function displayArchiveError(tabs, message) {
 	const tab = tabs.find(tab => tab.active) || tabs[0];
 	try {
-		await injectScript(tab.id, { extensionScriptFiles, tabId: tab.id, tabIndex: tab.index });
+		await injectScript(tab.id, configureCapture({ tabId: tab.id, tabIndex: tab.index }));
 		// eslint-disable-next-line no-unused-vars
 	} catch (error) {
 		// ignored
@@ -300,11 +291,6 @@ function addArchivePage(taskId, page) {
 		}
 		return true;
 	}
-}
-
-async function isPDFDocument(tabId) {
-	const results = await browser.tabs.executeScript(tabId, { code: "document.contentType" });
-	return Boolean(results) && results[0] == PDF_CONTENT_TYPE;
 }
 
 function addArchiveFailure(archive, archiveIndex, { url, title }) {
@@ -353,10 +339,7 @@ async function saveTabs(tabs, options = {}, archive) {
 			}
 			tabOptions.tabId = tabId;
 			tabOptions.tabIndex = tab.index;
-			tabOptions.extensionScriptFiles = extensionScriptFiles;
-			if (tabOptions.passReferrerOnError) {
-				requests.enableReferrerOnError();
-			}
+			configureCapture(tabOptions);
 			const tabData = {
 				id: tab.id,
 				index: tab.index,
@@ -377,10 +360,8 @@ async function saveTabs(tabs, options = {}, archive) {
 				let preparation;
 				if (tab.active && !tab.discarded && !archive && !tabOptions.silent && !tabOptions.conversationDebug &&
 					canCaptureConversation(tabOptions, tab.url)) {
-					// Tabs opened before the extension was installed can lack the bootstrap.
-					preparation = await browser.tabs.sendMessage(tabId, {
-						method: "content.prepareConversation", optionallySelected: tabOptions.optionallySelected
-					}, { frameId: 0 }).catch(() => undefined);
+					// The capture script can still show the panel if preparation fails.
+					preparation = await prepareConversation(tabId, tabOptions).catch(() => undefined);
 					if (preparation?.busy) {
 						return;
 					}
@@ -422,7 +403,7 @@ async function saveTabs(tabs, options = {}, archive) {
 				} else {
 					dismissPreparation(tabId, preparation?.id);
 					if (options.conversationDebug) {
-						throw new Error("Firefox could not start the capture script in the conversation tab.");
+						throw new Error("The extension could not start the capture script in the conversation tab.");
 					}
 					ui.onForbiddenDomain(tab);
 					addArchiveFailure(archive, indexTab, tab);
@@ -480,9 +461,9 @@ async function captureTab(tab, options = {}) {
 		saveToS3: false,
 		sharePage: false,
 		tabId,
-		tabIndex: tab.index,
-		extensionScriptFiles
+		tabIndex: tab.index
 	});
+	configureCapture(tabOptions);
 	await initMaxParallelWorkers();
 	let scriptsInjected;
 	try {
@@ -518,7 +499,8 @@ function addTask(info) {
 		endedTasksCount = 0;
 	}
 	const taskInfo = {
-		id: currentTaskId,
+		// A delayed download from an earlier Chrome worker must never end a new save.
+		id: globalThis.crypto.randomUUID(),
 		status: info.status,
 		tab: info.tab,
 		options: info.options,
@@ -556,7 +538,6 @@ function addTask(info) {
 		}
 	};
 	tasks.push(taskInfo);
-	currentTaskId++;
 	return taskInfo;
 }
 

@@ -24,13 +24,21 @@
 /* global browser, document, innerWidth, innerHeight */
 
 import "./../../lib/single-file/fetch/content/content-fetch.js";
-import { visualizationRevealing } from "./chatgpt-visualizations.js";
+import { conversationFrameId, isConversationFrame, visualizationRevealing } from "./chatgpt-visualizations.js";
 
 let renderer, reading;
 browser.runtime.onMessage.addListener(message => {
+	// Chrome sends a request to all frames in the sending tab. Only the
+	// addressed frame may respond. Firefox already delivers to one frame.
+	if (message.framePath && !isConversationFrame(message.framePath, globalThis)) {
+		return;
+	}
 	if (message.method == "content.readConversationRenderer") {
 		renderer ??= import(browser.runtime.getURL("lib/single-file-chatgpt-renderer.js"));
-		reading ??= renderer.then(module => module.readRenderer(message.waitForOpacity)).finally(() => { reading = undefined; });
+		// If a sandbox refuses the import, answer immediately so the tab
+		// can supply a screenshot before the drawing scrolls out of view.
+		reading ??= renderer.then(module => module.readRenderer(message.waitForOpacity))
+			.catch(() => ({})).finally(() => { reading = undefined; });
 		return reading;
 	}
 	if (message.method == "content.getConversationGraphicPaint") {
@@ -44,7 +52,10 @@ browser.runtime.onMessage.addListener(message => {
 				if (Math.min(rect.right, innerWidth) - Math.max(0, rect.left) >= innerWidth / 2 &&
 					Math.min(rect.bottom, innerHeight) - Math.max(0, rect.top) >= innerHeight / 2 &&
 					frame.checkVisibility({ visibilityProperty: true })) {
-					frames.push(browser.runtime.getFrameId(frame));
+					const child = conversationFrameId(frame);
+					if (child) {
+						frames.push(child);
+					}
 				}
 			}
 		}

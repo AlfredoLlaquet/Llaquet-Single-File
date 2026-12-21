@@ -304,7 +304,7 @@ def check(package, theme):
         fixture.write_text(conversation(theme), encoding="utf-8")
         with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver:
             driver.set_window_size(WIDTHS[0], 900)
-            extension = driver.install_web_extension(str(package), permanent=False)
+            extension = common["install_extension"](driver, package)
             driver.get(f"https://chatgpt.com:{server.server_port}" + common["CHAT"])
             for width in reversed(WIDTHS):
                 driver.set_window_size(width, 900)
@@ -319,8 +319,7 @@ def check(package, theme):
             skip.click()
             saved = common["wait_for_file"](driver, downloads, set(), wait, "picture layout")
         with common["start_browser"](downloads) as reader:
-            with reader.context("chrome"):
-                reader.execute_script("Services.io.offline = true")
+            common["set_offline"](reader, True)
             reader.get(saved.as_uri())
             for width in WIDTHS:
                 reader.set_window_size(width, 900)

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only for a graphic identified by the conversation collector. Drawing
 // from its own document excludes the host's preview veil and placeholder.
-/* global browser, document, innerWidth, innerHeight */
+/* global document, innerWidth, innerHeight */
 import { createContext, destroyContext, domToCanvas } from "modern-screenshot";
 import { isReferenceIcon } from "./chatgpt-controls.js";
-import { drawingKind, isSvgIcon, svgHasDrawing, visualizationRevealing } from "./chatgpt-visualizations.js";
+import { conversationFrameId, drawingKind, isSvgIcon, svgHasDrawing, visualizationRevealing } from "./chatgpt-visualizations.js";
 
 function visible(node) {
 	return node.getClientRects().length && node.checkVisibility({ visibilityProperty: true, opacityProperty: true });
@@ -68,13 +68,13 @@ export async function readRenderer(waitForOpacity) {
 	}
 	const frames = Array.from(body.querySelectorAll("iframe")).filter(visible);
 	if (frames.length == 1 && coversFrame(frames[0]) && (previews.length == 1 || !body.innerText.trim() && !body.querySelector("img,svg,canvas,video"))) {
-		return { child: browser.runtime.getFrameId(frames[0]) };
+		return { child: conversationFrameId(frames[0]) };
 	}
 	if (frames.length || innerWidth * innerHeight > 24 * 1024 * 1024 || body.querySelector("video,object,embed")) {
 		return { kind }; // Use the visible tab for composite or unsupported surfaces.
 	}
 	if (kind == "icon") {
-		return { kind }; // Copy only what Firefox already displays. Never fetch an icon to prepare a still.
+		return { kind }; // Copy only what the browser already displays. Never fetch an icon to prepare a still.
 	}
 	if (document.fonts?.status == "loading" || !hasArtwork(body) ||
 		Array.from(body.querySelectorAll("img")).some(img => visible(img) && !img.complete && !isReferenceIcon(img) && !isSvgIcon(img)) ||

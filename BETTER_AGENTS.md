@@ -2,7 +2,7 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Llaquetian Get Single File maintenance guide
 
-Alfredo Llaquet-Alsina's Firefox fork of Gildas Lormeau's SingleFile saves a conversation from the ChatGPT web interface as one readable HTML document. Installation and use are covered in [the README](README.md). Packaging is covered in [the build guide](README-BUILD.md).
+Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile saves a conversation from the ChatGPT web interface as one readable HTML document. Installation and use are covered in [the README](README.md). Packaging is covered in [the build guide](README-BUILD.md).
 
 - [Working directives](#working-directives)
 - [Capture architecture](#capture-architecture)
@@ -14,7 +14,7 @@ Alfredo Llaquet-Alsina's Firefox fork of Gildas Lormeau's SingleFile saves a con
 
 Version 1.48.0.2 adds a local Chrome installation alongside Firefox. The two verified SingleFile 1.48.0 commits are in `upstream-revisions.json`. Both repositories use the same release tag for different commits. Keep the existing Firefox paths and place only Chrome differences under `chrome/`. Build both packages with one copy of the conversation collector. Keep both services removed, preserve separate extension identities, and retain every existing Firefox test. Chrome uses Ctrl+Shift+E.
 
-The first checkpoint records the upstream versions and manifests. The Chrome background, conversation integration, tests, build, documentation and synchronization procedure are in progress. Prepare the Debian 13 QEMU desktop from the verified agenttools catalog. Complete the integration before running the manual release checks on GitHub. Verify the downloads and record the results here before promotion. No Mozilla submission is authorized.
+The Chrome build, shared source, tests and instructions are ready for release checks. First Debian 13 QEMU check with Chrome for Testing 159.0.8154.112 saved 24 messages in order, at most six mounted at once, then reopened the result offline. Attachments and the Ctrl+Shift+E command also passed. All 171 Node checks and ESLint passed in the assembled build. Run the manual release checks on GitHub, inspect every browser job, compare the three downloads with the build checksums and verify the links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 
@@ -26,9 +26,9 @@ Design and implement for performance, reliability and robustness. Replace an exi
 
 - Alfredo and ChatGPT maintain this fork. Follow Alfredo’s current directions when they supersede earlier decisions. Use a single agent unless Alfredo requests otherwise. Write code that ChatGPT agents can navigate, recognize and safely change with little surrounding context. Keep responsibilities modular and names explicit. Avoid unnecessary complexity, abstraction, fragmentation and duplication.
 - Write in plain American English throughout the code, interface and documentation. Name the person or program performing each action. Identify the file, picture or control a reader needs before referring to it.
-- When synchronizing, merge the tag GitHub identifies as SingleFile’s latest stable release. Retain both parents, reconcile the manifest and package versions, and regenerate the runtime from the merged source and lockfile. Compare each translation key against the common ancestor, including directories renamed upstream. Preserve both the proof settings and the fork’s diagnostic flag on the final download message.
+- When synchronizing, follow [the two-repository procedure](#synchronize-with-both-singlefile-repositories) below. Check GitHub’s latest stable release for each browser separately. Retain both parents, reconcile the manifest and package versions, and regenerate the runtime from the merged source and lockfile. Compare each translation key against the common ancestor, including directories renamed upstream. Preserve both the proof settings and the fork’s diagnostic flag on the final download message.
 - Use the Debian 13 QEMU desktop for checks after software changes and before integrating a proposed change. Follow [the build guide](README-BUILD.md) to reproduce them. For a release, use GitHub’s machines to build and check the packages. Start the release workflow manually. Do not trigger workflows on pushes, pull requests or publication. Keep the Mozilla submission workflow separate. Never run it without an explicit request from Alfredo.
-- When Alfredo authorizes publication, verify the release checks and both packages before fast-forwarding `main`. Check that the two branches match, then download both files through the public README and verify their checksums.
+- When Alfredo authorizes publication, verify the release checks and all three packages before fast-forwarding `main`. Check that the two branches match, then download all three files through the public README and verify their checksums.
 - Before a workflow or another long unattended operation, commit and push the changes with a brief note here recording completed work, unresolved issues, pending checks and how to resume. Add the run number and link here as soon as GitHub assigns them. Keep the tested sources unchanged. The coordinating AI fellow checks that everyone involved has saved their work.
 - Read this guide before editing. In the same change, update the affected file-map entries, explain any new behavior or convention, and record the reason, date and verification. Keep the one-sentence instruction in `AGENTS.md`, the opening paragraph of this guide and the attribution directly beneath the README title verbatim.
 - **Treat upstream projects as read-only.** Everyone working on this fork, including automated workflows, can read upstream documentation, source and tags. Never send upstream projects changes, issues, requests, messages, comments, reviews or support inquiries. Check the destination of every push and issue, and the base repository of every pull request. Keep them in Alfredo’s `AlfredoLlaquet/Llaquetian-Get-Single-File` fork.
@@ -49,9 +49,25 @@ Design and implement for performance, reliability and robustness. Replace an exi
 - Keep visible controls in and beside messages, including their labels and icons. Disconnect them from their actions in the archive. A reference can be the entire prompt. Check the message separately from its action bar so a Copy button cannot conceal a missing reply. Keep ordinary links in replies usable. Keep the sidebar and unsent drafts out of the archive.
 - Keep responsibilities recognizable. Browser controls initiate a save, the background manages the job, the content script reads the tab, and SingleFile prepares the archive. Keep ChatGPT-specific selectors and traversal together. Prefer existing components and explicit names that a maintainer can trace from Firefox into the source.
 - Test new features and existing behavior exhaustively. For a capture change, reopen the downloaded HTML in Firefox and compare it with the original conversation, including messages that disappeared from the live document. Exercise full and partial saves, controls, side-by-side installation and relevant ordinary SingleFile commands. Record which build and browser each result covers.
-- Maintain extensive, detailed, well-structured documentation that people can navigate and read. Write the fork's `README.md` for general Firefox users. Explain its scope, installation, updating and use, then end it with **Nerd Section**, containing technical details. Put reproducible build instructions in the build guide and implementation rationale and verification here. Explain an unresolved limitation at the point where it affects the reader.
-- Give regular users one **Download for Firefox** link and one procedure for the task at hand. Installation and updates use the same ready-to-load ZIP. Keep checkout instructions and the corresponding source link in the **Nerd Section**. Publish both keyless ZIPs on `main` with the Firefox manifest version in their names and point the README at those versioned files. Refresh the two unversioned downloads from the same build for older links. [Build guide](README-BUILD.md#refresh-the-public-downloads).
+- Maintain extensive, detailed, well-structured documentation that people can navigate and read. Write the fork's `README.md` for people using either browser. Explain its scope, installation, updating and use, then end it with **Nerd Section**, containing technical details. Put reproducible build instructions in the build guide and implementation rationale and verification here. Explain an unresolved limitation at the point where it affects the reader.
+- Provide **Download for Chrome** and **Download for Firefox** links next to each browser’s installation instructions. Link the source ZIP from the **Nerd Section**. Keep the four-part version identical in both manifests. Publish versioned filenames and refresh the unversioned copies from the same build. [Build guide](README-BUILD.md#refresh-the-public-downloads).
 - Use the existing JavaScript conventions, including ES modules, tabs, double quotes and semicolons. Change source in `src/` and regenerate affected checked-in bundles with the production Rollup configuration. Keep third-party licenses and attributions with redistributed software.
+
+## Synchronize with both SingleFile repositories
+
+When Alfredo requests synchronization, check both projects. One may have a newer stable release while the other is already current. Record each tag and full commit separately in [upstream-revisions.json](upstream-revisions.json). Both projects have used the same tag name for different commits. Keep the original histories. Never push to either upstream repository.
+
+1. In a clean, full checkout of the working branch, run `python3 tools/sync-upstream.py`. The checker reads both latest stable releases, fetches tags into separate local names under `refs/singlefile/`, verifies ancestry and prints each changed file. A check alone leaves the working tree and branch untouched. Check release notes and unexpected tag changes before merging.
+2. For a Firefox update, run `python3 tools/sync-upstream.py --prepare firefox`. This starts an ordinary merge and leaves it open for review. Resolve conflicts in the shared source at the root. Reconcile Firefox changes with the Chrome files they affect. Record the new Firefox tag and commit, stage the resolutions and complete the merge before starting the Chrome update.
+3. For a Chrome update, run `python3 tools/sync-upstream.py --prepare chrome`. This starts a merge with the new Chrome commit as its second parent. The tool applies the three-way changes to the subset of the Chrome source tree kept in `chrome/`. It leaves the current root intact. Review every path printed under **Review separately**, including renamed paths, new scripts, translations, removed clients, tests and build inputs. Compare those changes with the Firefox merge. Apply any missing common fixes once in the shared tree. Put genuinely different Chrome behavior under `chrome/src/` at the matching path. Check for changes to the code extracted into the script adapters and the shared message collector. Regenerate bundled code from source. Never copy upstream binaries over the fork. Update the Chrome tag and commit, stage the results and finish the merge.
+4. Use `git status` and `git diff --cached` to check the review, including the revision record, before each merge commit. If uncertain about an unfinished merge, `git merge --abort` restores the clean checkout. Preserve both parent commits. Check each recorded revision with `git merge-base --is-ancestor` against the resulting branch. The first release attaches the pinned Chrome 1.48.0 history to the reviewed Chrome sources when it commits the verified packages.
+5. Keep the same fork version in both browser manifests. Update the npm package and lockfile, the Firefox upgrade reference in the manual release workflow, the licenses and the guides. Confirm that both upstream versions can use the locked capture engine. Review changes in dependencies even when the version numbers match. Keep the Firefox ID, distinct names and shortcuts, the diagnostic and proof settings, and the cleanup of retired services. Rebuild both browsers, run the [checks](README-BUILD.md) and review the offline files before publication. Leave the current download links intact until the replacement packages are verified for promotion.
+
+## Browser-specific work
+
+Firefox loads the manifest and bundles at the repository root. The Chrome build creates a new `.staging/chrome` directory, copies shared sources, excludes Firefox-only files and applies the differences in `chrome/src`. Both packages use identical compiled conversation, frame, bootstrap and rendering scripts. Keep the collection logic in one place. The browser adapters handle injection, frame addressing and image capture.
+
+The Chrome worker can go idle. The active tab owns the collected messages and pause state. During a save it sends the worker a message every 15 seconds, including while paused. A fresh task ID keeps a delayed download from finishing a later job. Chrome’s offscreen document handles in-memory URLs for archives and startup reports. The screenshot queue allows at most two starts per second and rejects pixels from a different tab or viewport. Direct frame reads remain the first choice.
 
 ## Capture architecture
 
@@ -195,6 +211,7 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-15 | The next picture could inherit the first picture’s report number when Firefox recognized the first as an icon. An interrupted save could also lose an icon Firefox had already displayed. | Keep the picture’s original number with its clock. Back up the pixels of a loaded small icon when the profile allows it. Always prefer the original data when available. |
 | 2026-12-20 | Merged [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) at `24f893720ab2499f3d734bb5ccd98cd1ba441437` into the fork at `a428911db2abb7d9c4ed0fe51b1b7ae7e5784c09` for version 1.48.0.1. | Use single-file-core 1.33.1 with modern-screenshot 4.7.0. Keep the Gecko ID, Ctrl+Alt+E, separate profiles, ChatGPT capture and debug controls. The new proof methods use the existing save destinations. Keep both retired services out of manual and automatic saves. |
 | 2026-12-20 | A browser check must exercise exactly the ZIP that readers receive. | Check that the source ZIP reproduces the Firefox package, pass both original ZIPs and their checksums to the Firefox jobs, then publish the same bytes. Move routine checks to `test/check-firefox.sh`. Reserve GitHub machines for manual release work. Remove automatic Mozilla publication. |
+| 2026-12-21 | Added Chrome without maintaining a second implementation of conversation collection. | Keep the browser-specific sources and manifests separate. Shared tests reopen both downloads offline. Use the revision record to update the two upstream projects independently. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
@@ -204,7 +221,7 @@ For changes predating the fork, the upstream commit above and its ancestors cont
 | --- | --- |
 | `npm ci` | Installs the dependency versions recorded in the lockfile. Use the Node version from the build guide. |
 | `npx eslint .`, then `npm test` | Checks JavaScript lint rules and runs the Node regression suite. |
-| `./build-extension.sh --keyless` | Regenerates the Firefox runtime and creates the unsigned add-on and corresponding source ZIPs without a publisher key. Review changes in `lib/` before committing a source change. |
+| `./build-extension.sh --keyless` | Regenerates the Firefox runtime and creates both extensions and the source ZIP without a publisher key. Review changes in `lib/` before committing a source change. |
 | `python3 test/firefox-chatgpt.py ./singlefile-extension-firefox.zip` | Uses Selenium, desktop Firefox, geckodriver and OpenSSL to exercise the packaged add-on against local conversation fixtures. Append `window-500 reverse-500` to run just the two 500-message cases. Set `FIREFOX_BINARY` and `GECKODRIVER` for installations outside the normal search path. |
 | `python3 test/firefox-chatgpt-order.py ./singlefile-extension-firefox.zip` | Reproduces grouped prompts in Firefox, checks every row in the reopened archive, and distinguishes recoverable and persistent ordering problems. |
 | `python3 test/firefox-chatgpt-history.py ./singlefile-extension-firefox.zip` | Tests the Retry control, older messages, misleading notices, progress and warnings using local pages in Firefox. |
@@ -526,14 +543,34 @@ Both public packages passed their ZIP integrity checks. Only the three updated d
 
 Paths are relative to the repository root. Each table lists tracked files by purpose. Grouped entries name every member and explain what distinguishes them. The map covers editable sources, compiled runtime files and the two public downloads. The build writes its working ZIPs at the repository root.
 
+### Chrome, shared adapters and synchronization
+
+| Files | Purpose |
+| --- | --- |
+| `upstream-revisions.json`, `tools/sync-upstream.py` | Identify both source commits, compare stable releases and prepare one local merge at a time. |
+| `chrome/manifest.json`, `chrome/assemble.mjs`, `chrome/rollup.config.js` | Declare Chrome permissions and commands, assemble the source tree and compile Chrome’s entry points. |
+| `src/core/bg/capture-scripts.js`, `chrome/src/core/bg/capture-scripts.js` | Start the shared collector with Firefox tab scripts or Chrome’s scripting API. |
+| `src/core/content/chatgpt-browser.js`, `src/core/bg/chatgpt-frames.js` | Identify the installed package, handle Developer Tools edits and visit embedded drawings in the original tab. |
+| `chrome/src/core/bg/chatgpt-graphics.js`, `tabs.js` | Queue and crop visible screenshots, track tab changes and route frame messages. |
+| `chrome/src/core/bg/index.js`, `config.js`, `downloads.js`, `proof.js`, `editor.js` | Route worker requests, migrate profiles, deliver downloads, handle proofs and open the editor. |
+| `chrome/src/core/bg/autosave.js`, `autosave-store.js`, `offscreen.js`, `offscreen-document.js` | Retain autosaves across worker restarts and use an invisible extension document to process pages, clipboard data and blobs. |
+| `chrome/src/core/bg/page-orphan-hack.js`, `sw-reload-hack.js` | Reconnect extension pages to the updated worker. |
+| `chrome/src/core/devtools/devtools.html`, `devtools.js`, `chrome/src/index.js` | Preserve edits made in Developer Tools and set up resource requests. |
+| `chrome/src/lib/single-file/background.js`, `browser-polyfill/chrome-browser-polyfill.js`, `fetch/bg/fetch.js` | Connect SingleFile to Chrome’s extension APIs and retrieve page resources. |
+| `chrome/src/ui/bg/ui-button.js`, `ui-editor.js`, `ui-help.js`, `ui-menus-editor.js`, `ui-options.js`, `ui-panel.js` | Handle Chrome’s toolbar, editor, help, menu layout, settings and side panel. |
+| `chrome/src/ui/content/content-ui-editor-web.js`, `chrome/src/ui/pages/editor.html`, `offscreen-document.html` | Run the editor and provide the worker’s hidden document. |
+| `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, shared code, command routing, diagnostics, screenshot limits, cropping and offscreen transfers. |
+| `test/check-chrome.sh`, `test/chrome_session.py`, `test/chrome-debug.py`, `test/chrome-fallback.py` | Drive the installed Chrome extension using the shared Firefox fixtures, inspect reports and reopen a tall captured drawing offline. |
+| `downloads/Llaquetian-Get-Single-File-Chrome-<version>.zip`, `downloads/Llaquetian-Get-Single-File-Chrome.zip` | Tested Chrome package and a copy at a stable address. |
+
 ### Project, build and GitHub files
 
 | File | Purpose |
 | --- | --- |
 | `AGENTS.md` | Entry point that directs each repository modification to this guide. |
 | `BETTER_AGENTS.md` | Working directives, architecture, decisions, verification and file inventory. |
-| `README.md` | General Firefox users' guide to installing and updating the fork and saving and reading conversations. The final **Nerd Section** explains technical details. |
-| `README-BUILD.md` | Build prerequisites, locked dependencies, package creation and publication of the two stable download files. |
+| `README.md` | Firefox and Chrome guide to installing and updating the fork and saving and reading conversations. The final **Nerd Section** explains technical details. |
+| `README-BUILD.md` | Build prerequisites, locked dependencies, package creation and publication of the three download files. |
 | `downloads/Llaquetian-Get-Single-File-Firefox-<version>.zip` | Ready-to-load keyless Firefox package served by the README’s **Download for Firefox** link. The filename matches the four-part Firefox manifest version. |
 | `downloads/Llaquetian-Get-Single-File-Source-<version>.zip` | Matching source, pinned capture engine, tests, build inputs and notices. Linked from the **Nerd Section**. |
 | `downloads/Llaquetian-Get-Single-File-Firefox.zip`, `downloads/Llaquetian-Get-Single-File-Source.zip` | Copies of the current versioned files for links issued before filenames included a version. |
@@ -548,7 +585,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `package.json` | Node module type, runtime and build dependencies, and npm scripts. |
 | `package-lock.json` | Exact versions and integrity records for the root npm dependency tree. |
 | `build.sh` | Runs the production Rollup configuration to write the checked-in browser bundles. |
-| `build-extension.sh` | Installs locked dependencies, builds the runtime, checks for removed integrations and packages the Firefox and corresponding source ZIPs. |
+| `build-extension.sh` | Installs locked dependencies, builds the runtime, checks for removed integrations and packages both browser ZIPs and their source ZIP. |
 | `rollup.config.js` | Lists production entries and outputs and applies bundling, minification and special handling for embedded ZIP code. |
 | `rollup.config.dev.js` | Defines the development build using a neighboring single-file-core checkout. |
 | `eslint.config.mjs` | JavaScript lint rules, code style and generated or vendored exclusions. |
@@ -558,7 +595,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `.github/FUNDING.yml` | Upstream funding links recognized by GitHub. |
 | `.github/ISSUE_TEMPLATE/bug_report.md` | GitHub template for reporting a reproducible defect. |
 | `.github/ISSUE_TEMPLATE/feature_request.md` | GitHub template for proposing a feature. |
-| `.github/workflows/ci.yml` | Builds a release on request. The Firefox jobs check the same two ZIPs by checksum and test the packaged add-on, including an upgrade with SingleFile installed. |
+| `.github/workflows/ci.yml` | Builds a release on request. Both browsers verify the same three ZIPs. After testing, the workflow commits downloads on the candidate branch only. |
 | `.github/workflows/publish.yml` | Checks credentials on request. Submits to Mozilla only if the operator explicitly turns off the dry run. |
 
 ### Firefox translations

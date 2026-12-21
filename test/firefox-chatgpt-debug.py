@@ -75,9 +75,7 @@ def report_state(report):
 
 
 def change_test_profile(driver, extension_id, settings):
-    with driver.context("chrome"):
-        options = driver.execute_script('return WebExtensionPolicy.getByID(arguments[0]).getURL("src/ui/pages/options.html")', extension_id)
-    driver.get(options)
+    common["open_options"](driver, extension_id)
     result = driver.execute_async_script("""
         const profile = arguments[0], done = arguments[arguments.length - 1];
         (async () => {

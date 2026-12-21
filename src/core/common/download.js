@@ -26,9 +26,11 @@
 import * as yabson from "./../../lib/yabson/yabson.js";
 import * as ui from "./../../ui/content/content-ui.js";
 import { getSharePageBar, setLabels } from "./../../ui/common/common-content-ui.js";
+import { isChrome } from "../content/chatgpt-browser.js";
 
 const singlefile = globalThis.singlefile;
-const MAX_CONTENT_SIZE = 16 * (1024 * 1024);
+// Chrome encodes a message as JSON. Leave room for escaped text and metadata.
+const MAX_CONTENT_SIZE = (isChrome ? 8 : 16) * 1024 * 1024;
 const PROOF_METHOD_OPENTIMESTAMPS = "opentimestamps";
 
 let EMBEDDED_IMAGE_BUTTON_MESSAGE, SHARE_PAGE_BUTTON_MESSAGE, SHARE_SELECTION_BUTTON_MESSAGE, ERROR_TITLE_MESSAGE, FILENAME_PROMPT_MESSAGE = "Save as";
@@ -58,6 +60,32 @@ export {
 };
 
 async function downloadPage(pageData, options, onTransferFailure) {
+	const pingInterval = setInterval(() => {
+		browser.runtime.sendMessage({ method: "ping" }).catch(() => { });
+	}, 15000);
+	try {
+		await savePage(pageData, options, onTransferFailure);
+	} finally {
+		clearInterval(pingInterval);
+	}
+}
+
+async function sendBlob(message, blob) {
+	// Firefox accepts a Blob in an extension message. Chrome's worker reads
+	// the temporary URL or asks the tab to send the same data in pieces.
+	const blobURL = URL.createObjectURL(blob);
+	try {
+		const request = { ...message, blobURL };
+		if (!isChrome) {
+			request.blob = blob;
+		}
+		return await browser.runtime.sendMessage(request);
+	} finally {
+		URL.revokeObjectURL(blobURL);
+	}
+}
+
+async function savePage(pageData, options, onTransferFailure) {
 	if (options.includeBOM && typeof pageData.content == "string") {
 		pageData.content = "\ufeff" + pageData.content;
 		if (pageData.hash) {
@@ -147,26 +175,17 @@ async function downloadPage(pageData, options, onTransferFailure) {
 		originalUrl: options.url,
 		title: pageData.title
 	};
-	const pingInterval = setInterval(() => {
-		browser.runtime.sendMessage({ method: "ping" }).then(() => { });
-	}, 15000);
 	if (options.compressContent) {
 		if ((!options.backgroundSave || options.saveToGitHub || options.saveWithCompanion || options.saveWithWebDAV || options.saveWithMCP || options.saveToRestFormApi || options.saveToS3) && options.confirmFilename && !options.openEditor) {
 			pageData.filename = ui.prompt(FILENAME_PROMPT_MESSAGE, pageData.filename);
 		}
 		if (pageData.filename) {
 			const blob = new Blob([await yabson.serialize(pageData)], { type: pageData.mimeType });
-			const blobURL = URL.createObjectURL(blob);
 			message.filename = pageData.filename;
-			message.blobURL = blobURL;
-			message.blob = blob;
-			const result = await browser.runtime.sendMessage(message);
-			URL.revokeObjectURL(blobURL);
+			const result = await sendBlob(message, blob);
 			if (result.error) {
 				await onTransferFailure?.();
 				message.embeddedImage = embeddedImage;
-				message.blobURL = null;
-				message.blob = null;
 				message.pageData = pageData;
 				const serializer = yabson.getSerializer(message);
 				for await (const chunk of serializer) {
@@ -201,15 +220,9 @@ async function downloadPage(pageData, options, onTransferFailure) {
 			if (filename) {
 				message.filename = pageData.filename = filename;
 				const blob = new Blob([pageData.content], { type: pageData.mimeType });
-				const blobURL = URL.createObjectURL(blob);
-				message.blobURL = blobURL;
-				message.blob = blob;
-				const result = await browser.runtime.sendMessage(message);
-				URL.revokeObjectURL(blobURL);
+				const result = await sendBlob(message, blob);
 				if (result.error) {
 					await onTransferFailure?.();
-					message.blobURL = null;
-					message.blob = null;
 					for (let blockIndex = 0; blockIndex * MAX_CONTENT_SIZE < pageData.content.length; blockIndex++) {
 						message.truncated = pageData.content.length > MAX_CONTENT_SIZE;
 						if (message.truncated) {
@@ -250,7 +263,6 @@ async function downloadPage(pageData, options, onTransferFailure) {
 			originalUrl: options.url
 		});
 	}
-	clearInterval(pingInterval);
 }
 
 async function downloadPageForeground(pageData, options) {
@@ -282,7 +294,7 @@ async function downloadPageForeground(pageData, options) {
 
 async function sharePage(pageData, options) {
 	sharePageBar = getSharePageBar();
-	const cancelled = await sharePageBar.display(options.selected);
+	const cancelled = isChrome && navigator.userActivation?.isActive ? false : await sharePageBar.display(options.selected);
 	if (!cancelled) {
 		const data = { files: [new File([pageData.content], pageData.filename, { type: pageData.mimeType })] };
 		try {

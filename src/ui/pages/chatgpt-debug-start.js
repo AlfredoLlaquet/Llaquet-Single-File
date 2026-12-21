@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* global browser, document, location, history, navigator, fetch, URL */
+/* global document, location, history, navigator, fetch, URL */
+import { browserName } from "../../core/content/chatgpt-browser.js";
+
+const tabs = (globalThis.browser || globalThis.chrome).tabs;
 const status = document.getElementById("status"), text = document.querySelector("textarea"), copy = document.getElementById("copy");
-document.getElementById("close").onclick = async () => browser.tabs.remove((await browser.tabs.getCurrent()).id);
+document.getElementById("close").onclick = async () => tabs.remove((await tabs.getCurrent()).id);
 copy.onclick = async () => {
 	try {
 		await navigator.clipboard.writeText(text.value);
 		status.textContent = "Report copied. You can paste it now.";
 	} catch {
 		text.select();
-		status.textContent = "Firefox could not copy the report. The text is selected for you to copy.";
+		status.textContent = browserName + " could not copy the report. The text is selected for you to copy.";
 	}
 };
 try {
@@ -16,9 +19,13 @@ try {
 	if (!source.startsWith("blob:" + location.origin + "/")) {
 		throw new Error("Missing report");
 	}
-	const data = await (await fetch(source)).json();
-	URL.revokeObjectURL(source);
 	history.replaceState(null, "", location.pathname);
+	let data;
+	try {
+		data = await (await fetch(source)).json();
+	} finally {
+		URL.revokeObjectURL(source);
+	}
 	text.value = data.report;
 	copy.disabled = false;
 	status.textContent = "Use Copy report to copy the details.";

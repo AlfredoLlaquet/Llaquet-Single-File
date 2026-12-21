@@ -3,6 +3,7 @@
  * contact : gildas.lormeau <at> gmail.com
  * 
  * This file is part of SingleFile.
+ * Modified on 2026-12-21 for Llaquetian Get Single File in Firefox and Chrome.
  *
  *   The code in this file is free software: you can redistribute it and/or 
  *   modify it under the terms of the GNU Affero General Public License 
@@ -23,17 +24,20 @@
 
 /* global browser, document, location, setTimeout, addEventListener, XMLHttpRequest, Node, DOMParser, Blob, URL, Image, OffscreenCanvas, CustomEvent, TextDecoder */
 
+import { isChrome, updatedResourcesForSave } from "./chatgpt-browser.js";
 import { isChatGPTConversation } from "./chatgpt-page.js";
 import { clearConversationSummary, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
 const MAX_CONTENT_SIZE = 32 * (1024 * 1024);
 const ARCHIVE_SCAN_LENGTH = 1024 * 1024;
+const UNLOAD_EVENT = isChrome ? "pagehide" : "unload";
 
 const singlefile = globalThis.singlefileBootstrap;
 const pendingResponses = new Map();
 
 let unloadListenerAdded, optionsAutoSave, tabId, tabIndex, incognito, autoSaveEnabled, autoSaveTimeout, autoSavingPage, pageAutoSaved, pageCapturedBeforeUnload, previousLocationHref, savedPageDetected, compressContent, extractDataFromPageTags, insertTextBody, insertMetaCSP;
 singlefile.pageInfo = {
+	updatedResources: isChrome ? {} : undefined,
 	visitDate: new Date()
 };
 browser.runtime.sendMessage({ method: "bootstrap.init" }).then(message => {
@@ -60,6 +64,7 @@ browser.runtime.onMessage.addListener(message => {
 		message.method == "content.maybeInit" ||
 		message.method == "content.init" ||
 		message.method == "content.openEditor" ||
+		(isChrome && message.method == "devtools.resourceCommitted") ||
 		message.method == "singlefile.fetchResponse") {
 		return onMessage(message);
 	}
@@ -129,7 +134,14 @@ function executeBootstrap(data) {
 
 async function onMessage(message) {
 	if (message.method == "content.prepareConversation") {
-		return prepareConversation(message.optionallySelected);
+		// Chrome waits for an explicit reply even when this tab has no chat
+		// or will save a selection without showing the conversation panel.
+		try {
+			return prepareConversation(message.optionallySelected) || {};
+		} catch {
+			// The full capture script can still open the panel after the page loads.
+			return {};
+		}
 	}
 	if (message.method == "content.dismissPreparation") {
 		if (singlefile.preparingConversation && singlefile.preparingConversation.id == message.id) {
@@ -160,20 +172,24 @@ async function onMessage(message) {
 		}
 		return {};
 	}
+	if (message.method == "devtools.resourceCommitted") {
+		singlefile.pageInfo.updatedResources[message.url] = { content: message.content, type: message.type, encoding: message.encoding };
+		return {};
+	}
 	if (message.method == "singlefile.fetchResponse") {
 		return await onFetchResponse(message);
 	}
 }
 
 // This script already runs in the tab. Keep the controls here until the main
-// capture script claims them, even when Firefox takes time to load that script.
+// capture script claims them, even when the browser takes time to load it.
 function prepareConversation(optionallySelected) {
 	if (singlefile.pageInfo.processing || singlefile.preparingConversation) {
 		return { busy: true };
 	}
 	if (optionallySelected) {
 		const selection = globalThis.getSelection();
-		if (!selection.isCollapsed || ["img", "video"].includes(selection.anchorNode?.localName)) {
+		if (selection && (!selection.isCollapsed || ["img", "video"].includes(selection.anchorNode?.localName))) {
 			return;
 		}
 	}
@@ -302,13 +318,13 @@ function refresh() {
 	if (autoSaveEnabled && optionsAutoSave && (optionsAutoSave.autoSaveUnload || optionsAutoSave.autoSaveLoadOrUnload || optionsAutoSave.autoSaveDiscard || optionsAutoSave.autoSaveRemove)) {
 		if (!unloadListenerAdded) {
 			globalThis.addEventListener("beforeunload", onBeforeUnload);
-			globalThis.addEventListener("unload", onUnload);
+			globalThis.addEventListener(UNLOAD_EVENT, onUnload);
 			document.addEventListener("visibilitychange", onVisibilityChange);
 			unloadListenerAdded = true;
 		}
 	} else {
 		globalThis.removeEventListener("beforeunload", onBeforeUnload);
-		globalThis.removeEventListener("unload", onUnload);
+		globalThis.removeEventListener(UNLOAD_EVENT, onUnload);
 		document.removeEventListener("visibilitychange", onVisibilityChange);
 		unloadListenerAdded = false;
 	}
@@ -391,6 +407,7 @@ function savePage(docData, frames, { autoSaveUnload, autoSaveDiscard, autoSaveRe
 		worklets: docData.worklets,
 		frames: frames,
 		url: location.href,
+		updatedResources: updatedResourcesForSave(singlefile.pageInfo),
 		incognito,
 		visitDate,
 		autoSaveUnload,

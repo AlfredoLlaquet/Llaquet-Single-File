@@ -22,8 +22,9 @@ case ${1:-all} in
         fi
         unzip -p "$package" lib/single-file-extension-background.js | grep WOLEET_API_KEY_PLACEHOLDER >/dev/null
         unzip -tq "$package"
+        unzip -tq singlefile-extension-chrome.zip
         unzip -tq singlefile-extension-source.zip
-        echo "Rebuilding the Firefox extension from the source ZIP"
+        echo "Rebuilding the Firefox and Chrome extensions from the source ZIP"
         comparison=$(mktemp -d)
         trap 'rm -rf "$comparison"' EXIT
         unzip -q singlefile-extension-source.zip -d "$comparison/source"
@@ -31,8 +32,11 @@ case ${1:-all} in
         unzip -q "$package" -d "$comparison/original"
         unzip -q "$comparison/source/$package" -d "$comparison/rebuilt"
         diff -qr "$comparison/original" "$comparison/rebuilt"
-        echo "The source ZIP reproduced every file in the Firefox ZIP."
-        sha256sum "$package" singlefile-extension-source.zip | tee SHA256SUMS
+        unzip -q singlefile-extension-chrome.zip -d "$comparison/chrome-original"
+        unzip -q "$comparison/source/singlefile-extension-chrome.zip" -d "$comparison/chrome-rebuilt"
+        diff -qr "$comparison/chrome-original" "$comparison/chrome-rebuilt"
+        echo "The source ZIP reproduced every file in both browser packages."
+        sha256sum "$package" singlefile-extension-chrome.zip singlefile-extension-source.zip | tee SHA256SUMS
         ;;
     conversations)
         CONVERSATION_GROUP="${2:-}" python3 test/firefox-chatgpt.py "$package"

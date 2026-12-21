@@ -325,9 +325,8 @@ def main():
         with (common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver,
               common["start_browser"](downloads) as reader):
             reader.set_window_size(1280, 960)
-            with reader.context("chrome"):
-                reader.execute_script("Services.io.offline = true")
-            extension_id = driver.install_web_extension(str(package), permanent=False).id
+            common["set_offline"](reader, True)
+            extension_id = common["install_extension"](driver, package).id
             url = f"https://chatgpt.com:{server.server_port}" + common["CHAT"]
             server.resources["/drawing"] = ("image/svg+xml", (
                 b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">'

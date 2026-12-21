@@ -4,6 +4,7 @@
  * 
  * This file is part of SingleFile.
  * Modified for Llaquetian Get Single File on 2026-12-01 to capture ChatGPT conversations.
+ * Updated on 2026-12-21 to share capture and diagnostics with the Chrome package.
  *
  *   The code in this file is free software: you can redistribute it and/or 
  *   modify it under the terms of the GNU Affero General Public License 
@@ -29,9 +30,11 @@ import { fetch, frameFetch } from "./../../lib/single-file/fetch/content/content
 import * as ui from "./../../ui/content/content-ui.js";
 import { onError, getOpenFileBar, openFile, setLabels } from "./../../ui/common/common-content-ui.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
+import { browserName, updatedResourcesForSave } from "./chatgpt-browser.js";
 import { collectChatGPTConversation, isChatGPTConversation } from "./chatgpt-conversation.js";
 import { canCaptureConversation } from "./chatgpt-page.js";
 import { createConversationDebug } from "./chatgpt-debug.js";
+import { conversationFrameId } from "./chatgpt-visualizations.js";
 import { clearConversationSummary, showConversationDebugStop, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
 const singlefile = globalThis.singlefile;
@@ -97,12 +100,12 @@ function observeArchiveFetch(fetchResource) {
 		try {
 			response = await fetchResource(...args);
 		} catch (error) {
-			await debug.stop("archive-resource", "Firefox could not read a resource for the offline archive.",
+			await debug.stop("archive-resource", browserName + " could not read a resource for the offline archive.",
 				{ details: { url, exception: String(error), stack: error.stack } });
 			throw error;
 		}
 		if (response.status >= 400) {
-			await debug.stop("archive-resource", "A resource server returned an error while Firefox was preparing the offline archive.",
+			await debug.stop("archive-resource", "A resource server returned an error while " + browserName + " was preparing the offline archive.",
 				{ details: { url, httpStatus: response.status } });
 		}
 		return response;
@@ -165,7 +168,7 @@ async function onMessage(message) {
 			const [errorMessage, ...stackLines] = String(message.error).split("\n");
 			const stack = stackLines.concat(message.stack || []).join("\n");
 			if (conversationDebug) {
-				await conversationDebug.error(Object.assign(new Error(errorMessage), { remoteStack: stack }), "Firefox reported a save error");
+				await conversationDebug.error(Object.assign(new Error(errorMessage), { remoteStack: stack }), browserName + " reported a save error");
 				if (conversationController?.signal.aborted) {
 					return {};
 				}
@@ -225,6 +228,7 @@ async function savePage(message) {
 		selectionFound = await ui.markSelection(options.optionallySelected);
 	}
 	if (!processing && (!bootstrap || !bootstrap.pageInfo.processing)) {
+		options.updatedResources = updatedResourcesForSave(bootstrap?.pageInfo);
 		options.visitDate = bootstrap ? bootstrap.pageInfo.visitDate : new Date();
 		if (options.optionallySelected && selectionFound) {
 			options.selected = true;
@@ -251,7 +255,7 @@ async function savePage(message) {
 			}
 			try {
 				if (conversationDebug && options.debugFrameError) {
-					await conversationDebug.stop("starting-frames", "Firefox could not start the capture script in every frame.", { details: options.debugFrameError });
+					await conversationDebug.stop("starting-frames", browserName + " could not start the capture script in every frame.", { details: options.debugFrameError });
 				}
 				const pageData = await processPage(options);
 				if (pageData) {
@@ -263,7 +267,7 @@ async function savePage(message) {
 						conversationDebug.phase = "Saving the completed HTML file";
 					}
 					await download.downloadPage(pageData, options, conversationDebug && (() => conversationDebug.stop("download-transfer",
-						"Firefox could not transfer the archive in one piece. The extension will retry in smaller pieces.", { details: { filename: pageData.filename } })));
+						browserName + " could not transfer the archive in one piece. The extension will retry in smaller pieces.", { details: { filename: pageData.filename } })));
 					taskEnded = false;
 				}
 			} catch (error) {
@@ -371,6 +375,7 @@ async function capturePage(message) {
 		clearInterval(pingInterval);
 		throw new Error("SingleFile is already processing this page");
 	}
+	options.updatedResources = updatedResourcesForSave(bootstrap?.pageInfo);
 	options.visitDate = bootstrap ? bootstrap.pageInfo.visitDate : new Date();
 	if (options.optionallySelected && selectionFound) {
 		options.selected = true;
@@ -551,14 +556,19 @@ async function prepareChatGPTConversation(options) {
 			tabIconByteLimit: options.saveFavicon ? imageByteLimit : 0,
 			async captureSurface(node, waitForOpacity) {
 				if (node.localName == "iframe") {
-					return sendMessage({ method: "tabs.readConversationRenderer", waitForOpacity, frameId: browser.runtime.getFrameId?.(node) });
+					return sendMessage({ method: "tabs.readConversationRenderer", waitForOpacity, frameId: conversationFrameId(node) });
 				}
 				const { renderGraphic } = await import(browser.runtime.getURL("lib/single-file-chatgpt-renderer.js"));
 				const box = node.getBoundingClientRect();
 				return renderGraphic(node, Math.round(box.width), Math.round(box.height), waitForOpacity);
 			},
-			captureRegion: (rect, frame) => sendMessage({ method: "tabs.getConversationGraphic", rect,
-				frameId: frame && browser.runtime.getFrameId?.(frame) }),
+			captureRegion: (rect, frame) => sendMessage({
+				method: "tabs.getConversationGraphic", rect, frameId: frame && conversationFrameId(frame),
+				viewport: {
+					width: globalThis.innerWidth, height: globalThis.innerHeight, scale: globalThis.devicePixelRatio,
+					scrollX: Math.round(globalThis.scrollX), scrollY: Math.round(globalThis.scrollY)
+				}
+			}),
 			onProgress(count) {
 				ui.onCollectConversation(count, options);
 				conversationProgress?.onProgress(count);

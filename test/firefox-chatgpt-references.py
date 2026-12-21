@@ -78,7 +78,7 @@ def measure(driver, width):
 def compare(original, saved, theme, width):
     attached = sum(item["attached"] for item in saved["references"])
     assert len(saved["links"]) == 52 and attached == 88, (
-        f"{theme}, {width} pixels. Firefox kept {len(saved['links'])} of 52 link destinations "
+        f"{theme}, {width} pixels. The saved page kept {len(saved['links'])} of 52 link destinations "
         f"and {attached} of 88 references in their paragraphs."
     )
     for live, offline in zip(original["links"], saved["links"]):
@@ -104,7 +104,7 @@ def check(package, theme):
         downloads = root / "downloads"
         downloads.mkdir()
         with common["start_server"](root, FIXTURE) as server, common["start_browser"](downloads) as driver:
-            extension = driver.install_web_extension(str(package), permanent=False)
+            extension = common["install_extension"](driver, package)
             driver.get(f"https://chatgpt.com:{server.server_port}{common['CHAT']}?theme={theme}")
             original = {width: measure(driver, width) for width in WIDTHS}
             catalog = original[WIDTHS[-1]]
@@ -115,8 +115,7 @@ def check(package, theme):
             common["click_toolbar"](driver, extension.id)
             saved = common["wait_for_file"](driver, downloads, set(), WebDriverWait(driver, 60), "references")
         with common["start_browser"](downloads) as reader:
-            with reader.context("chrome"):
-                reader.execute_script("Services.io.offline = true")
+            common["set_offline"](reader, True)
             reader.get(saved.as_uri())
             for width in WIDTHS:
                 compare(original[width], measure(reader, width), theme, width)

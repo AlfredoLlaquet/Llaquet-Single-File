@@ -1,3 +1,3 @@
 #!/bin/bash
-
-npx rollup -c rollup.config.js
+set -euo pipefail
+./node_modules/.bin/rollup -c rollup.config.js
