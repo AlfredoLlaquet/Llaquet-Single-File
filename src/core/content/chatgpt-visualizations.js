@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Count a visualization only after the browser shows an SVG at the requested size.
 // Frames and canvases can contain other useful artwork. Preserve those too.
-import { browserName } from "./chatgpt-browser.js";
+import { browserName, isChrome } from "./chatgpt-browser.js";
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { FILE_TILE } from "./chatgpt-attachments.js";
 import { replaceWithNotice } from "./chatgpt-image-layout.js";
@@ -267,10 +267,11 @@ function visibleSlice(source, view, win, anchor) {
 	// only a contiguous band whose left, center and right still belong to this graphic.
 	const inset = Math.min(12, Math.floor(width / 8));
 	const xs = [left + inset, left + Math.floor(width / 2), left + width - inset - 1];
+	// Chrome can report the next paragraph when we test halfway across the
+	// drawing's last pixel row. Keep testing the center of each pixel in Firefox.
+	const offset = isChrome ? 0 : .5;
 	const belongs = y => xs.every(x => {
-		// Firefox's elementFromPoint can prefer a nearby text target on the last row
-		// of a graphic. The top of the actual hit stack agrees with the painted pixel.
-		const hit = source.ownerDocument.elementsFromPoint(x + .5, y + .5)[0];
+		const hit = source.ownerDocument.elementsFromPoint(x + offset, y + offset)[0];
 		return hit && (source.contains(hit) || hit == source.parentElement || anchor?.contains(hit));
 	});
 	let start, bestStart = first, bestEnd = first;

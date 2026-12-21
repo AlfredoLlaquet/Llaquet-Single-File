@@ -14,9 +14,11 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 
 Version 1.48.0.2 adds a local Chrome installation alongside Firefox. The two verified SingleFile 1.48.0 commits are in `upstream-revisions.json`. Both repositories use the same release tag for different commits. Keep the existing Firefox paths and place only Chrome differences under `chrome/`. Build both packages with one copy of the conversation collector. Keep both services removed, preserve separate extension identities, and retain every existing Firefox test. Chrome uses Ctrl+Shift+E.
 
-The Chrome build, shared source, tests and instructions are ready for release checks. First Debian 13 QEMU check with Chrome for Testing 159.0.8154.112 saved 24 messages in order, at most six mounted at once, then reopened the result offline. Attachments and the Ctrl+Shift+E command also passed. All 171 Node checks and ESLint passed in the assembled build. Debian 13 with Firefox 162.0.1 and geckodriver 0.37.1 also passed the 24-message offline test.
+[Release check 4](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50742115213) passed all 171 Node tests, the rebuild from the source ZIP and 15 Firefox jobs including both 500-message cases. Two tests now wait for the accessible names of the Pause and Resume buttons. Chrome exited on the release machines before loading the extension. The workflow now supplies the installed Chrome sandbox helper when available, checks startup separately and divides the long conversations between machines.
 
-[Release check 4](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50742115213) started on development commit `affce1f5fd5eb4b6916cc217280e0833fe6e3d67`. Investigate the QEMU Chrome check in which the offline copy labeled a tall drawing unavailable. Check every job, rerun the full workflow after corrections, compare the three downloads with the build checksums and verify the public links after promotion. No Mozilla submission is authorized.
+On the Debian 13 QEMU desktop, Chrome for Testing 159.0.8154.112 and Firefox 162.0.1 with geckodriver 0.37.1 saved 24 messages in order, at most six mounted at once, and reopened the results offline. Chrome passed the attachment, keyboard, clipboard, cancellation and 35-second pause checks. Chrome identified the next paragraph at a half pixel inside the drawing’s lower edge. Sampling at integer coordinates in Chrome preserved all 1,920 color samples in the reopened 960-pixel drawing. Firefox retains its existing sampling. A separate local rehearsal checked both upstream histories and canceling and repeating a merge.
+
+Run the complete release again. Inspect the browser jobs, particularly the Skip button on a pending picture and the tall drawing. Verify the three packages against the build checksums and verify the links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 
@@ -75,14 +77,14 @@ The Chrome worker can go idle. The active tab owns the collected messages and pa
 
 | Component | Responsibility |
 | --- | --- |
-| Firefox toolbar and commands | Firefox calls the handlers in `src/ui/bg/ui-button.js` or `ui-commands.js`. They pass the selected tabs and save options to `src/core/bg/business.js`. |
+| Toolbar and commands | The browser calls the handlers in `src/ui/bg/ui-button.js` or `ui-commands.js`. They pass the selected tabs and save options to `src/core/bg/business.js`. |
 | Background job | The background selects a profile, injects the content scripts, starts a save, and handles cancellation. The content script runs in the tab that owns the rendered conversation. |
-| Conversation startup | The script Firefox loads when opening a tab recognizes a conversation and shows the controls. The background sends a unique identifier with the save request. Only that request can take over the panel. An older request cannot restart a canceled save or close a newer panel. |
+| Conversation startup | The script the browser loads when opening a tab recognizes a conversation and shows the controls. The background sends a unique identifier with the save request. Only that request can take over the panel. An older request cannot restart a canceled save or close a newer panel. |
 | Conversation capture | ChatGPT can discard messages once they leave the viewport. The collector reads successive rendered windows, remembers individual messages by identity, and assembles their contents into an ordered document. A conversation turn can contain both the prompt and the reply. |
 | Single-file output | The content save path supplies the assembled HTML and its source URL to SingleFile. The existing processor handles resource embedding, filenames and output according to the active profile. Download code handles the completed archive. |
 | Browser runtime | Firefox loads the compiled bundles listed in `manifest.json` or injected by the background. Rollup maps the content entry point to `lib/single-file-extension.js`. The top-level `lib/` also includes the pinned upstream capture engine. |
 
-In `src/core/content/content.js`, `processPage` selects the conversation path for a Firefox whole-page save on a recognized conversation URL. Explicit selection, frame, CSS-selector and raw-page captures use the existing page path. Autosave runs through the separate content bootstrap. The collector reads the open tab with the extension's existing permissions. The capture panel reports its current activity, message count, saved and detected visualizations, and warnings and provides pause, resume and cancel controls. Cancellation reaches the collector through an abort signal. The processor receives the assembled conversation in `options.content` and its source address in `options.url`.
+In `src/core/content/content.js`, `processPage` selects the conversation path for a whole-page save on a recognized conversation URL. Explicit selection, frame, CSS-selector and raw-page captures use the existing page path. Autosave runs through the separate content bootstrap. The collector reads the open tab with the extension's existing permissions. The capture panel reports its current activity, message count, saved and detected visualizations, and warnings and provides pause, resume and cancel controls. Cancellation reaches the collector through an abort signal. The processor receives the assembled conversation in `options.content` and its source address in `options.url`.
 
 The HTTPS hosts are `chatgpt.com` and `chat.openai.com`. Supported paths include `/c/<id>`, the guest-chat route `/uc/<id>`, `/g/<gpt-or-project>/c/<id>` and `/share/<id>`. At `/` or `/g/<id>`, visible message markup is also required because an empty start page uses the same URL.
 
@@ -221,6 +223,7 @@ For changes predating the fork, the upstream commit above and its ancestors cont
 
 | Command from the repository root | What it checks |
 | --- | --- |
+| `python3 -B test/upstream-sync.py` | Rehearses the separate Firefox and Chrome merges, aborts and restarts the Chrome merge, and verifies both histories without contacting either project. |
 | `npm ci` | Installs the dependency versions recorded in the lockfile. Use the Node version from the build guide. |
 | `npx eslint .`, then `npm test` | Checks JavaScript lint rules and runs the Node regression suite. |
 | `./build-extension.sh --keyless` | Regenerates the Firefox runtime and creates both extensions and the source ZIP without a publisher key. Review changes in `lib/` before committing a source change. |
@@ -845,6 +848,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/filename-replacement.test.js` | Compares filename replacement rules, preview behavior and download fallbacks. |
 | `test/lazy-timeout.test.js` | Checks that frames can schedule and clear their own deferred loading timers without canceling timers in other frames. |
 | `test/sync-storage.test.js` | Tests quota-aware synchronization, chunk cleanup and round trips including Unicode. |
+| `test/upstream-sync.py` | Creates two temporary release histories to check how synchronization handles shared and browser-specific files. |
 | `test/upstream-singlefile-variables.patch` | Makes the upstream functional suite compare the complete application identity in manual and automatic archives with the installed extension’s manifest. |
 | `tools/amo-release-notes.mjs` | Reads the Gecko ID from the fork's manifest and updates a version's release notes on Mozilla Add-ons when explicitly run with credentials. |
 | `tools/mcp-server/package.json` | Dependencies and startup command for the optional local filesystem MCP server. |

@@ -186,10 +186,15 @@ def capture(driver, extension_id, url, downloads, case):
             pause = driver.execute_script("""
                 return [...arguments[0].getRootNode().querySelectorAll("button")].find(b => b.textContent === "Pause");
             """, button)
+            # Firefox can report the previous accessible name for a moment
+            # after the button text changes. Check both states before moving on.
+            controls = WebDriverWait(driver, 2, poll_frequency=0.05)
             pause.click()
-            assert pause.accessible_name == "Resume" and not button.is_enabled()
+            controls.until(lambda _: pause.accessible_name == "Resume" and not button.is_enabled(),
+                           "Pause did not offer Resume and disable Skip")
             pause.send_keys(Keys.SPACE)
-            assert pause.accessible_name == "Pause" and button.is_enabled()
+            controls.until(lambda _: pause.accessible_name == "Pause" and button.is_enabled(),
+                           "Resume did not offer Pause and enable Skip")
         if case == "deadline":
             # Replace the live nodes while all three items are visible. Starting
             # over for any one of them would add at least ten seconds to the save.

@@ -303,13 +303,16 @@ def panel_state(driver):
 
 
 def control(driver, label):
-    button = driver.execute_script("""
-        const [panel, label] = arguments;
-        const buttons = document.querySelector(panel)?.shadowRoot?.querySelectorAll("button") || [];
-        return [...buttons].find(button => button.textContent.trim() === label && button.checkVisibility());
-    """, PANEL, label)
-    assert button and button.accessible_name == label, f"Missing visible {label} control"
-    button.click()
+    def labeled_button(browser):
+        button = browser.execute_script("""
+            const [panel, label] = arguments;
+            const buttons = document.querySelector(panel)?.shadowRoot?.querySelectorAll("button") || [];
+            return [...buttons].find(button => button.textContent.trim() === label && button.checkVisibility());
+        """, PANEL, label)
+        return button if button and button.accessible_name == label else None
+
+    WebDriverWait(driver, 2, poll_frequency=0.05).until(
+        labeled_button, f"Missing visible {label} control with its accessible name").click()
 
 
 def controls(driver, extension_id, url, directory):

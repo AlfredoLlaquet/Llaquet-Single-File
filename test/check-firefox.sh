@@ -10,6 +10,7 @@ case ${1:-all} in
         git diff --exit-code HEAD -- lib
         npx --no-install eslint .
         npm test
+        python3 -B test/upstream-sync.py
         if [[ $(LC_ALL=C tr -d '\11\12\15\40-\176' < lib/single-file-zip.min.js | wc -c) -ne 0 ]]; then
             echo "The ZIP reader embedded in saved pages must contain only ASCII characters." >&2
             exit 1

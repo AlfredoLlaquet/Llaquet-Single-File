@@ -48,19 +48,21 @@ Open a terminal in `single-file` and run `bash test/check-firefox.sh`. The scrip
 
 Use a private Linux desktop. The tests send real keystrokes to Chrome and replace the clipboard. Install Xvfb, xauth, xdotool, DejaVu fonts, OpenSSL, Python 3 and Selenium 4.54.0. Use Chrome for Testing with a matching ChromeDriver. The tests use Chrome’s extension automation commands, available in the version selected by the release workflow. The workflow downloads both executables from the same Stable entry in the [Chrome for Testing catalog](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json).
 
-Set `CHROME_BINARY` and `CHROMEDRIVER` to the full paths of the executables. From the directory containing the three ZIPs, run the following command.
+Set `CHROME_BINARY` and `CHROMEDRIVER` to the full paths of the executables. On GitHub’s Ubuntu runners, the workflow gives Chrome for Testing access to the sandbox helper installed with Google Chrome by setting `CHROME_DEVEL_SANDBOX` to `/opt/google/chrome/chrome-sandbox` when available. It opens a blank page first so a browser startup failure shows up separately from an extension failure.
+
+From the directory containing the three ZIPs, run the following command.
 
 ```sh
 xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
 ```
 
-For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `conversations`, `long`, `graphics`, `controls` and `history`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
+For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `controls` and `history`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
 
 ## Build the public packages on GitHub
 
 Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox and Chrome release**, choose **Run workflow** and select the branch containing the candidate. Confirm the commit on the run page. Leave the separate Mozilla workflow alone unless Alfredo specifically asks for it.
 
-The release job builds all three ZIPs and rebuilds both extensions from the source ZIP. Every file inside each rebuilt package must match its original. The browser jobs verify the SHA-256 checksums before testing the same downloads. The Firefox jobs cover the upgrade, conversations and ordinary SingleFile pages. The Chrome jobs use a fresh display for each group. The workflow stores the ZIPs and `SHA256SUMS` in the `browser-packages` artifact.
+The release job rehearses both upstream merges in an isolated Git repository with `python3 -B test/upstream-sync.py`. It builds all three ZIPs and rebuilds both extensions from the source ZIP. Every file inside each rebuilt package must match its original. The browser jobs verify the SHA-256 checksums before testing the same downloads. The Firefox jobs cover the upgrade, conversations and ordinary SingleFile pages. The Chrome jobs use a fresh display for each group. The workflow stores the ZIPs and `SHA256SUMS` in the `browser-packages` artifact.
 
 ## Refresh the public downloads
 

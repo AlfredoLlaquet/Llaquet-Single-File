@@ -24,13 +24,16 @@ case ${1:-all} in
     conversations)
         check_capture firefox-chatgpt "${basic_cases[@]}"
         check_capture firefox-chatgpt shells hydrate reverse transcript gap empty busy incomplete completing
+        ;;
+    streaming)
         check_capture firefox-chatgpt anonymous tool accessories stream stream-late disclosure mixed
         check_capture firefox-chatgpt no-messages cancel navigate navigate-late branch
         ;;
+    window-500|reverse-500)
+        check_capture firefox-chatgpt "$1"
+        ;;
     long)
-        for layout in window-500 reverse-500 long; do
-            check_capture firefox-chatgpt "$layout"
-        done
+        check_capture firefox-chatgpt long
         check_capture firefox-chatgpt-order
         ;;
     graphics)
@@ -59,12 +62,12 @@ case ${1:-all} in
         check_capture firefox-chatgpt-shared-icons
         ;;
     all)
-        for group in conversations long graphics controls history; do
+        for group in conversations streaming window-500 reverse-500 long graphics controls history; do
             bash test/check-chrome.sh "$group" || failed+=("$group")
         done
         ;;
     *)
-        echo "Choose smoke, conversations, long, graphics, controls, history or all." >&2
+        echo "Choose smoke, conversations, streaming, window-500, reverse-500, long, graphics, controls, history or all." >&2
         exit 2
         ;;
 esac

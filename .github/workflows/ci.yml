@@ -111,7 +111,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [conversations, long, graphics, controls, history]
+        group: [conversations, streaming, window-500, reverse-500, long, graphics, controls, history]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -136,8 +136,17 @@ jobs:
             unzip -q "$RUNNER_TEMP/$tool.zip" -d "$RUNNER_TEMP"
             "$RUNNER_TEMP/$tool-linux64/$tool" --version
           done
+          # Use the sandbox supplied by the runner's installed Google Chrome
+          # when Ubuntu restricts new user namespaces for downloaded browsers.
+          helper=/opt/google/chrome/chrome-sandbox
+          if [[ -x "$helper" && -u "$helper" ]]; then
+            echo "CHROME_DEVEL_SANDBOX=$helper" >> "$GITHUB_ENV"
+          fi
           echo "CHROME_BINARY=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
           echo "CHROMEDRIVER=$RUNNER_TEMP/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
+      - name: Check that the browser can start before running the extension tests
+        run: |
+          timeout 30s "$CHROME_BINARY" --headless --user-data-dir="$RUNNER_TEMP/blank-profile" --dump-dom about:blank
       - name: Test the unpacked Chrome package on a private display
         env:
           CHECKS: ${{ matrix.group }}
