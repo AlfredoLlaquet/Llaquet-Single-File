@@ -63,6 +63,13 @@ def install_chrome_extension(driver, package):
     entry, = [item for item in installed if item["id"] == extension.id]
     assert entry["enabled"] and entry["version"] == manifest["version"], entry
     assert Path(entry["path"]).resolve() == folder.resolve(), entry
+    # Chrome lists a new extension before it finishes creating its profile.
+    # Check the real worker once before opening a short, instantly loaded chat.
+    driver.get(f"chrome-extension://{extension.id}/src/ui/pages/help.html")
+    WebDriverWait(driver, 10).until(lambda browser: browser.execute_script("""
+        return chrome.runtime.sendMessage({method: "config.get"}).then(
+            config => config?.maxParallelWorkers > 0, () => false);
+    """), "The Chrome extension did not finish loading its settings.")
     print(f"Chrome {driver.capabilities['browserVersion']} loaded {package.name}, version {entry['version']}", flush=True)
     return extension
 
@@ -70,6 +77,9 @@ def install_chrome_extension(driver, package):
 def click_chrome_toolbar(driver, extension_id):
     # Chrome distinguishes the tab from its page, so the WebDriver window
     # handle is not the identifier that Extensions.triggerAction accepts.
+    driver.execute_cdp_cmd("Page.bringToFront", {})
+    WebDriverWait(driver, 5).until(lambda browser: browser.execute_script(
+        'return document.visibilityState === "visible" && document.readyState === "complete"'))
     url = driver.current_url
 
     def displayed_tab(browser):

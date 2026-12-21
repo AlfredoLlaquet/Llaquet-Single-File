@@ -111,7 +111,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [conversations, streaming, window-500, reverse-500, long, graphics, controls, history]
+        group: [conversations, streaming, window-500, reverse-500, long, graphics, frames, delayed, controls, history, layout]
     steps:
       - uses: actions/checkout@v5
         with:

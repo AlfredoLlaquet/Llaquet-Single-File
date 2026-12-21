@@ -17,17 +17,56 @@ export function isSvg(node) {
 	return false;
 }
 
+// Chrome measures a broken image's alternative text even in getComputedStyle.
+// A hidden image with no source lets the page apply its size rules without
+// retrying the download or changing the original image's description.
+const missingSizes = new WeakMap();
+const sizeAttributes = ["width", "height", "class", "style"];
+function missingSvgBounds(node) {
+	const parent = node.parentElement, win = node.ownerDocument.defaultView;
+	const attributes = sizeAttributes.map(name => node.getAttribute(name));
+	// Inserting the temporary image can make the collector revisit the message.
+	// Measure again only if the picture or its available space has changed.
+	const inputs = [node.currentSrc, ...attributes, parent, parent?.clientWidth, parent?.className, win.innerWidth, win.innerHeight];
+	const previous = missingSizes.get(node);
+	if (previous && inputs.every((value, index) => value === previous.inputs[index])) {
+		return previous.bounds;
+	}
+	const image = node.ownerDocument.createElement("img");
+	for (const [index, value] of attributes.entries()) {
+		if (value != null) {
+			image.setAttribute(sizeAttributes[index], value);
+		}
+	}
+	image.alt = "";
+	image.style.setProperty("visibility", "hidden", "important");
+	// A picture element could otherwise supply its own source to the new image.
+	const neighbor = parent?.localName == "picture" ? parent : node;
+	try {
+		neighbor.before(image);
+		// With no specified size, the label alone cannot qualify as a drawing.
+		const bounds = image.getBoundingClientRect();
+		missingSizes.set(node, { inputs, bounds });
+		return bounds;
+	} finally {
+		image.remove();
+	}
+}
+
 export function visualizationSize(node) {
 	let { width, height } = node.getBoundingClientRect();
-	// When an image is unavailable, Firefox can return the rectangle of its
-	// alternative text. Use the picture's CSS size if the page specified it.
 	if (node.localName == "img" && node.naturalWidth === 0) {
-		const style = node.ownerDocument.defaultView.getComputedStyle(node);
-		if (style.width.endsWith("px")) {
-			width = parseFloat(style.width);
-		}
-		if (style.height.endsWith("px")) {
-			height = parseFloat(style.height);
+		if (node.complete && node.currentSrc && node.alt && isSvg(node) && node.computedStyleMap?.().get("width")?.value == "auto") {
+			({ width, height } = missingSvgBounds(node));
+		} else {
+			// Firefox still supplies the specified pixel size of a missing picture.
+			const style = node.ownerDocument.defaultView.getComputedStyle(node);
+			if (style.width.endsWith("px")) {
+				width = parseFloat(style.width);
+			}
+			if (style.height.endsWith("px")) {
+				height = parseFloat(style.height);
+			}
 		}
 	}
 	return Math.max(width, height) >= 96 && Math.min(width, height) >= 36;

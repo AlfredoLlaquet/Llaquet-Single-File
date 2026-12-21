@@ -54,7 +54,7 @@ From the directory containing the three ZIPs, run the following command.
 xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
 ```
 
-For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `controls` and `history`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
+For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `frames`, `delayed`, `controls`, `history` and `layout`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
 
 ## Build the public packages on GitHub
 

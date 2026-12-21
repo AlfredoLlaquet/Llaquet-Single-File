@@ -20,7 +20,11 @@ On the Debian 13 QEMU desktop, Chrome for Testing 159.0.8154.112 and Firefox 162
 
 [Release check 5](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50743630577) confirmed that Ubuntu could not provide a sandbox for the separately downloaded Chrome executable. The release now uses the runner’s installed Google Chrome and matching ChromeDriver with the normal sandbox. The release rehearsal passed both upstream merges and the source ZIP reproduced both browser packages. The rebuilt Chrome extension passed the tall drawing check again in QEMU.
 
-[Release check 6](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50744235504) started at `98cc6af1617eba89a5c92801fc3e3c844fb58f8b`. Inspect the Chrome startup step and both browsers’ test results, including the Pause and Skip controls. Compare all three versioned ZIPs and their unversioned copies with the release artifact. Verify the public links after promotion. No Mozilla submission is authorized.
+[Release check 6](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50744235504) ran Google Chrome 159.0.8154.58 with its sandbox. The two 500-message cases, all 30 original PNGs, the large drawing, the keyboard shortcuts and both kinds of embedded graphics passed. A right-click in Chrome for Testing on Debian showed the enabled debug command. The first history example timed out on GitHub but passed with all five retries on Debian. The Chrome tests now wait for the background worker to return its configuration, bring the test tab to the front and record progress on a download timeout. The 90-second limit remains in place.
+
+Chrome measured the alternative text of a missing 120 × 48 SVG at about 87 × 22 pixels. A temporary image with no source now measures the intended size, including style overrides. The appearance test accounts for the live page’s extra scrollbar. The picture layout check honors the frame’s 100% maximum width. Only in the translucent Chrome drawing test, allow two levels of rounding per displayed color channel and check the wrapper’s exact opacity. Keep the tests for the embedded colors exact.
+
+Repeat the full release checks, inspect both browsers’ results, compare all downloads with the release artifact and verify the public links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 

@@ -41,9 +41,13 @@ case ${1:-all} in
         check_capture firefox-chatgpt reply-images reply-images-unavailable
         check_capture firefox-chatgpt visuals missing-visual
         check_capture firefox-chatgpt graphic-colors
-        check_capture firefox-chatgpt renderer-content renderer-many
-        check_capture firefox-chatgpt lazy-visuals-30 portal-visuals
         check_capture chrome-fallback
+        ;;
+    frames)
+        check_capture firefox-chatgpt renderer-content renderer-many
+        ;;
+    delayed)
+        check_capture firefox-chatgpt lazy-visuals-30 portal-visuals
         ;;
     controls)
         check_capture firefox-chatgpt-appearance controls
@@ -55,6 +59,8 @@ case ${1:-all} in
     history)
         check_capture firefox-chatgpt-history persistent recovers disappears quoted \
             busy twice missing ambiguous skip
+        ;;
+    layout)
         check_capture firefox-chatgpt attachments deleted-images
         check_capture firefox-chatgpt-fixed-width
         check_capture firefox-chatgpt-image-layout
@@ -62,12 +68,12 @@ case ${1:-all} in
         check_capture firefox-chatgpt-shared-icons
         ;;
     all)
-        for group in conversations streaming window-500 reverse-500 long graphics controls history; do
+        for group in conversations streaming window-500 reverse-500 long graphics frames delayed controls history layout; do
             bash test/check-chrome.sh "$group" || failed+=("$group")
         done
         ;;
     *)
-        echo "Choose smoke, conversations, streaming, window-500, reverse-500, long, graphics, controls, history or all." >&2
+        echo "Choose smoke, conversations, streaming, window-500, reverse-500, long, graphics, frames, delayed, controls, history, layout or all." >&2
         exit 2
         ;;
 esac

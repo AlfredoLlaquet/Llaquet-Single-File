@@ -134,7 +134,7 @@ def measure(driver):
             const viewport = document.getElementById(id);
             tableTravel[id] = viewport.scrollWidth - viewport.clientWidth;
         }
-        return {geometry, styles, surface, tableTravel};
+        return {geometry, styles, surface, tableTravel, columnWidth: column.clientWidth};
     """, PROPERTIES)
     measurements["divider_pixels"] = divider_pixels(driver)
     return measurements
@@ -271,6 +271,15 @@ def verify_appearance(filename, live, directory, theme):
         verify_clean_archive(reader)
         for width in WIDTHS:
             reader.set_window_size(width, 780)
+            # Chrome can reserve an extra scrollbar in the live test page,
+            # where the conversation scrolls inside a separate container.
+            # Compare the same available width before measuring text wrapping.
+            if reader.name == "chrome":
+                available = reader.execute_script("return document.documentElement.clientWidth")
+                adjustment = live[width]["columnWidth"] - available
+                if adjustment:
+                    reader.set_window_size(width + adjustment, 780)
+                assert reader.execute_script("return document.documentElement.clientWidth") == live[width]["columnWidth"]
             compare(theme, width, live[width], measure(reader))
 
 

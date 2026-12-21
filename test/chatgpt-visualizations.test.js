@@ -52,6 +52,58 @@ test("An unavailable SVG keeps its intended size even when Firefox measures the 
 	assert.equal(isVisualizationSvg(node), true);
 });
 
+test("Chrome measures a missing SVG once per layout, even when it reports the size of the alternative text", () => {
+	const node = drawing(86.546875, 22, "missing-tides.svg");
+	const attributes = { width: "120", height: "48", class: "tides", src: node.currentSrc };
+	const measured = { width: 120, height: 48 };
+	const view = { innerWidth: 1280, innerHeight: 760 };
+	let inserted = 0, removed = 0;
+	node.alt = "Tide chart";
+	node.complete = true;
+	node.naturalWidth = 0;
+	node.getAttribute = name => attributes[name] ?? null;
+	node.computedStyleMap = () => new Map([["width", { value: "auto" }]]);
+	node.ownerDocument = {
+		defaultView: view,
+		createElement(name) {
+			assert.equal(name, "img");
+			return {
+				style: { setProperty: (...args) => assert.deepEqual(args, ["visibility", "hidden", "important"]) },
+				setAttribute(name, value) { this[name] = value; },
+				getBoundingClientRect: () => ({ ...measured }),
+				remove() { removed++; }
+			};
+		}
+	};
+	node.before = image => {
+		inserted++;
+		assert.equal(image.src, undefined);
+		assert.equal(image.alt, "");
+		assert.equal(image.width, attributes.width);
+		assert.equal(image.height, attributes.height);
+		assert.equal(image.class, attributes.class);
+	};
+	assert.equal(isVisualizationSvg(node), true);
+	assert.equal(isSvgIcon(node), false);
+	assert.equal(inserted, 1);
+	attributes.class = "small";
+	measured.width = measured.height = 20;
+	assert.equal(isSvgIcon(node), true);
+	view.innerWidth = 640;
+	measured.width = 36;
+	measured.height = 96;
+	assert.equal(isVisualizationSvg(node), true);
+	attributes.width = "35";
+	measured.width = 35;
+	assert.equal(isSvgIcon(node), true);
+	node.currentSrc = "unscaled.svg";
+	measured.width = measured.height = 0;
+	assert.equal(isSvgIcon(node), true);
+	assert.equal(inserted, 5);
+	assert.equal(removed, inserted);
+	assert.equal(node.alt, "Tide chart");
+});
+
 test("Judge a frame by its displayed contents, even if a citation contains a very large icon", () => {
 	const shapes = [];
 	const frame = { querySelectorAll: () => shapes };

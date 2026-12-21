@@ -31,6 +31,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -538,7 +539,21 @@ def wait_for_file(driver, downloads, before, wait, mode):
         return next((file for file in set(downloads.glob("*.html")) - before
                      if file.stat().st_size and not file.with_suffix(".html.part").exists()), None)
 
-    return wait.until(result, f"{mode}: no finished HTML download")
+    try:
+        return wait.until(result, f"{mode}: no finished HTML download")
+    except TimeoutException:
+        state = driver.execute_script("""
+            const panel = document.querySelector("singlefile-conversation-progress")?.shadowRoot;
+            const summary = document.querySelector("singlefile-conversation-summary")?.shadowRoot;
+            return {visibility: document.visibilityState, focused: document.hasFocus(),
+                phase: panel?.querySelector("[role=status]")?.textContent,
+                count: panel?.querySelector("[data-count]")?.textContent,
+                warnings: summary?.querySelector("details")?.textContent,
+                retries: window.outcome?.retries, reviews: window.reviewPositions,
+                position: document.getElementById("viewport")?.scrollTop};
+        """)
+        print(f"{mode} timed out. Page state {state}. Downloads {[p.name for p in downloads.iterdir()]}", flush=True)
+        raise
 
 
 def interrupt_capture(driver, mode):
@@ -634,6 +649,17 @@ def swatches(driver, element, embedded=False):
 
 
 def run_graphic_colors(driver, extension_id, origin, downloads):
+    def same_display(name, before, after):
+        # Chrome blends a live frame and a decoded image in different layers.
+        # Only the test wrapper with opacity 0.5 may round the displayed color.
+        # Always compare the underlying image bytes and opaque colors exactly.
+        if driver.name != "chrome" or name != "shared":
+            return before == after
+        opacity = driver.execute_script('return getComputedStyle(document.getElementById("wrapper-shared")).opacity')
+        return opacity == "0.5" and all(
+            abs(a - b) <= 2 for live, saved in zip(before, after, strict=True)
+            for a, b in zip(live, saved, strict=True))
+
     url = origin + CHAT + "?layout=graphic-colors"
     driver.get(url)
     wait = WebDriverWait(driver, 12)
@@ -688,7 +714,7 @@ def run_graphic_colors(driver, extension_id, origin, downloads):
             # A permanently translucent outer wrapper can be applied in the archive
             # or baked into the image. Its effect must be visible exactly once.
             allowed_raw = [reference, expected["wrapper"]] if name == "shared" else [reference]
-            if raw not in allowed_raw or rendered != reference:
+            if raw not in allowed_raw or not same_display(name, reference, rendered):
                 differences.append(f"{name}: live {reference}, embedded {raw}, displayed {rendered}")
             preceding_bottom, bounds, following_top = driver.execute_script("""
                 const [row, image] = arguments, paragraphs = row.querySelectorAll("p");
@@ -699,7 +725,7 @@ def run_graphic_colors(driver, extension_id, origin, downloads):
                 differences.append(f"{name}: graphic outside its paragraphs ({preceding_bottom}, {bounds}, {following_top})")
         for name, legend in captions.items():
             saved = swatches(driver, driver.find_element(By.ID, f"legend-{name}"))[-1]
-            if saved != legend:
+            if not same_display(name, [legend], [saved]):
                 differences.append(f"{name} caption: live {legend}, displayed {saved}")
         assert not differences, "\n" + "\n".join(differences)
         driver.set_window_size(920, 760)

@@ -245,7 +245,10 @@ def measure(browser):
 def verify(result, theme, offline):
     width = result["width"]
     assert width > 400 and result["overflow"] <= 1, result
-    expected = (("square", 360, 360), ("landscape", 457, 457 * 9 / 16), *THUMBNAILS)
+    # The fixture caps the 457-pixel landscape frame at the column width.
+    # At a 500-pixel window Chrome leaves 453 pixels after padding and the scrollbar.
+    landscape = min(457, width)
+    expected = (("square", 360, 360), ("landscape", landscape, landscape * 9 / 16), *THUMBNAILS)
     for frame, (name, w, h) in zip(result["frames"], expected):
         assert frame["loaded"] and frame["name"] == name and frame["color"] == THEMES[theme], frame
         assert frame["fit"] == "cover" and frame["position"] == "100% 50%", frame
