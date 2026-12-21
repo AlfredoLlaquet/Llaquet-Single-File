@@ -1,6 +1,6 @@
 {
 	"name": "Llaquetian Get Single File",
-	"author": "Gildas Lormeau (SingleFile), Alfredo Llaquet-Alsina (Firefox fork)",
+	"author": "Gildas Lormeau (SingleFile), Alfredo Llaquet-Alsina (Llaquetian Get Single File)",
 	"homepage_url": "https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File",
 	"icons": {
 		"16": "src/ui/resources/icon_16.png",
@@ -9,7 +9,7 @@
 		"64": "src/ui/resources/icon_64.png",
 		"128": "src/ui/resources/icon_128.png"
 	},
-	"version": "1.48.0.1",
+	"version": "1.48.0.2",
 	"description": "__MSG_extensionDescription__",
 	"content_scripts": [
 		{

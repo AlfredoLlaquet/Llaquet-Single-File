@@ -1,0 +1,12 @@
+{
+	"firefox": {
+		"repository": "gildas-lormeau/SingleFile",
+		"tag": "v1.48.0",
+		"commit": "24f893720ab2499f3d734bb5ccd98cd1ba441437"
+	},
+	"chrome": {
+		"repository": "gildas-lormeau/SingleFile-MV3",
+		"tag": "v1.48.0",
+		"commit": "4d1eb904352a561bd57461e8d98db36ea5a6b027"
+	}
+}

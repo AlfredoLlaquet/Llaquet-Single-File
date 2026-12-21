@@ -10,6 +10,12 @@ Alfredo Llaquet-Alsina's Firefox fork of Gildas Lormeau's SingleFile saves a con
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Release in progress, December 21, 2026
+
+Version 1.48.0.2 adds a local Chrome installation alongside Firefox. The two verified SingleFile 1.48.0 commits are in `upstream-revisions.json`. Both repositories use the same release tag for different commits. Keep the existing Firefox paths and place only Chrome differences under `chrome/`. Build both packages with one copy of the conversation collector. Keep both services removed, preserve separate extension identities, and retain every existing Firefox test. Chrome uses Ctrl+Shift+E.
+
+The first checkpoint records the upstream versions and manifests. The Chrome background, conversation integration, tests, build, documentation and synchronization procedure are in progress. Prepare the Debian 13 QEMU desktop from the verified agenttools catalog. Complete the integration before running the manual release checks on GitHub. Verify the downloads and record the results here before promotion. No Mozilla submission is authorized.
+
 ## Working directives
 
 Design and implement for performance, reliability and robustness. Replace an existing approach when a better one meets the project’s needs. Follow each change through the application, the interface, the packaged runtime, the help and the tests. Evaluate improvements across all affected features, including configuration, help, background operations and tests. Prefer a coherent design that serves the same need consistently throughout the application. Apply the following application priorities in order. Architecture, documentation and testing practices must preserve them.
