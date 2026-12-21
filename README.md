@@ -252,7 +252,7 @@ The build uses the dependency lockfile and Rollup. It produces `singlefile-exten
 
 #### Running the Chrome tests
 
-The [Chrome tests](test/check-chrome.sh) unpack the Chrome ZIP, install it in a fresh Chrome for Testing profile and save synthetic conversations. The tests use a private Linux display for the toolbar, keyboard and clipboard checks. They reopen the saved conversations offline. See [the build guide](README-BUILD.md#test-in-chrome) for the required tools and commands.
+The [Chrome tests](test/check-chrome.sh) unpack the Chrome ZIP, install it in a fresh Chrome profile and save synthetic conversations. The tests use a private Linux display for the toolbar, keyboard and clipboard checks. They reopen the saved conversations offline. See [the build guide](README-BUILD.md#test-in-chrome) for the required tools and commands.
 
 #### Running the Firefox tests
 

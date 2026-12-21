@@ -46,9 +46,7 @@ Open a terminal in `single-file` and run `bash test/check-firefox.sh`. The scrip
 
 ## Test in Chrome
 
-Use a private Linux desktop. The tests send real keystrokes to Chrome and replace the clipboard. Install Xvfb, xauth, xdotool, DejaVu fonts, OpenSSL, Python 3 and Selenium 4.54.0. Use Chrome for Testing with a matching ChromeDriver. The tests use Chrome’s extension automation commands, available in the version selected by the release workflow. The workflow downloads both executables from the same Stable entry in the [Chrome for Testing catalog](https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json).
-
-Set `CHROME_BINARY` and `CHROMEDRIVER` to the full paths of the executables. On GitHub’s Ubuntu runners, the workflow gives Chrome for Testing access to the sandbox helper installed with Google Chrome by setting `CHROME_DEVEL_SANDBOX` to `/opt/google/chrome/chrome-sandbox` when available. It opens a blank page first so a browser startup failure shows up separately from an extension failure.
+Use a private Linux desktop. The tests send real keystrokes to Chrome and replace the clipboard. Install Xvfb, xauth, xdotool, DejaVu fonts, OpenSSL, Python 3 and Selenium 4.54.0. Use Google Chrome or [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) with a matching ChromeDriver. Set `CHROME_BINARY` and `CHROMEDRIVER` to the full paths of the executables. The release workflow uses the Google Chrome and ChromeDriver installations on GitHub’s Ubuntu machines. It compares their build numbers and opens a blank page first so a browser startup failure shows up separately from an extension failure.
 
 From the directory containing the three ZIPs, run the following command.
 

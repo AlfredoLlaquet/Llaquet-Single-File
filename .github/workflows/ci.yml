@@ -121,7 +121,7 @@ jobs:
           name: browser-packages
       - name: Match all three ZIP files to the build
         run: sha256sum --check SHA256SUMS
-      - name: Install Chrome for Testing and its matching driver
+      - name: Set up the installed Google Chrome and its matching driver
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -129,21 +129,16 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/browser-tests"
           "$RUNNER_TEMP/browser-tests/bin/pip" install selenium==4.54.0
           echo "$RUNNER_TEMP/browser-tests/bin" >> "$GITHUB_PATH"
-          curl -fsSL --retry 3 https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json -o "$RUNNER_TEMP/browsers.json"
-          for tool in chrome chromedriver; do
-            url=$(jq -er --arg tool "$tool" '.channels.Stable.downloads[$tool][] | select(.platform == "linux64").url' "$RUNNER_TEMP/browsers.json")
-            curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/$tool.zip"
-            unzip -q "$RUNNER_TEMP/$tool.zip" -d "$RUNNER_TEMP"
-            "$RUNNER_TEMP/$tool-linux64/$tool" --version
-          done
-          # Use the sandbox supplied by the runner's installed Google Chrome
-          # when Ubuntu restricts new user namespaces for downloaded browsers.
-          helper=/opt/google/chrome/chrome-sandbox
-          if [[ -x "$helper" && -u "$helper" ]]; then
-            echo "CHROME_DEVEL_SANDBOX=$helper" >> "$GITHUB_ENV"
-          fi
-          echo "CHROME_BINARY=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
-          echo "CHROMEDRIVER=$RUNNER_TEMP/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
+          # Use the system installation so Ubuntu applies its Chrome sandbox
+          # profile. The runner image includes a driver for this browser build.
+          browser=$(command -v google-chrome)
+          driver=$(command -v chromedriver)
+          "$browser" --version
+          "$driver" --version
+          version=$("$browser" --product-version)
+          [[ $("$driver" --version) == "ChromeDriver ${version%.*}."* ]]
+          echo "CHROME_BINARY=$browser" >> "$GITHUB_ENV"
+          echo "CHROMEDRIVER=$driver" >> "$GITHUB_ENV"
       - name: Check that the browser can start before running the extension tests
         run: |
           timeout 30s "$CHROME_BINARY" --headless --user-data-dir="$RUNNER_TEMP/blank-profile" --dump-dom about:blank

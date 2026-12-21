@@ -1,4 +1,4 @@
-"""Run the shared conversation checks in an isolated Chrome for Testing session.
+"""Run the shared conversation checks in an isolated Chrome session.
 
 The tests use only the files in the release ZIP. WebDriver installs its unpacked
 contents. Chrome itself dispatches the toolbar action on the tab under test.
