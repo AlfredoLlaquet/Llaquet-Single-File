@@ -20,7 +20,7 @@ On the Debian 13 QEMU desktop, Chrome for Testing 159.0.8154.112 and Firefox 162
 
 [Release check 5](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50743630577) confirmed that Ubuntu could not provide a sandbox for the separately downloaded Chrome executable. The release now uses the runner’s installed Google Chrome and matching ChromeDriver with the normal sandbox. The release rehearsal passed both upstream merges and the source ZIP reproduced both browser packages. The rebuilt Chrome extension passed the tall drawing check again in QEMU.
 
-Repeat the full release checks, inspect the browser jobs, compare the three downloads to the build checksums and verify the public links after promotion. No Mozilla submission is authorized.
+[Release check 6](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50744235504) started at `98cc6af1617eba89a5c92801fc3e3c844fb58f8b`. Inspect the Chrome startup step and both browsers’ test results, including the Pause and Skip controls. Compare all three versioned ZIPs and their unversioned copies with the release artifact. Verify the public links after promotion. No Mozilla submission is authorized.
 
 ## Working directives
 
