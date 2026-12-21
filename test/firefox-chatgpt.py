@@ -15,7 +15,7 @@ for permanently covered and empty charts or renderer-many for 30 mixed covered a
 Use reply-images to check 30 ready PNG illustrations whose previews have different opacity.
 Use bar-chart to check the size and color of bars drawn with HTML and CSS after saving and resizing.
 All chat text is synthetic.
-Use shortcut-window and shortcut-selection to press the fork's default Ctrl+Alt+E.
+Use shortcut-window and shortcut-selection to press Ctrl+Alt+E in Firefox or Ctrl+Shift+E in Chrome.
 """
 
 import os

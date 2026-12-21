@@ -5,6 +5,7 @@ It exercises the toolbar, the report and its controls. It does not automate the
 native context menu or the Chrome permission prompt. Use a private clipboard.
 """
 
+import os
 import runpy
 import sys
 import tempfile
@@ -38,6 +39,7 @@ def copy_report(driver):
 
 
 def main():
+    os.environ["SINGLEFILE_TEST_BROWSER"] = "chrome"
     package = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
@@ -46,14 +48,14 @@ def main():
         fixture = root / "conversation.html"
         fixture.write_text(debug["FIXTURE"], encoding="utf-8")
         with common["start_server"](root, fixture) as server, common["start_browser"](downloads) as driver:
-            assert driver.name == "chrome", "Use test/check-chrome.sh to select Chrome."
             extension_id = common["install_extension"](driver, package).id
             url = f"https://chatgpt.com:{server.server_port}" + common["CHAT"]
             settings = {"conversationDebug": True, "debugAutomaticCopy": False}
             debug["change_test_profile"](driver, extension_id, settings)
             debug["open_conversation_with_empty_message"](driver, url)
             common["click_toolbar"](driver, extension_id)
-            debug["stop"](driver, 1)
+            first = debug["stop"](driver, 1)
+            assert "Automatic copying is unavailable" in first.find_element(By.CSS_SELECTOR, "[role=status]").text
             assert copy_report(driver)["reason"] == "unready"
             debug["button"](driver, "Continue").click()
             debug["stop"](driver, 2)
@@ -67,8 +69,9 @@ def main():
             assert [r.text for r in driver.find_elements(By.CSS_SELECTOR, "article p")] == [
                 "First verified reply.", "Second verified reply."]
             assert "1 message stayed empty" in driver.find_element(By.TAG_NAME, "footer").text
+            archive = path.read_text(encoding="utf-8")
             for excluded in ("Full live page HTML at the stop", "Shadow evidence", "Inner frame evidence"):
-                assert excluded not in path.read_text(encoding="utf-8"), excluded
+                assert excluded not in archive, excluded
             print("PASS Chrome copied both reports and saved only the two replies and the warning.", flush=True)
 
 
