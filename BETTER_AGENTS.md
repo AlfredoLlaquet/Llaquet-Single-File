@@ -18,7 +18,21 @@ Keep 1.48.0.4 as a record of the first batch correction. The public README point
 
 ### Verification for 1.48.0.5
 
-[Release check 11](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51194716216) is testing [the correction](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/3388a14ff082b5871bdd57d7a8afaf28dff71eb2). The local build, lint checks and 184 Node.js tests passed. The local Chromium 156 batch and narrow panel checks are in progress. Inspect every result and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
+[Release check 11](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51194716216) passed all 31 jobs. GitHub built [the corrected source](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/3388a14ff082b5871bdd57d7a8afaf28dff71eb2). All 184 Node.js tests and the code style checks passed. GitHub rehearsed both upstream merges and rebuilt both browser packages from the source ZIP. An independent rebuild with Node.js 24.24.0 reproduced all 228 Chrome files, 221 Firefox files and 384 source files after extraction.
+
+Google Chrome 159.0.8154.58 and Firefox 162.0.2 both passed the mixed batch test again. Each browser reopened the ordinary page and both 24-message conversations offline. Both pictures in each chat were present. The original tab stayed open, the temporary tabs closed and the failed and canceled entries remained available for another try. Both browsers saved all 500 messages in order in each of two scrolling layouts. Firefox preserved independent settings and shortcuts across the update. The tests used simulated conversations without private accounts.
+
+On the Debian 13 QEMU desktop, Chromium 156.0.8078.79 passed the checks for tab titles, pauses, failed saves, cancellations and automatic tab closure. A separate panel check at 330 and 360 pixels showed long titles and status messages in full without covering the remove buttons. The first run used a local build with the same executable files as the Chrome ZIP from GitHub. Chromium saved both 24-message chats in order. The project chat retained the eight-pixel icon as a PNG and the generated picture as an SVG. In the reverse-scrolling chat, the eight-pixel icon was present but a twelve-pixel picture was missing. The test page revokes that picture’s temporary address whenever it replaces the message.
+
+With the exact Chrome ZIP from GitHub in a fresh profile on the same desktop, Chromium saved both chats and closed both temporary tabs. Each file reopened offline with all 24 messages in order and both pictures intact. The earlier omission was intermittent. A small icon may still be missing if neither the page nor the separate request supplies it before collection ends. Keep the existing rule that a slow icon must never delay the save.
+
+The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/6cacc54e36dee2926c80b1baaedcb5efc657d602) preserved earlier versions. Each versioned ZIP and its two unversioned copies matched the package that GitHub tested. The three direct links at that commit returned matching ZIP files without redirects.
+
+| ZIP | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Chrome | 2,103,211 | `1aa65d0727d26389ca304cf9c04c746965c6994b63a884e5a7995f7fdfbe985e` |
+| Firefox | 2,045,624 | `f8acdd35ca176ba7f602a2c6fdfa8cd1adad9da2874c7c7d76a974129fa59de9` |
+| Source | 2,064,471 | `aaf582ca7e870f99cb4e43efba40e7c4bb0d3bab91086f24d776c54fbee74d22` |
 
 ## Version 1.48.0.4, December 22, 2026
 
@@ -40,7 +54,7 @@ The tests use simulated conversations on a local server. In Google Chrome 159.0.
 
 Firefox preserved settings and shortcuts when upgrading from 1.48.0.3. The two 500-message tests in each browser preserved the messages in order with at most six or eight present at a time, depending on the layout.
 
-On the local Debian 13 QEMU desktop, Chromium 156.0.8078.79 preserved both sets of 24 messages, distinguished the two tab titles by address, and passed the visibility, cleanup and cancellation checks. The offline picture assertion failed. A second capture with GitHub’s ZIP kept the generated picture but omitted the eight-pixel SVG icon from the project chat. The reverse-scrolling chat kept both. The slow machine made it possible to observe that copying an icon’s pixels only at the instant a message appears can miss an image that is still loading. Keep these ZIPs unchanged and include the correction in 1.48.0.5. The local Firefox ESR 153.5.1 driver timed out starting the browser for a separate panel width check.
+On the local Debian 13 QEMU desktop, Chromium 156.0.8078.79 preserved both sets of 24 messages, kept the two addresses with identical tab titles separate, and passed the visibility, cleanup and cancellation checks. The offline picture assertion failed. A second capture with GitHub’s ZIP kept the generated picture but omitted the eight-pixel SVG icon from the project chat. The reverse-scrolling chat kept both. The slow machine made it possible to observe that copying an icon’s pixels only at the instant a message appears can miss an image that is still loading. Keep these ZIPs unchanged and include the correction in 1.48.0.5. The local Firefox ESR 153.5.1 driver timed out starting the browser for a separate panel width check.
 
 All 31 jobs passed. The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/0df3064cb0a82a63c7da38ff07300d151e0ce481) contains the three versioned ZIPs and the six copies under the current and previous names. All nine matched the release checksums.
 
