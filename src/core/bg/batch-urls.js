@@ -29,6 +29,27 @@ function address(value) {
 	} catch { /* Report skipped addresses together after the last addition. */ }
 }
 
+function listedAddresses(values) {
+	return Array.from(new Set(values.map(address).filter(Boolean)));
+}
+
+// Save selected links starts with just that selection in view. Use a short
+// reference in the address bar so a private link never becomes part of it.
+export async function openSelectedLinks(tab, links) {
+	const urls = listedAddresses(links);
+	await addToBatch(urls, tab.incognito);
+	const key = "selectedBatch-" + globalThis.crypto.randomUUID();
+	await browser.storage.session.set({ [key]: urls });
+	try {
+		return await browser.tabs.create({
+			active: true, windowId: tab.windowId, url: "/src/ui/pages/batch-save-urls.html#" + key
+		});
+	} catch (error) {
+		await browser.storage.session.remove(key);
+		throw error;
+	}
+}
+
 export function addToBatch(values, privateWindow) {
 	return change(privateWindow, rows => {
 		const existing = new Set(rows.map(row => row.url));
@@ -128,7 +149,7 @@ export async function onBatchMessage(message, sender, business) {
 				return await change(privateWindow, rows => ({ rows, privateWindow }));
 			case "ui.batch.add": {
 				const urls = message.source == "current" ? [tab.url] : message.source == "selected" ? await selectedUrls(tab) : message.urls;
-				return { notice: describeAddition(await addToBatch(urls, privateWindow)) };
+				return { notice: describeAddition(await addToBatch(urls, privateWindow)), addresses: listedAddresses(urls) };
 			}
 			case "ui.batch.remove":
 				return await change(privateWindow, rows => {
@@ -150,7 +171,9 @@ export async function onBatchMessage(message, sender, business) {
 async function submit(business, tab, privateWindow, selected, { profileName, archive }) {
 	const batch = { id: globalThis.crypto.randomUUID(), windowId: tab.windowId, privateWindow };
 	const urls = await change(privateWindow, rows => {
-		const ready = rows.filter(row => !row.saving && selected.has(row.url));
+		// A selection can have a different order from the original list.
+		const available = new Map(rows.filter(row => !row.saving).map(row => [row.url, row]));
+		const ready = Array.from(selected, url => available.get(url)).filter(Boolean);
 		for (const row of ready) {
 			row.saving = batch.id;
 			delete row.status;

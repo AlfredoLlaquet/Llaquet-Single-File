@@ -27,7 +27,7 @@
 import { configureCapture, injectScript, isPDFDocument, prepareConversation, showDebugStartupError } from "./capture-scripts.js";
 import { canCaptureConversation } from "../content/chatgpt-page.js";
 import { needsConversationTab, nextSave } from "./chatgpt-tasks.js";
-import { addToBatch, recoverBatch, finishBatchUrl } from "./batch-urls.js";
+import { openSelectedLinks, recoverBatch, finishBatchUrl } from "./batch-urls.js";
 import * as config from "./config.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
 import * as editor from "./editor.js";
@@ -137,8 +137,7 @@ async function saveSelectedLinks(tab) {
 	if (scriptsInjected) {
 		const response = await browser.tabs.sendMessage(tab.id, { method: "content.getSelectedLinks" });
 		if (response.urls && response.urls.length) {
-			await addToBatch(response.urls, tab.incognito);
-			await batchSaveUrls(tab.windowId);
+			await openSelectedLinks(tab, response.urls);
 		}
 	} else {
 		ui.onForbiddenDomain(tab);

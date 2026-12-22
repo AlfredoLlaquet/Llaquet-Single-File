@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { addToBatch, recoverBatch, finishBatchUrl, onBatchMessage } from "../src/core/bg/batch-urls.js";
+import { addToBatch, openSelectedLinks, recoverBatch, finishBatchUrl, onBatchMessage } from "../src/core/bg/batch-urls.js";
 import { trackVisibility } from "../src/core/content/chatgpt-visibility.js";
 
 const page = "moz-extension://fork/src/ui/pages/batch-save-urls.html";
@@ -69,6 +69,27 @@ test("Submitting the same list twice saves once. A rule, a canceled save and a l
 	assert.ok((await send("get")).rows[0].saving);
 	await finishBatchUrl({ ...submitted[1].options, originalUrl: chat }, true);
 	assert.deepEqual((await send("get")).rows.map(row => row.url), [other, other + "2"]);
+});
+
+test("Saving selected links honors their reading order and leaves the other addresses in place", async () => {
+	const send = setup();
+	const remaining = "https://example.org/still-waiting";
+	await addToBatch([remaining, chat, other]);
+	browser.tabs.create = async options => options;
+	const view = await openSelectedLinks({ windowId: 7 }, [other, chat, other]);
+	assert.equal(view.windowId, 7);
+	assert.match(view.url, /^\/src\/ui\/pages\/batch-save-urls\.html#selectedBatch-[a-f0-9-]+$/);
+	const key = view.url.split("#")[1];
+	const selected = (await browser.storage.session.get(key))[key];
+	assert.deepEqual(selected, [other, chat]);
+	await send("save", { urls: selected, archive: true }, { async addUrlsToArchive(urls, profile, tab, options) {
+		assert.deepEqual(urls, [other, chat]);
+		for (const url of urls) {
+			await finishBatchUrl({ ...options, originalUrl: url }, true);
+		}
+		return {};
+	} });
+	assert.deepEqual((await send("get")).rows, [{ url: remaining }]);
 });
 
 test("A restart keeps restored tasks and releases interrupted ones. An archive error allows another try.", async () => {

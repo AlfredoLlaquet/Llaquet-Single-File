@@ -67,7 +67,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: ./downloads/Llaquetian-Get-Single-File-Chrome-1.48.0.2.zip?raw=true
+[chrome-download]: ./downloads/Llaquet-Single-File-Chrome-1.48.0.3.zip?raw=true
 
 ## Install in Firefox
 
@@ -93,7 +93,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquetian-Get-Single-File-Firefox-1.48.0.2.zip?raw=true
+[firefox-download]: ./downloads/Llaquet-Single-File-Firefox-1.48.0.3.zip?raw=true
 
 ## Save a conversation
 
@@ -124,6 +124,8 @@ A note about message order can mean two things. The browser may never have shown
 ## Save a batch of URLs
 
 You can collect pages as you browse and save them later. Right-click a page and open the **Llaquet Single File** menu. **Add current tab to batch** adds the page you’re reading. **Add selected tabs to batch** adds the tabs you’ve selected in that window, in tab order. Right-click a link to choose **Add link to batch** without opening the destination.
+
+To collect several links from a page, highlight the text containing the links, right-click the selection and choose **Save selected links**. The tab that opens shows just those links in their order on the page. Click **Show all URLs** to include the rest of your batch.
 
 Open **Batch save URLs** to review the list. The side panel has **Add current tab** and **Add selected tabs**. When the list fills a browser tab, the only new button is **Add selected tabs**. Leave the list open and hold **Ctrl** (**Command** on a Mac) while clicking the other tabs you want to include. The extension skips its own pages and browser settings. You can also paste one address or click **Add URLs…** to paste several, one per line.
 
@@ -260,7 +262,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquetian-Get-Single-File-Source-1.48.0.2.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquet-Single-File-Source-1.48.0.3.zip?raw=true).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 

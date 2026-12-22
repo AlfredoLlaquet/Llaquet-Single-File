@@ -1787,6 +1787,12 @@
 	"batchChangeFailed": {
 		"message": "The extension could not update the batch. Reopen the list and try again."
 	},
+	"batchSelection": {
+		"message": "Selected links"
+	},
+	"batchShowAll": {
+		"message": "Show all URLs"
+	},
 	"batchRemove": {
 		"message": "Remove $1 from the batch"
 	},

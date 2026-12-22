@@ -56,6 +56,15 @@ def check_list(driver, batch, urls):
     assert not driver.execute_script("return !!document.querySelector('.result-url-title')"), "The batch listed itself"
     check_selected_tabs(driver, wait, urls[-2])
     driver.execute_script("""
+        const form = document.getElementById("addUrlForm");
+        for (const address of arguments[0]) {
+            document.getElementById("addUrlInput").value = address;
+            form.onsubmit();
+        }
+    """, urls[:2])
+    wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-url-title').length") == 2)
+    assert driver.execute_script("return [...document.querySelectorAll('.result-url-title')].map(e => e.textContent)") == urls[:2]
+    driver.execute_script("""
         document.querySelector("#addUrlsButton").click();
         document.querySelector("#addUrlsInput").value = arguments[0].join("\\n");
         document.querySelector("#addUrlsOKButton").click();

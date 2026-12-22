@@ -49,6 +49,16 @@ const noPendingsText = browser.i18n.getMessage("batchSaveUrlsNoURLs");
 const addCurrentTab = document.getElementById("addCurrentTab");
 const addSelectedTabs = document.getElementById("addSelectedTabs");
 const batchNotice = document.getElementById("batchNotice");
+const linkSelection = document.getElementById("linkSelection");
+const showAllUrls = document.getElementById("showAllUrls");
+document.getElementById("linkSelectionLabel").textContent = browser.i18n.getMessage("batchSelection");
+showAllUrls.textContent = browser.i18n.getMessage("batchShowAll");
+let selectedLinks;
+showAllUrls.onclick = () => {
+	selectedLinks = undefined;
+	linkSelection.hidden = true;
+	refresh(true);
+};
 addCurrentTab.textContent = browser.i18n.getMessage("batchCurrent");
 addSelectedTabs.textContent = browser.i18n.getMessage("batchSelected");
 addUrlButton.textContent = browser.i18n.getMessage("batchSaveUrlsAddUrlButton");
@@ -61,14 +71,17 @@ addUrlsCancelButton.textContent = browser.i18n.getMessage("pendingsAddUrlsCancel
 addUrlsOKButton.textContent = browser.i18n.getMessage("pendingsAddUrlsOKButton");
 addUrlsLabel.textContent = browser.i18n.getMessage("pendingsAddUrls");
 URLLabel.textContent = browser.i18n.getMessage("batchSaveUrlsURLTitle");
-addUrlForm.onsubmit = event => {
-	event.preventDefault();
+// Keep direct submissions working as well as Enter and the Add URL button.
+// Chain successive entries so a slow tab lookup cannot reorder two addresses.
+let pendingInput = Promise.resolve();
+addUrlForm.onsubmit = () => {
 	const input = addUrlInput.value;
-	send("add", { urls: [input.trim()] }).then(result => {
+	pendingInput = pendingInput.then(() => send("add", { urls: [input.trim()] })).then(result => {
 		if (result && !result.error && addUrlInput.value == input) {
 			addUrlInput.value = "";
 		}
 	});
+	return false;
 };
 removeAllButton.onclick = () => send("remove", { urls: getReadyUrls() });
 addUrlsButton.onclick = displayAddUrlsPopup;
@@ -157,6 +170,10 @@ async function send(action, data = {}) {
 	try {
 		const [tab] = await browser.tabs.query({ currentWindow: true, active: true });
 		const result = await browser.runtime.sendMessage({ method: "ui.batch." + action, tabId: tab.id, ...data });
+		if (selectedLinks && result.addresses) {
+			result.addresses.forEach(url => selectedLinks.add(url));
+			refresh(true);
+		}
 		batchNotice.textContent = result.error || result.notice || "";
 		return result;
 	} catch {
@@ -164,11 +181,29 @@ async function send(action, data = {}) {
 	}
 }
 
-function processUrls(archive) {
+async function processUrls(archive) {
+	await pendingInput;
+	// Storage notifications can arrive after the background accepts an entry.
+	// Include a URL submitted just before the reader clicked Save.
+	const latest = await send("get");
+	if (!latest?.rows) {
+		return;
+	}
+	displayRows(latest.rows);
 	return send("save", { urls: getReadyUrls(), archive, profileName: profileSelect.value || undefined });
 }
 
 async function init() {
+	if (/^#selectedBatch-[a-f0-9-]+$/.test(location.hash)) {
+		const key = location.hash.slice(1);
+		const selection = (await browser.storage.session.get(key))[key];
+		if (selection) {
+			selectedLinks = new Set(selection);
+			linkSelection.hidden = false;
+			await browser.storage.session.remove(key);
+		}
+		window.history.replaceState(null, "", location.pathname);
+	}
 	const [constants, profiles] = await Promise.all([
 		browser.runtime.sendMessage({ method: "config.getConstants" }),
 		browser.runtime.sendMessage({ method: "config.getProfiles" })
@@ -332,8 +367,12 @@ async function refresh(force) {
 
 function getDisplayedUrls() {
 	let displayedUrls = urls;
+	if (selectedLinks) {
+		const listed = new Set(urls);
+		displayedUrls = Array.from(selectedLinks).filter(url => listed.has(url));
+	}
 	if (!filterPanel.hidden) {
-		displayedUrls = urls.filter(url => url.includes(filterInput.value));
+		displayedUrls = displayedUrls.filter(url => url.includes(filterInput.value));
 	}
 	return displayedUrls;
 }

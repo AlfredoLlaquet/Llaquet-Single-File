@@ -1163,6 +1163,12 @@
 	"batchChangeFailed": {
 		"message": "No se ha podido actualizar el lote. Vuelve a abrir la lista e inténtalo de nuevo."
 	},
+	"batchSelection": {
+		"message": "Enlaces seleccionados"
+	},
+	"batchShowAll": {
+		"message": "Mostrar todas las URL"
+	},
 	"batchRemove": {
 		"message": "Quitar $1 del lote"
 	},
