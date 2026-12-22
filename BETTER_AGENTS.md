@@ -1,6 +1,6 @@
 In this file, the agents must maintain the change history, record the decisions made, keep an up-to-date map of all repository files explaining their purpose, explain the directives to be followed, and document how new decisions translate into new or updated directives and files. This documentation file can grow as much as convenience requires. At the same time, information about old decisions, functionalities, or actions that are no longer applicable and whose interest has become only historic may be erased.
 
-# Llaquetian Get Single File maintenance guide
+# Llaquet Single File maintenance guide
 
 Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile saves a conversation from the ChatGPT web interface as one readable HTML document. Installation and use are covered in [the README](README.md). Packaging is covered in [the build guide](README-BUILD.md).
 
@@ -10,13 +10,25 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.3, December 22, 2026
+
+Alfredo renamed the extension **Llaquet Single File** and the repository **Llaquet-Single-File**. Keep the existing Firefox identifier, each browser’s original save shortcut and the paths used by existing installations. Only the name and current download names change. Preserve old versioned files and refresh the unversioned copies under both names.
+
+Alfredo wants to collect URLs while browsing. All the entry points share a list. A background operation serializes edits from multiple windows. Save and remove commands apply only to the displayed addresses. A batch identifier prevents a late completion from removing a later retry. Successful saves leave the list. Canceled, failed and disabled addresses remain available. Never synchronize these addresses or persist the private list to disk.
+
+The side panel can add the current tab or the selected tabs. The full tab offers only the selected tabs because it would otherwise add itself. The right-click menu can also add a link. The optional shortcut for the current tab has no default key. Preserve existing customized menus when adding commands.
+
+ChatGPT needs a visible tab to render the next messages. Activate one conversation at a time without focusing the window or writing to the reader’s settings. Leave spare capacity available for ordinary pages. Treat a hidden document and a manual pause as independent reasons to wait. Both stop the active clock. Cancellation must still work when a tab is hidden.
+
+**Work in progress.** Both packages built locally. All 178 Node.js checks and the upstream merge rehearsal passed. The Debian 13 desktop download timed out, so the local browser checks use a verified Debian 13 cloud image under QEMU with the same processor model. Finish both packaged browser checks, then run the manual release workflow on `development`. Record the run here. Verify the nine download copies and update the README links before fast-forwarding `main`.
+
 ## Version 1.48.0.2, December 21, 2026
 
 This is the first Chrome download. Firefox keeps its add-on ID and Ctrl+Alt+E. Chrome uses Ctrl+Shift+E and loads from an extracted folder. The two packages share the conversation collector. Chrome-specific source files live under `chrome/`. The [synchronization procedure](#synchronize-with-both-singlefile-repositories) preserves each project’s history even when both use the same release tag.
 
-[Release check 7](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50746259628) passed all 29 jobs on GitHub. The build used [the tested source](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/ddbfecedc2d9a2c4581db1eacf7b09f6117186a4). All 172 Node tests passed. Rebuilding the source ZIP reproduced every packaged file for both browsers. The 11 Google Chrome 159.0.8154.58 jobs and 16 Firefox 162.0.1 jobs used controlled test pages. In both browsers, both long conversations reopened offline with all 500 messages in order. The live pages kept at most six and eight messages in the document respectively. No private ChatGPT conversation or browser store submission was involved.
+[Release check 7](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/50746259628) passed all 29 jobs on GitHub. The build used [the tested source](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ddbfecedc2d9a2c4581db1eacf7b09f6117186a4). All 172 Node tests passed. Rebuilding the source ZIP reproduced every packaged file for both browsers. The 11 Google Chrome 159.0.8154.58 jobs and 16 Firefox 162.0.1 jobs used controlled test pages. In both browsers, both long conversations reopened offline with all 500 messages in order. The live pages kept at most six and eight messages in the document respectively. No private ChatGPT conversation or browser store submission was involved.
 
-The [download commit](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/1dd2509983298c1409960ad1522d8d5bde389ed0) includes both original SingleFile 1.48.0 commits listed in [the revision record](upstream-revisions.json) in its history. The checker confirmed that both were current. A separate test with two local repositories verified both merges, including canceling and retrying an update. Each versioned ZIP and its unversioned copy matched the tested package byte for byte.
+The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/1dd2509983298c1409960ad1522d8d5bde389ed0) includes both original SingleFile 1.48.0 commits listed in [the revision record](upstream-revisions.json) in its history. The checker confirmed that both were current. A separate test with two local repositories verified both merges, including canceling and retrying an update. Each versioned ZIP and its unversioned copy matched the tested package byte for byte.
 
 | ZIP | Bytes | SHA-256 |
 | --- | ---: | --- |
@@ -46,8 +58,8 @@ Design and implement for performance, reliability and robustness. Replace an exi
 - When Alfredo authorizes publication, verify the release checks and all three packages before fast-forwarding `main`. Check that the two branches match, then download all three files through the public README and verify their checksums.
 - Before a workflow or another long unattended operation, commit and push the changes with a brief note here recording completed work, unresolved issues, pending checks and how to resume. Add the run number and link here as soon as GitHub assigns them. Keep the tested sources unchanged. The coordinating AI fellow checks that everyone involved has saved their work.
 - Read this guide before editing. In the same change, update the affected file-map entries, explain any new behavior or convention, and record the reason, date and verification. Keep the one-sentence instruction in `AGENTS.md`, the opening paragraph of this guide and the attribution directly beneath the README title verbatim.
-- **Treat upstream projects as read-only.** Everyone working on this fork, including automated workflows, can read upstream documentation, source and tags. Never send upstream projects changes, issues, requests, messages, comments, reviews or support inquiries. Check the destination of every push and issue, and the base repository of every pull request. Keep them in Alfredo’s `AlfredoLlaquet/Llaquetian-Get-Single-File` fork.
-- **Keep both Firefox add-ons usable side by side.** A reader can enable SingleFile and Llaquetian Get Single File in the same Firefox profile and choose either toolbar button on the same tab. Preserve the fork's distinct display name, tooltips and Gecko ID, along with its independent settings. The fork assigns only Ctrl+Alt+E to “Save the selected tabs or their selected contents.” Keep all Firefox commands available for readers to customize.
+- **Treat upstream projects as read-only.** Everyone working on this fork, including automated workflows, can read upstream documentation, source and tags. Never send upstream projects changes, issues, requests, messages, comments, reviews or support inquiries. Check the destination of every push and issue, and the base repository of every pull request. Keep them in Alfredo’s `AlfredoLlaquet/Llaquet-Single-File` fork.
+- **Keep both Firefox add-ons usable side by side.** A reader can enable SingleFile and Llaquet Single File in the same Firefox profile and choose either toolbar button on the same tab. Preserve the fork's distinct display name, tooltips and Gecko ID, along with its independent settings. The fork assigns only Ctrl+Alt+E to “Save the selected tabs or their selected contents.” Keep all Firefox commands available for readers to customize.
 - **Keep Google Drive and Dropbox out of this fork.** The application registrations belong to the original SingleFile extension. After each upstream merge, exclude both clients, their application credentials, sign-in and upload paths, Firefox identity permission, controls, translations and help. Keep other save destinations available. Rebuild the runtime and run the destination checks before publishing. The profile migration must continue to recognize the obsolete setting names so it can delete them. The capture engine also lists those names to exclude them from saved pages. Neither use signs in to a service.
 - Treat a reported failure to load earlier messages as evidence that the start of the chat is uncertain. Only retry an identifiable control for that failure. Preserve the available conversation and flag an unresolved failure both in the panel and at the start and end of the archive. Keep automatic retries subject to pause, resume, cancellation and navigation checks.
 - Decide what a picture is before starting work on it. Artwork inside a reference is always an icon. Measure the displayed SVG in CSS pixels. Both the longer side (96 or more) and shorter side (36 or more) must qualify for a visualization. Keep ordinary bitmap images at any size. A blank rectangle supplies no evidence of missing media.
@@ -176,7 +188,7 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-01 | Created the public Firefox fork of `gildas-lormeau/SingleFile`, starting from upstream commit `3b7679f0ef9046638c336580fda72471d4d93a5d` (extension 1.43.0). Upstream already serializes pages and embeds resources. | Keep upstream history in Git, retain the GNU AGPL and third-party notices, and identify the fork in the README, Firefox manifest and redistributed archives. |
 | 2026-12-01 | Archive the open ChatGPT conversation as Firefox renders it. A snapshot of one viewport can omit the beginning, the middle, or both. | Keep conversation recognition, traversal, message ordering and formatting in the content layer, then hand the result to SingleFile. Changes to ordinary page or selection capture warrant separate verification whenever their shared entry point changes. |
 | 2026-12-01 | Give the fork its own Firefox identity so both add-ons can be installed and their settings kept separately. | `manifest.json` identifies version `1.43.0.1` with Gecko ID `llaquetian-get-single-file@extensions.thecrumbs.org`. Package metadata and toolbar labels identify the fork. The AMO release-notes helper derives its target from this manifest. |
-| 2026-12-01 | Alfredo requires both add-ons to work on the same tab. Giving each capture command a distinguishable owner lets a reader choose the standard page snapshot or the conversation archive. | The fork's display name is **Llaquetian Get Single File**. At the time, the fork omitted all `suggested_key` entries so SingleFile could keep its own defaults. Firefox stores separate preferences for each Gecko ID. |
+| 2026-12-01 | Alfredo requires both add-ons to work on the same tab. Giving each capture command a distinguishable owner lets a reader choose the standard page snapshot or the conversation archive. | The fork's display name is **Llaquet Single File**. At the time, the fork omitted all `suggested_key` entries so SingleFile could keep its own defaults. Firefox stores separate preferences for each Gecko ID. |
 | 2026-12-01 | Make a keyless Firefox test package and ship corresponding source and attributions. | `./build-extension.sh --keyless` builds an unsigned Firefox ZIP and a source ZIP that includes the pinned capture-engine source. It includes notices in both archives. The inherited store workflow uses the standard build mode. |
 | 2026-12-01 | Apply the GitHub Repository Documentation and Software Project Working Rules directives. | Added the verbatim `AGENTS.md` entry point and this guide. Keep the inventory, requirements, dependencies, decisions and verification current as the fork evolves. |
 | 2026-12-01 | Keep this fork independent. Alfredo directed that its commits must never be sent upstream. | The working directive above restricts pushes and the base of pull requests to Alfredo's fork. Maintainers may still fetch upstream changes for use here. |
@@ -257,11 +269,11 @@ On the downloaded HTML, check the first and last messages, a message from the mi
 
 ### SingleFile 1.48.0 and fork 1.48.0.1, December 20, 2026
 
-The common ancestor was SingleFile 1.47.0, `3e2feec`. The [merge](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/9e6f3415a530ff4d7d6050bbff8201497133ce67) incorporated 26 upstream commits, including 1.47.1, and resolved 12 conflicts. The Arabic catalog needed both groups of new messages. The Dutch and Brazilian Portuguese directories now use `nl` and `pt_BR`. Comparing every key in the 19 catalogs against both parents and the common ancestor confirmed 513 fork changes and 342 upstream changes, including removals. The production build regenerated the four conflicting bundles from the merged sources.
+The common ancestor was SingleFile 1.47.0, `3e2feec`. The [merge](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/9e6f3415a530ff4d7d6050bbff8201497133ce67) incorporated 26 upstream commits, including 1.47.1, and resolved 12 conflicts. The Arabic catalog needed both groups of new messages. The Dutch and Brazilian Portuguese directories now use `nl` and `pt_BR`. Comparing every key in the 19 catalogs against both parents and the common ancestor confirmed 513 fork changes and 342 upstream changes, including removals. The production build regenerated the four conflicting bundles from the merged sources.
 
-[The first Firefox check](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50680479145/job/156384937888) found a long source name overflowing its label. [The comparison](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682255508/job/156390297701) reproduced the same two pixels of overflow in 1.47.0.10 and the first candidate on one machine. In both themes at all three widths, Firefox used 12-pixel text lines with only 9 pixels between baselines. Normal line spacing gave the three lines 36 pixels. The second candidate applies that spacing only to expanded citation labels. The original test and its tolerances are unchanged.
+[The first Firefox check](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/50680479145/job/156384937888) found a long source name overflowing its label. [The comparison](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/50682255508/job/156390297701) reproduced the same two pixels of overflow in 1.47.0.10 and the first candidate on one machine. In both themes at all three widths, Firefox used 12-pixel text lines with only 9 pixels between baselines. Normal line spacing gave the three lines 36 pixels. The second candidate applies that spacing only to expanded citation labels. The original test and its tolerances are unchanged.
 
-[Release run 3](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/actions/runs/50682704382) passed all 17 jobs on [commit `accc902`](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/accc902abd8c8401da79735558cf30359aa504ae). The GitHub machines used Node.js 26.15.0, Firefox 162.0.1, geckodriver 0.37.1 and Selenium 4.54.0. All conversation tests used synthetic pages served locally.
+[Release run 3](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/50682704382) passed all 17 jobs on [commit `accc902`](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/accc902abd8c8401da79735558cf30359aa504ae). The GitHub machines used Node.js 26.15.0, Firefox 162.0.1, geckodriver 0.37.1 and Selenium 4.54.0. All conversation tests used synthetic pages served locally.
 
 - ESLint, all 129 Node.js tests and both packaging checks passed. Rebuilding the source ZIP reproduced all 215 files in the Firefox ZIP byte for byte. The source archive contained 247 files from the build commit and 85 files from the two pinned dependencies.
 - Firefox upgraded the fork from 1.47.0.10 with SingleFile 1.48.0 installed in the same profile. Both extensions kept their own settings and shortcuts. Ctrl+Alt+E saved 24 messages in order. The original extension saved an ordinary page.
@@ -327,7 +339,7 @@ The first fix removed the empty layers but left a gap under a picture with visib
 
 The panel test first reproduced movement with version 1.47.0.7. In a test build, the panel grew from 234 to 318 pixels wide and from 103 to 162 pixels tall. The buttons stayed 65 pixels from the top of the window. Pause and Resume each occupied the same 72 by 28 pixels. Separate narrow-window checks covered English, French and Russian labels with 100 warnings.
 
-The [packaged software and tests](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commit/64550f8d431262da24cce6905641d6c2733cde4f) passed the following checks on December 15. GitHub reported no push workflow for this commit. The tests ran locally in disposable Firefox 162.0 profiles with geckodriver 0.37.1 and Selenium 4.54.0. We tested local copies with reconstructed styles. We did not open the original live conversations.
+The [packaged software and tests](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/64550f8d431262da24cce6905641d6c2733cde4f) passed the following checks on December 15. GitHub reported no push workflow for this commit. The tests ran locally in disposable Firefox 162.0 profiles with geckodriver 0.37.1 and Selenium 4.54.0. We tested local copies with reconstructed styles. We did not open the original live conversations.
 
 - At window widths of 1,280 and 520 pixels, all three picture frames ended at their captions. The two visible labels stayed over the third picture. All four notices left the heading and list the full reading width. The original picture link remained usable and the working thumbnail stayed beside its credit. In the separate test with the supplied JPEG, the 960-pixel gap fell to zero and the description regained all 488 pixels of the narrower column. The embedded JPEG matched the original byte for byte.
 - Firefox kept each button in the same position while Skip appeared and disappeared and Pause changed to Resume. The five media tests, pause, cancellation, keyboard controls, all ten history tests, debug reports and tab and reference icon tests passed. A temporary upgrade from 1.47.0.7 preserved literal addresses and link labels in the offline chat. The original SingleFile 1.47.0 and the fork each saved an ordinary page in the same profile. The fork also saved all 24 messages in that profile.
@@ -553,7 +565,7 @@ Both public packages passed their ZIP integrity checks. Only the three updated d
 - A separate Firefox toolbar test exposed 16 assistant headings before their bodies arrived 750 ms later. The download contained all 16 completed answers in order.
 - The packaged runtime passed the ten regression scenarios on a repeat run. Two additional toolbar checks verified all 24 messages on a guest conversation route and ordinary-page behavior on an empty ChatGPT homepage. At most six of the 120 messages in the long fixture were mounted at once.
 - In desktop Firefox 161.0, an ordinary toolbar save retained two paragraphs, an embedded SVG and an iframe. On a local HTTPS conversation route, Firefox's **Save selection** and **Save frame** menu items produced files containing the selected rich text and the target frame, respectively. All three downloads were reopened and inspected in Firefox.
-- Both installation orders passed in Firefox 161.0 with the two add-ons enabled in one profile. On the same tab, SingleFile saved messages 9–13, Llaquetian Get Single File saved all 24, and SingleFile saved messages 9–13 again. The reading position stayed at 1,500 pixels. Firefox displayed distinct toolbar tooltips and independent named settings profiles. The Firefox commands API reported SingleFile's Linux shortcuts as `Ctrl+Alt+S` and `Ctrl+Shift+U`. The two equivalent commands in the fork had empty bindings and remained available for assignment.
+- Both installation orders passed in Firefox 161.0 with the two add-ons enabled in one profile. On the same tab, SingleFile saved messages 9–13, Llaquet Single File saved all 24, and SingleFile saved messages 9–13 again. The reading position stayed at 1,500 pixels. Firefox displayed distinct toolbar tooltips and independent named settings profiles. The Firefox commands API reported SingleFile's Linux shortcuts as `Ctrl+Alt+S` and `Ctrl+Shift+U`. The two equivalent commands in the fork had empty bindings and remained available for assignment.
 
 ## Repository file map
 
@@ -577,6 +589,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `chrome/src/ui/content/content-ui-editor-web.js`, `chrome/src/ui/pages/editor.html`, `offscreen-document.html` | Run the editor and provide the worker’s hidden document. |
 | `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, shared code, command routing, diagnostics, screenshot limits, cropping and offscreen transfers. |
 | `test/check-chrome.sh`, `test/chrome_session.py`, `test/chrome-debug.py`, `test/chrome-fallback.py` | Drive the installed Chrome extension using the shared Firefox fixtures, inspect reports and reopen a tall captured drawing offline. |
+| `downloads/Llaquet-Single-File-{Chrome,Firefox,Source}[-<version>].zip` | Versioned distributions and current copies since 1.48.0.3. The older unversioned paths serve the same bytes. |
 | `downloads/Llaquetian-Get-Single-File-Chrome-<version>.zip`, `downloads/Llaquetian-Get-Single-File-Chrome.zip` | Tested Chrome package and a copy at a stable address. |
 
 ### Project, build and GitHub files
@@ -649,6 +662,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/content/content.js` | Takes over the matching preparation panel, handles save and capture messages in the top-level tab, gathers capture input, applies the profile’s tab-icon and image settings to a conversation save, calls SingleFile and handles progress or cancellation. |
 | `src/core/content/chatgpt-debug.js` | Freezes each diagnostic report, collects readable live documents, preserves both messages when identifiers overlap, records the observed views, and distinguishes resizes from other changes during a pause. |
 | `src/core/content/chatgpt-page.js` | Recognizes supported ChatGPT addresses and message layouts for the background, the script in the tab and the conversation collector. |
+| `src/core/content/chatgpt-visibility.js` | Stops the collection clock while a chat is hidden and wakes on visibility or cancellation. |
 | `src/core/content/chatgpt-conversation.js` | Collects messages in reading order, checks earlier history, rechecks changed image components, coordinates media waits and prepares archive notes and panel warnings. |
 | `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits, limits the wait for an address and formats warning counts. |
 | `src/core/content/chatgpt-icons.js` | Copies tab and website icons without holding up the save. Preserves their boxes and backs up small icons that Firefox can already display. Removes unavailable icons. |
@@ -671,6 +685,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/bg/background.html` | Loads the scripts that run the extension background page. |
 | `src/core/bg/bookmarks.js` | Registers bookmark listeners and saves pages when configured bookmark events occur. |
 | `src/core/bg/bootstrap.js` | Supplies initial profile, tab and autosave information to an opening content script. |
+| `src/core/bg/batch-urls.js` | Shares the list across views, filters addresses, reserves work and records retryable results. |
+| `src/core/bg/chatgpt-tasks.js` | Identifies manual chat saves and chooses the next job without activating two chats at once. |
 | `src/core/bg/business.js` | Schedules and cancels capture jobs, requests the preparation panel before injecting scripts, and coordinates single tabs, groups, URLs and archives. |
 | `src/core/bg/companion.js` | Delivers save data to the optional native SingleFile companion. |
 | `src/core/bg/config.js` | Defines defaults, clears obsolete sign-ins and destination settings, resolves URL rules and manages profiles and menu layout. |
@@ -695,24 +711,24 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | --- | --- |
 | `src/ui/bg/index.js` | Coordinates toolbar, menu and progress updates. Tracks reports while a debug save is in progress. |
 | `src/ui/bg/ui-archive.js` | Displays stored archive items and handles item operations in the archive UI. |
-| `src/ui/bg/ui-batch-save-urls.js` | Manages the URL input list, profiles and batch-save controls. |
+| `src/ui/bg/ui-batch-save-urls.js` | Displays the shared list and live status, filters by address and offers the controls appropriate for the panel or full tab. |
 | `src/ui/bg/ui-button.js` | Maps toolbar clicks to save or cancel and updates button appearance as a job progresses. |
-| `src/ui/bg/ui-commands.js` | Maps extension keyboard commands to save, archive or profile actions. |
+| `src/ui/bg/ui-commands.js` | Handles keyboard commands including the optional shortcut to add the current tab. |
 | `src/ui/bg/ui-editor.js` | Operates the annotation editor toolbar, file handling and archive-page navigation. |
 | `src/ui/bg/ui-help.js` | Initializes localized help-page content. |
 | `src/ui/bg/ui-menus-editor.js` | Renders and edits the configurable context-menu layout. |
 | `src/ui/bg/chatgpt-debug-start.js`, `src/ui/pages/chatgpt-debug-start.html`, `src/ui/pages/chatgpt-debug-start.js` | Preserve startup or connection failures and display a local clipboard report when the tab cannot show its own controls. |
-| `src/ui/bg/ui-menus.js` | Builds live context menus, requests clipboard permission for a single debug save, and dispatches menu actions. |
+| `src/ui/bg/ui-menus.js` | Adds page, tab and link addresses to the batch from context menus, requests clipboard permission for a single debug save, and dispatches menu actions. |
 | `src/ui/bg/ui-options-editor.js` | Loads, validates and writes raw JSON configuration in the options editor. |
 | `src/ui/bg/ui-options-menus.js` | Displays the menu editor link and current menu configuration state in options. |
 | `src/ui/bg/ui-proofs.js` | Lists, checks, downloads, exports and removes stored proofs. |
 | `src/ui/bg/ui-options.js` | Loads, displays and persists profiles, per-site rules and capture preferences. |
 | `src/ui/bg/ui-panel.js` | Switches the sidebar between options, pending jobs, batch URLs and archive pages. |
-| `src/ui/bg/ui-pendings.js` | Lists active or queued tasks, selects their tabs and handles cancellation. |
+| `src/ui/bg/ui-pendings.js` | Lists active, queued and hidden jobs, lets the reader return to a waiting chat and handles cancellation. |
 | `src/ui/bg/ui-viewer.js` | Opens saved content from an extension blob URL, including compressed archives. |
 | `src/ui/common/common-content-ui.js` | Reusable in-page controls for errors, file selection and sharing. |
 | `src/ui/common/filename-replacement.js` | Filename-character replacement rules and formatting shared by UI previews and settings. |
-| `src/ui/common/menu-layout.js` | Default menu tree, entry creation and layout normalization. |
+| `src/ui/common/menu-layout.js` | Defines menu actions, including the three batch additions, and normalizes custom layouts. |
 | `src/ui/content/content-ui-editor-web.js` | Runs inside the editable document and implements annotations, highlighting, cuts, formatting and import. |
 | `src/ui/content/chatgpt-progress.js` | Shows one panel from preparation through collection. Keeps the controls in place, shows counts and history retries, provides debug controls and retains a panel only for warnings. |
 | `src/ui/content/content-ui.js` | Shows progress and prompts. Marks selected content, including text inside a shadow root, and removes the marks after capture. |
@@ -725,7 +741,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/pages/proofs.css` | Styles the proof list and its controls. |
 | `src/ui/pages/options.html`, `src/ui/pages/options.css` | Preferences and profile interface and its presentation. |
 | `src/ui/pages/options-editor.html` | Standalone JSON editor for the extension configuration. |
-| `src/ui/pages/panel.html`, `src/ui/pages/panel.css` | Firefox sidebar shell and its pane and navigation styles. |
+| `src/ui/pages/panel.html`, `src/ui/pages/panel.css` | Shared panel navigation with two rows of labels in narrow sidebars. |
 | `src/ui/pages/pendings.html`, `src/ui/pages/pendings.css` | Pending tasks interface and its presentation. |
 | `src/ui/pages/viewer.html` | Internal document used to display a captured file. |
 
@@ -826,6 +842,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-graphic-colors.html` | Supplies charts with full-graphic fades and deliberately translucent colors, including nested renderers and a separately positioned frame. |
 | `test/check-firefox.sh` | Runs the build and Firefox checks on a Debian desktop or in separate release jobs. |
 | `test/firefox-upgrade.py` | Installs both extensions, updates the fork and checks their separate settings, keyboard shortcuts and saved pages. |
+| `test/batch-save.py` | Saves a mixed list, checks hidden-tab behavior and compares the reopened conversations in each browser. |
+| `test/batch-urls.test.js` | Checks concurrent additions, privacy, retries, scheduling, visibility and restart recovery. |
 | `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |
 | `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, persistent report numbers, repeated visits to a prompt with uploads and failed requests. |

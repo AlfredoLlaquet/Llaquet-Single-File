@@ -39,6 +39,9 @@ case ${1:-all} in
         echo "The source ZIP reproduced every file in both browser packages."
         sha256sum "$package" singlefile-extension-chrome.zip singlefile-extension-source.zip | tee SHA256SUMS
         ;;
+    batch)
+        python3 test/batch-save.py "$package"
+        ;;
     conversations)
         CONVERSATION_GROUP="${2:-}" python3 test/firefox-chatgpt.py "$package"
         ;;
@@ -84,12 +87,12 @@ case ${1:-all} in
         node extension/run.mjs "${arguments[@]}"
         ;;
     all)
-        for group in build upgrade conversations controls history pictures functional unpacked; do
+        for group in build upgrade batch conversations controls history pictures functional unpacked; do
             bash test/check-firefox.sh "$group"
         done
         ;;
     *)
-        echo "Choose build, upgrade, conversations, controls, history, pictures, functional, unpacked or all." >&2
+        echo "Choose build, upgrade, batch, conversations, controls, history, pictures, functional, unpacked or all." >&2
         exit 2
         ;;
 esac

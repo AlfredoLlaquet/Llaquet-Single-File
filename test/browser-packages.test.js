@@ -13,7 +13,7 @@ const built = existsSync(new URL("lib/single-file-frames.bundle.js", chrome));
 test("Each package has one save shortcut and an independent extension identity", () => {
 	const ff = manifest(firefox), mv3 = manifest(new URL("../chrome/", import.meta.url));
 	assert.equal(mv3.version, ff.version);
-	assert.equal(ff.name, "Llaquetian Get Single File");
+	assert.equal(ff.name, "Llaquet Single File");
 	assert.equal(mv3.name, ff.name);
 	assert.equal(ff.manifest_version, 2);
 	assert.equal(mv3.manifest_version, 3);
@@ -21,6 +21,7 @@ test("Each package has one save shortcut and an independent extension identity",
 	assert.ok(!mv3.key && !mv3.update_url && !mv3.browser_specific_settings);
 	for (const [config, key] of [[ff, "Ctrl+Alt+E"], [mv3, "Ctrl+Shift+E"]]) {
 		assert.deepEqual(Object.keys(config.commands).filter(name => config.commands[name].suggested_key), ["save-selected-tabs"]);
+		assert.equal(config.commands["add-current-tab-to-batch"].description, "__MSG_menuBatchCurrent__");
 		assert.equal(config.commands["save-selected-tabs"].suggested_key.default, key);
 	}
 	assert.ok(mv3.background.service_worker && mv3.action && mv3.side_panel);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-15.
+// Llaquet Single File, 2026-12-15.
 /* global URL */
 
 import { isReferenceIcon } from "./chatgpt-controls.js";

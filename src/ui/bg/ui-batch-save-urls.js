@@ -46,7 +46,11 @@ const profileSelect = document.getElementById("profileSelect");
 const PROFILE_STORAGE_KEY = "batchSaveUrlsProfileName";
 document.title = browser.i18n.getMessage("batchSaveUrlsTitle");
 const noPendingsText = browser.i18n.getMessage("batchSaveUrlsNoURLs");
-const skippedByRuleText = browser.i18n.getMessage("batchSaveUrlsSkippedByRule");
+const addCurrentTab = document.getElementById("addCurrentTab");
+const addSelectedTabs = document.getElementById("addSelectedTabs");
+const batchNotice = document.getElementById("batchNotice");
+addCurrentTab.textContent = browser.i18n.getMessage("batchCurrent");
+addSelectedTabs.textContent = browser.i18n.getMessage("batchSelected");
 addUrlButton.textContent = browser.i18n.getMessage("batchSaveUrlsAddUrlButton");
 addUrlsButton.textContent = browser.i18n.getMessage("batchSaveUrlsAddUrlsButton");
 removeAllButton.textContent = browser.i18n.getMessage("batchSaveUrlsRemoveAllButton");
@@ -57,27 +61,27 @@ addUrlsCancelButton.textContent = browser.i18n.getMessage("pendingsAddUrlsCancel
 addUrlsOKButton.textContent = browser.i18n.getMessage("pendingsAddUrlsOKButton");
 addUrlsLabel.textContent = browser.i18n.getMessage("pendingsAddUrls");
 URLLabel.textContent = browser.i18n.getMessage("batchSaveUrlsURLTitle");
-addUrlForm.onsubmit = () => {
-	const value = addUrlInput.value.trim();
-	if (!urls.includes(value)) {
-		urls.push(value);
-		addUrlInput.value = "";
-		refresh();
-	}
-	return false;
+addUrlForm.onsubmit = event => {
+	event.preventDefault();
+	const input = addUrlInput.value;
+	send("add", { urls: [input.trim()] }).then(result => {
+		if (result && !result.error && addUrlInput.value == input) {
+			addUrlInput.value = "";
+		}
+	});
 };
-removeAllButton.onclick = async () => {
-	const displayedUrls = getDisplayedUrls();
-	displayedUrls.forEach(url => statuses.delete(url));
-	urls = urls.filter(url => !displayedUrls.includes(url));
-	await refresh();
-};
+removeAllButton.onclick = () => send("remove", { urls: getReadyUrls() });
 addUrlsButton.onclick = displayAddUrlsPopup;
-if (location.href.endsWith("#side-panel")) {
+if (location.hash == "#side-panel") {
 	document.documentElement.classList.add("side-panel");
+	addCurrentTab.hidden = false;
+	addCurrentTab.onclick = () => send("add", { source: "current" });
+} else {
+	addCurrentTab.remove();
 }
-saveUrlsButton.onclick = () => processUrls("downloads.saveUrls");
-addToArchiveButton.onclick = () => processUrls("archive.addUrls");
+addSelectedTabs.onclick = () => send("add", { source: "selected" });
+saveUrlsButton.onclick = () => processUrls(false);
+addToArchiveButton.onclick = () => processUrls(true);
 viewArchiveButton.onclick = () => window.open("archive.html", "sf-archive");
 profileSelect.onchange = () => {
 	try {
@@ -93,6 +97,7 @@ let previousState;
 let urls = [];
 let DEFAULT_PROFILE_NAME, DISABLED_PROFILE_NAME;
 const statuses = new Map();
+const saving = new Set();
 
 filterButton.onclick = () => {
 	filterPanel.hidden = !filterPanel.hidden;
@@ -120,28 +125,40 @@ filterInput.onkeyup = event => {
 		refresh(true);
 	}
 };
-browser.runtime.onMessage.addListener(message => {
-	if (message.method == "newUrls.addURLs") {
-		urls = message.urls;
-		refresh();
-	}
-});
 init();
 
-async function processUrls(method) {
-	const displayedUrls = getDisplayedUrls();
-	if (displayedUrls.length) {
-		displayedUrls.forEach(url => statuses.delete(url));
-		const response = await browser.runtime.sendMessage({ method, urls: displayedUrls, profileName: profileSelect.value || undefined });
-		if (response && response.error) {
-			displayedUrls.forEach(url => statuses.set(url, response.error));
-		} else {
-			const skippedUrls = (response && response.skippedUrls) || [];
-			skippedUrls.forEach(url => statuses.set(url, skippedByRuleText));
-			urls = urls.filter(url => !displayedUrls.includes(url) || skippedUrls.includes(url));
+function displayRows(rows) {
+	urls = rows.map(row => row.url);
+	saving.clear();
+	statuses.clear();
+	for (const row of rows) {
+		if (row.saving) {
+			saving.add(row.url);
+			statuses.set(row.url, browser.i18n.getMessage("batchSaving"));
+		} else if (row.status) {
+			statuses.set(row.url, browser.i18n.getMessage(row.status));
 		}
-		refresh(true);
 	}
+	refresh(true);
+}
+
+function getReadyUrls() {
+	return getDisplayedUrls().filter(url => !saving.has(url));
+}
+
+async function send(action, data = {}) {
+	try {
+		const [tab] = await browser.tabs.query({ currentWindow: true, active: true });
+		const result = await browser.runtime.sendMessage({ method: "ui.batch." + action, tabId: tab.id, ...data });
+		batchNotice.textContent = result.error || result.notice || "";
+		return result;
+	} catch {
+		batchNotice.textContent = browser.i18n.getMessage("batchChangeFailed");
+	}
+}
+
+function processUrls(archive) {
+	return send("save", { urls: getReadyUrls(), archive, profileName: profileSelect.value || undefined });
 }
 
 async function init() {
@@ -164,7 +181,24 @@ async function init() {
 	if (storedProfileName && Array.from(profileSelect.options).some(option => option.value == storedProfileName)) {
 		profileSelect.value = storedProfileName;
 	}
-	refresh(true);
+	// Register first so additions from another window cannot disappear while
+	// this panel is waiting for its initial copy of the list.
+	let area;
+	const changes = {};
+	browser.storage.onChanged.addListener((items, name) => {
+		const change = items[name == "session" ? "privateBatchUrls" : "batchUrls"];
+		if (change && (name == "local" || name == "session")) {
+			changes[name] = change.newValue || [];
+			if (area == name) {
+				displayRows(changes[name]);
+			}
+		}
+	});
+	const result = await send("get");
+	if (result?.rows) {
+		area = result.privateWindow ? "session" : "local";
+		displayRows(changes[area] || result.rows);
+	}
 }
 
 function addProfileOption(value, text) {
@@ -184,27 +218,30 @@ function resetTable() {
 
 function updateTable(urls) {
 	if (urls.length) {
-		urls.forEach((url, indexUrl) => {
+		urls.forEach(url => {
 			const row = document.createElement("div");
 			const cellURL = document.createElement("span");
 			const cellProfile = document.createElement("span");
 			const cellCancel = document.createElement("span");
 			const buttonCancel = document.createElement("button");
 			row.className = "urls-row";
-			cellURL.textContent = url;
+			cellURL.textContent = cellURL.title = url;
 			cellURL.dir = "ltr";
 			cellURL.className = "result-url-title";
 			cellProfile.className = "result-profile";
 			displayProfile(url, cellProfile);
 			buttonCancel.textContent = "×";
-			buttonCancel.onclick = () => cancel(indexUrl);
+			buttonCancel.disabled = saving.has(url);
+			buttonCancel.setAttribute("aria-label", browser.i18n.getMessage("batchRemove", url));
+			buttonCancel.onclick = () => send("remove", { urls: [url] });
 			cellCancel.appendChild(buttonCancel);
 			cellCancel.className = "result-cancel";
 			row.appendChild(cellURL);
 			if (statuses.has(url)) {
 				const cellStatus = document.createElement("span");
 				cellStatus.className = "result-status";
-				cellStatus.textContent = statuses.get(url);
+				cellStatus.textContent = cellStatus.title = statuses.get(url);
+				cellStatus.classList.toggle("saving", saving.has(url));
 				row.appendChild(cellStatus);
 			}
 			row.appendChild(cellProfile);
@@ -219,12 +256,6 @@ async function displayProfile(url, cellProfile) {
 	cellProfile.textContent = getProfileText(profileName);
 	cellProfile.title = cellProfile.textContent;
 	cellProfile.classList.toggle("disabled", profileName == DISABLED_PROFILE_NAME);
-}
-
-async function cancel(index) {
-	statuses.delete(urls[index]);
-	urls.splice(index, 1);
-	await refresh();
 }
 
 async function displayAddUrlsPopup() {
@@ -244,13 +275,15 @@ async function displayAddUrlsPopup() {
 
 		function hideAndResolve(event, value = "") {
 			event.preventDefault();
+			window.onkeyup = null;
 			document.getElementById("formAddUrls").style.setProperty("display", "none");
 			document.body.style.setProperty("overflow-y", "");
 			resolve(value.split("\n").map(url => url.trim()).filter(url => url));
 		}
 	});
-	urls = Array.from(new Set(urls.concat(newUrls)));
-	refresh();
+	if (newUrls.length) {
+		await send("add", { urls: newUrls });
+	}
 }
 
 async function refresh(force) {
@@ -272,7 +305,7 @@ async function refresh(force) {
 			urlsTable.appendChild(row);
 		}
 	}
-	saveUrlsButton.disabled = addToArchiveButton.disabled = removeAllButton.disabled = !displayedUrls.length;
+	saveUrlsButton.disabled = addToArchiveButton.disabled = removeAllButton.disabled = !displayedUrls.some(url => !saving.has(url));
 }
 
 function getDisplayedUrls() {

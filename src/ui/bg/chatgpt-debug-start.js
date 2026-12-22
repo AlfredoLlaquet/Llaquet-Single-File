@@ -24,7 +24,7 @@ export async function showDebugStartupError(tab, error, automaticCopy, offscreen
 	} catch (readError) {
 		details.pageAccess = String(readError);
 	}
-	const report = "Llaquetian Get Single File — debug report\n\n" + JSON.stringify(details, null, 2) +
+	const report = "Llaquet Single File — debug report\n\n" + JSON.stringify(details, null, 2) +
 		"\n\nFull live page HTML at the stop\n\n" + (html || browserName + " could not read the conversation tab.");
 	// Chrome's worker cannot create blob URLs. Its offscreen document holds
 	// the bytes in memory until the report tab reads them or closes.

@@ -3,7 +3,7 @@
  * contact : gildas.lormeau <at> gmail.com
  *
  * This file is part of SingleFile.
- * Modified for Llaquetian Get Single File on December 21, 2026.
+ * Modified for Llaquet Single File on December 21, 2026.
  *
  *   The code in this file is free software: you can redistribute it and/or
  *   modify it under the terms of the GNU Affero General Public License

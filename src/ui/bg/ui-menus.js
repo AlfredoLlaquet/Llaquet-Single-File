@@ -3,7 +3,7 @@
  * contact : gildas.lormeau <at> gmail.com
  *
  * This file is part of SingleFile.
- * Modified for Llaquetian Get Single File on December 21, 2026.
+ * Modified for Llaquet Single File on December 21, 2026.
  *
  *   The code in this file is free software: you can redistribute it and/or
  *   modify it under the terms of the GNU Affero General Public License
@@ -24,6 +24,7 @@
 
 /* global browser, URL, setTimeout, clearTimeout */
 
+import { queueFromTab } from "../../core/bg/batch-urls.js";
 import * as config from "./../../core/bg/config.js";
 import { queryTabs } from "./../../core/bg/tabs-util.js";
 import * as tabsData from "./../../core/bg/tabs-data.js";
@@ -286,6 +287,9 @@ function registerItem(id, item) {
 }
 
 function getContexts(surface, entry) {
+	if (entry.action == "add-link-to-batch") {
+		return surface == "page" ? ["link"] : [];
+	}
 	if (surface == "page") {
 		const contexts = entry.contexts || ACTIONS[entry.action].contexts || CONTEXTS;
 		return contexts.flatMap(context => PAGE_CONTEXTS[context] || []);
@@ -346,6 +350,9 @@ async function initialize() {
 			const item = menuItems.get(event.menuItemId);
 			if (!item) {
 				return;
+			}
+			if (item.action.endsWith("-to-batch")) {
+				return queueFromTab(item.action, tab, event.linkUrl);
 			}
 			const profileOptions = await getProfileOptions(item.profileName);
 			if (item.action == "save-page") {

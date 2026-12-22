@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-01.
+// Llaquet Single File, 2026-12-01.
 /* global browser, document */
 
 const phaseMessages = {

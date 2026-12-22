@@ -21,6 +21,9 @@ case ${1:-all} in
     smoke)
         check_capture firefox-chatgpt "${basic_cases[@]}"
         ;;
+    batch)
+        check_capture batch-save
+        ;;
     conversations)
         check_capture firefox-chatgpt "${basic_cases[@]}"
         check_capture firefox-chatgpt shells hydrate reverse transcript gap empty busy incomplete completing
@@ -68,12 +71,12 @@ case ${1:-all} in
         check_capture firefox-chatgpt-shared-icons
         ;;
     all)
-        for group in conversations streaming window-500 reverse-500 long graphics frames delayed controls history layout; do
+        for group in batch conversations streaming window-500 reverse-500 long graphics frames delayed controls history layout; do
             bash test/check-chrome.sh "$group" || failed+=("$group")
         done
         ;;
     *)
-        echo "Choose smoke, conversations, streaming, window-500, reverse-500, long, graphics, frames, delayed, controls, history, layout or all." >&2
+        echo "Choose smoke, batch, conversations, streaming, window-500, reverse-500, long, graphics, frames, delayed, controls, history, layout or all." >&2
         exit 2
         ;;
 esac

@@ -1,8 +1,12 @@
 # Privacy and optional services
 
-Llaquetian Get Single File processes pages in Firefox or Chrome. By default your browser saves each archive on your computer. The extension can request resources referenced by the page, including images, fonts and frames that the page has not displayed yet.
+Llaquet Single File processes pages in Firefox or Chrome. By default your browser saves each archive on your computer. The extension can request resources referenced by the page, including images, fonts and frames that the page has not displayed yet.
 
 For a drawing the extension cannot read directly, Chrome can take a screenshot of the visible tab. The extension crops the screenshot in memory and returns only the drawing to the conversation. It checks which tab is active before and after the capture. The extension does not write the whole screenshot to disk or send it to a remote service.
+
+## Addresses waiting to be saved
+
+The batch list can contain private conversation addresses. Ordinary windows share a list in the browser profile’s local storage. The list survives a restart. A successful save or removal deletes the address from the list. The extension excludes these addresses from exported and synchronized settings. Private windows keep their own list in memory for the browser session. Adding an address does not open the page. When you start a batch, the browser visits each address using your current sign-in.
 
 ## What leaves your computer
 
@@ -21,4 +25,4 @@ In a private window, the extension skips the list. To keep a proof, save the pag
 
 Starting with version 1.47.0.1, the fork no longer connects to Google Drive or Dropbox. It clears the old sign-in records from its own local storage and from synchronized settings when synchronization is enabled. The extension makes no request to either service to revoke access. You can review previous authorizations in your account settings at each service. The original SingleFile extension keeps its own settings.
 
-Last updated December 21, 2026. [Revision history](https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File/commits/main/privacy.md)
+Last updated December 21, 2026. [Revision history](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commits/main/privacy.md)

@@ -510,3 +510,49 @@ html.side-panel #viewArchiveButton {
         color: black;
     }
 }
+
+.batch-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+}
+
+.batch-tabs button {
+    white-space: normal;
+    font: inherit;
+    min-height: 24px;
+}
+
+.batch-tabs [hidden] {
+    display: none;
+}
+
+#batchNotice {
+    align-self: stretch;
+    text-align: end;
+    line-height: 1.5;
+    padding: 3px 0 6px;
+}
+
+#batchNotice:empty {
+    display: none;
+}
+
+.urls-row .result-status {
+    max-width: 45%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.urls-row .result-status.saving {
+    color: inherit;
+}
+
+.side-panel .result-status {
+    margin-inline: 6px;
+}
+
+.header-buttons>form>input {
+    min-width: 0;
+}

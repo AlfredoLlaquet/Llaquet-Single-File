@@ -24,6 +24,7 @@
 /* global browser */
 
 import { queryTabs } from "./../../core/bg/tabs-util.js";
+import { queueFromTab } from "../../core/bg/batch-urls.js";
 import * as config from "./../../core/bg/config.js";
 
 const commands = browser.commands;
@@ -41,7 +42,12 @@ function init(businessApi) {
 
 if (BROWSER_COMMANDS_API_SUPPORTED) {
 	commands.onCommand.addListener(async command => {
-		if (command == "save-selected-tabs") {
+		if (command == "add-current-tab-to-batch") {
+			const [tab] = await queryTabs({ currentWindow: true, active: true });
+			if (tab) {
+				await queueFromTab(command, tab);
+			}
+		} else if (command == "save-selected-tabs") {
 			const highlightedTabs = await queryTabs({ currentWindow: true, highlighted: true });
 			business.saveTabs(highlightedTabs, { optionallySelected: true });
 		} else if (command == "save-all-tabs") {

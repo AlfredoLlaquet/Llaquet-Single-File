@@ -1,6 +1,6 @@
-# Building Llaquetian Get Single File
+# Building Llaquet Single File
 
-Version 1.48.0.2, December 21, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
+Version 1.48.0.3, December 22, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
@@ -54,7 +54,9 @@ From the directory containing the three ZIPs, run the following command.
 xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
 ```
 
-For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `frames`, `delayed`, `controls`, `history` and `layout`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
+For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `batch`, `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `frames`, `delayed`, `controls`, `history` and `layout`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
+
+To check the batch list alone after building, run `bash test/check-firefox.sh batch` and `xvfb-run -a bash test/check-chrome.sh batch`. Both commands use the same local test pages. The test switches tabs, checks the waiting conversation and reopens the downloads without network access.
 
 ## Build the public packages on GitHub
 
@@ -64,6 +66,6 @@ The release job rehearses both upstream merges in an isolated Git repository wit
 
 ## Refresh the public downloads
 
-After every browser job passes, the workflow on the candidate branch checks that only the maintenance record changed during testing. It adds the three versioned ZIPs and their unversioned copies to `downloads/` in one commit on that branch. It refuses to overwrite an existing version or push over a concurrent change. The default branch is excluded from that step. This repository distributes the files directly from GitHub without a separate store submission.
+After every browser job passes, the workflow on the candidate branch checks that only the maintenance record changed during testing. It adds the three versioned ZIPs and two unversioned copies of each package to `downloads/` in one commit on that branch. It refuses to overwrite an existing version or push over a concurrent change. The default branch is excluded from that step. This repository distributes the files directly from GitHub without a separate store submission.
 
-Compare the six files with the checksums in the artifact. Check that the README links select the versioned Firefox, Chrome and source ZIPs. Record the results and the run link in `BETTER_AGENTS.md`. After authorization, fast-forward the default branch and verify the three public links against the same checksums.
+The current names start with `Llaquet-Single-File`. Keep the old unversioned names beginning with `Llaquetian-Get-Single-File` for existing bookmarks. Compare the nine files with the checksums in the artifact. Check that the README links select the versioned Firefox, Chrome and source ZIPs. Record the results and the run link in `BETTER_AGENTS.md`. After authorization, fast-forward the default branch and verify the three public links against the same checksums.

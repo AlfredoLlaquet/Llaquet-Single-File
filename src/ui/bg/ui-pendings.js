@@ -46,6 +46,7 @@ document.getElementById("statusLabel").textContent = browser.i18n.getMessage("pe
 const statusText = {
 	pending: browser.i18n.getMessage("pendingsPendingStatus"),
 	processing: browser.i18n.getMessage("pendingsProcessingStatus"),
+	hidden: browser.i18n.getMessage("batchHiddenChat"),
 	cancelling: browser.i18n.getMessage("pendingsCancellingStatus")
 };
 const noPendingsText = browser.i18n.getMessage("pendingsNoPendings");
@@ -94,11 +95,14 @@ function updateTable(results) {
 				cellURL.dir = "auto";
 			}
 			cellURL.className = "result-url-title";
-			cellURL.onclick = () => selectTab(taskInfo.tabId);
+			if (taskInfo.tabId) {
+				cellURL.onclick = () => selectTab(taskInfo.tabId);
+			}
 			if (taskInfo.cancelled) {
 				cellStatus.textContent = statusText.cancelling;
 			} else {
 				cellStatus.textContent = statusText[taskInfo.status];
+				cellStatus.title = cellStatus.textContent;
 				buttonCancel.textContent = "×";
 				buttonCancel.onclick = () => cancel(taskInfo.id);
 				cellCancel.appendChild(buttonCancel);

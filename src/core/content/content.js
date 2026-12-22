@@ -3,7 +3,7 @@
  * contact : gildas.lormeau <at> gmail.com
  * 
  * This file is part of SingleFile.
- * Modified for Llaquetian Get Single File on 2026-12-01 to capture ChatGPT conversations.
+ * Modified for Llaquet Single File on 2026-12-01 to capture ChatGPT conversations.
  * Updated on 2026-12-21 to share capture and diagnostics with the Chrome package.
  *
  *   The code in this file is free software: you can redistribute it and/or 
@@ -417,6 +417,10 @@ async function processPage(options) {
 async function getPage(options) {
 	const frames = singlefile.processors.frameTree;
 	const captureConversation = canCaptureConversation(options, location.href) && isChatGPTConversation(location.href, document);
+	if (options.batch && canCaptureConversation(options, options.originalUrl) &&
+		isChatGPTConversation(options.originalUrl) && !captureConversation) {
+		throw new Error("ChatGPT did not open the requested conversation. Check that you can read the chat in this browser.");
+	}
 	if (options.conversationDebug && !captureConversation) {
 		throw new Error("Open a ChatGPT conversation before starting a debug capture.");
 	}
@@ -552,6 +556,9 @@ async function prepareChatGPTConversation(options) {
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
 		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon } = await collectChatGPTConversation({
 			doc: document, signal, debug: conversationDebug,
+			onVisibilityPause(hidden) {
+				browser.runtime.sendMessage({ method: "downloads.chatVisibility", taskId: options.taskId, hidden }).catch(() => {});
+			},
 			citationIcons: { imageByteLimit, linkBlockedImages: options.blockImages && options.linkBlockedImages },
 			tabIconByteLimit: options.saveFavicon ? imageByteLimit : 0,
 			async captureSurface(node, waitForOpacity) {

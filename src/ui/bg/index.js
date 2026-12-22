@@ -26,6 +26,9 @@ import * as menus from "./ui-menus.js";
 import * as command from "./ui-commands.js";
 import { sendMessage } from "./../../core/bg/tabs-util.js";
 
+import { onBatchMessage } from "../../core/bg/batch-urls.js";
+
+let business;
 const downloadReports = new Map();
 
 export {
@@ -46,12 +49,16 @@ export {
 };
 
 function init(businessApi) {
+	business = businessApi;
 	menus.init(businessApi);
 	button.init(businessApi);
 	command.init(businessApi);
 }
 
 function onMessage(message, sender) {
+	if (message.method.startsWith("ui.batch.")) {
+		return business.tasksRestored.then(() => onBatchMessage(message, sender, business));
+	}
 	if (message.method.endsWith(".refreshMenu")) {
 		return menus.onMessage(message, sender);
 	} else {

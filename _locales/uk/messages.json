@@ -60,7 +60,7 @@
 		"description": "Command label: 'Custom shortcut #10'"
 	},
 	"menuSavePage": {
-		"message": "Зберегти сторінку з допомогою Llaquetian Get Single File",
+		"message": "Зберегти сторінку з допомогою Llaquet Single File",
 		"description": "Menu entry: 'Save page with SingleFile'"
 	},
 	"menuSaveSelectedLinks": {
@@ -188,7 +188,7 @@
 		"description": "Menu entry: 'Auto-save' > Auto-save all tabs'"
 	},
 	"buttonDefaultTooltip": {
-		"message": "Зберегти сторінку з допомогою Llaquetian Get Single File",
+		"message": "Зберегти сторінку з допомогою Llaquet Single File",
 		"description": "Button title: 'Save page with SingleFile'"
 	},
 	"buttonBlockedBadge": {
@@ -1120,6 +1120,51 @@
 	"chatCapturePreparing": {
 		"message": "Підготовка до збереження…",
 		"description": "Shown while Firefox prepares to save the conversation"
+	},
+	"menuBatchCurrent": {
+		"message": "Add current tab to batch"
+	},
+	"menuBatchSelected": {
+		"message": "Add selected tabs to batch"
+	},
+	"menuBatchLink": {
+		"message": "Add link to batch"
+	},
+	"batchCurrent": {
+		"message": "Add current tab"
+	},
+	"batchSelected": {
+		"message": "Add selected tabs"
+	},
+	"batchAddedOne": {
+		"message": "Added 1 URL to the batch."
+	},
+	"batchAddedMany": {
+		"message": "Added $1 URLs to the batch."
+	},
+	"batchDuplicate": {
+		"message": "1 URL was already in the batch."
+	},
+	"batchDuplicates": {
+		"message": "$1 URLs were already in the batch."
+	},
+	"batchUnsupported": {
+		"message": "The batch accepts only web pages and local files."
+	},
+	"batchSaving": {
+		"message": "Saving…"
+	},
+	"batchRetry": {
+		"message": "Not saved. Try again."
+	},
+	"batchHiddenChat": {
+		"message": "Waiting for the chat tab to become visible"
+	},
+	"batchChangeFailed": {
+		"message": "The extension could not update the batch. Reopen the list and try again."
+	},
+	"batchRemove": {
+		"message": "Remove $1 from the batch"
 	},
 	"chatCaptureSeeking": {
 		"message": "Scrolling to chat start",

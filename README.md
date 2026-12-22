@@ -1,4 +1,4 @@
-# Llaquetian Get Single File
+# Llaquet Single File
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
@@ -13,6 +13,7 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
 - [Install in Firefox](#install-in-firefox)
 - [Update in Firefox](#update-in-firefox)
 - [Save a conversation](#save-a-conversation)
+- [Save a batch of URLs](#save-a-batch-of-urls)
 - [What goes into the file](#what-goes-into-the-file)
 - [Investigate a capture problem](#investigate-a-capture-problem)
 - [About the Author](#about-the-author)
@@ -25,6 +26,7 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
     - [Building from source](#building-from-source)
     - [Running the Chrome tests](#running-the-chrome-tests)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.48.0.3](#version-14803)
     - [Version 1.48.0.2](#version-14802)
     - [Version 1.48.0.1](#version-14801)
     - [Version 1.47.0.10](#version-147010)
@@ -54,16 +56,16 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
 
 ## Install in Chrome
 
-1. [Download for Chrome][chrome-download]. Extract the ZIP into a folder you can leave in place, such as `Documents/Llaquetian-Get-Single-File`.
+1. [Download for Chrome][chrome-download]. Extract the ZIP into a folder you can leave in place, such as `Documents/Llaquet-Single-File`.
 2. Enter `chrome://extensions` in Chrome’s address bar. Turn on **Developer mode** and click **Load unpacked**.
-3. Select the extracted folder that contains `manifest.json`. Chrome adds **Llaquetian Get Single File** to its list of extensions. To keep the button visible, open the **Extensions** menu on the toolbar and pin the extension.
+3. Select the extracted folder that contains `manifest.json`. Chrome adds **Llaquet Single File** to its list of extensions. To keep the button visible, open the **Extensions** menu on the toolbar and pin the extension.
 4. Reload any ChatGPT tabs you already had open. Save a conversation with **Ctrl+Shift+E** (**Command+Shift+E** on a Mac) or the toolbar button.
 
 Chrome remembers the folder when it restarts. Keep **Developer mode** on and leave the folder where you put it. To change the shortcut or resolve a conflict with another extension, open `chrome://extensions/shortcuts`. To stop using the extension, disable it or click **Remove** on its entry at `chrome://extensions`.
 
 ## Update in Chrome
 
-Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquetian Get Single File** and check the version. Refresh any open ChatGPT tabs.
+Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
 [chrome-download]: ./downloads/Llaquetian-Get-Single-File-Chrome-1.48.0.2.zip?raw=true
 
@@ -73,7 +75,7 @@ Download the new [Chrome ZIP][chrome-download]. When no save is in progress, rep
 2. In Firefox, enter `about:debugging#/runtime/this-firefox` in the address bar.
 3. Click **Load Temporary Add-on** and select the ZIP you downloaded.
 
-You’ll find **Llaquetian Get Single File** in Firefox’s **Extensions** menu. It can run alongside the original SingleFile. After restarting Firefox, repeat steps 2 and 3 with the same ZIP.
+You’ll find **Llaquet Single File** in Firefox’s **Extensions** menu. It can run alongside the original SingleFile. After restarting Firefox, repeat steps 2 and 3 with the same ZIP.
 
 ## Update in Firefox
 
@@ -103,7 +105,7 @@ Use the toolbar button or the shortcut for your browser to save the current tab 
 In each tab, the shortcut saves the highlighted content. When nothing is highlighted, it saves the whole page, including the full conversation on a supported ChatGPT page.
 
 1. Open a conversation or its shared link in Chrome or Firefox. For a complete copy of the latest reply, give ChatGPT time to finish writing it. You can start anywhere in the conversation.
-2. Press the shortcut or click **Llaquetian Get Single File**. Keep the tab in front. **Preparing to save…** appears while the extension loads the capture tools. **Scrolling to chat start** means it is going back through the chat. At the top, **Waiting for earlier messages to load** explains why the chat can sit still for several seconds. The panel counts messages as the extension collects them from top to bottom. **Checking message order again** means the extension is revisiting part of the chat to see which message came first. **Preparing the HTML file** means collection has finished. A chat with hundreds of messages can take a few minutes.
+2. Press the shortcut or click **Llaquet Single File**. The extension activates the chat tab for you. **Preparing to save…** appears while the extension loads the capture tools. **Scrolling to chat start** means it is going back through the chat. At the top, **Waiting for earlier messages to load** explains why the chat can sit still for several seconds. The panel counts messages as the extension collects them from top to bottom. **Checking message order again** means the extension is revisiting part of the chat to see which message came first. **Preparing the HTML file** means collection has finished. A chat with hundreds of messages can take a few minutes.
 3. **Cancel** stays at the top right of the panel. Immediately to its left, **Pause** stops the save and changes to **Resume**. When you can skip a wait, **Skip** appears to the left of **Pause**. The buttons stay in place as the panel changes size. The extension restores your reading position when collection ends.
 4. Open the saved HTML file from your browser’s **Downloads**. Use **Ctrl+F** to find text anywhere in the saved conversation, or **Command+F** on a Mac. The file also opens when you are offline.
 
@@ -116,6 +118,22 @@ ChatGPT sometimes shows an empty box before it supplies an image address. The ex
 If a message stays empty, ChatGPT is still writing, or the extension detects a gap, it continues with what it can read. When the save finishes without a warning, the panel closes. When problems remain, the panel lists the warnings. For example, you might see “2 icons, 3 images and 4 visualizations failed to load.” The warning lists skipped items and confirmed deletions separately. You can dismiss the panel. The saved file ends with notes about problems that affect that copy. If the chat never shows any readable messages, the extension reports that it could not create an archive.
 
 A note about message order can mean two things. The browser may never have shown enough neighboring messages together to establish their order, or ChatGPT may have shown the same messages in different orders as the page scrolled. The note tells you which happened. The extension keeps the messages it read and uses their positions to resolve any remaining uncertainty.
+
+## Save a batch of URLs
+
+You can collect pages as you browse and save them later. Right-click a page and open the **Llaquet Single File** menu. **Add current tab to batch** adds the page you’re reading. **Add selected tabs to batch** adds the tabs you’ve selected in that window, in tab order. Right-click a link to choose **Add link to batch** without opening the destination.
+
+Open **Batch save URLs** to review the list. The side panel has **Add current tab** and **Add selected tabs**. When the list fills a browser tab, the only new button is **Add selected tabs**. Leave the list open and hold **Ctrl** (**Command** on a Mac) while clicking the other tabs you want to include. The extension skips its own pages and browser settings. You can also paste one address or click **Add URLs…** to paste several, one per line.
+
+The panel and the full tab share one list across ordinary windows in the same browser profile. Closing the list or restarting the browser preserves unsaved addresses. Adding the same URL twice leaves one copy. Private windows use a separate list that expires when the browser session ends.
+
+Choose a profile or keep the current rules. Click **Save pages** to save each page separately. To combine several pages in an archive, click **Add to the archive in progress**. A filter limits the pages you save or remove to the matching rows. A successful save removes that address. If you cancel, a rule skips the page or a save fails, the address stays in the list for another attempt.
+
+**For ChatGPT**, add the address of a conversation you can reopen in the same browser profile. The extension opens a fresh tab for each address. A temporary chat that exists only in an open tab needs a direct toolbar save. Sign in before starting a batch of private chats.
+
+The extension activates one chat at a time in the window where you started the batch. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Return to the chat to continue. You can also select its address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
+
+To add a page from the keyboard, assign a shortcut to **Add current tab to batch**. In Firefox, open `about:addons` and choose **Manage Extension Shortcuts** from the gear menu. In Chrome, open `chrome://extensions/shortcuts`. This command starts without a shortcut, so your usual save shortcut keeps working.
 
 ## What goes into the file
 
@@ -137,7 +155,7 @@ ChatGPT fades some illustrations into view as you scroll. The extension saves th
 
 ## Investigate a capture problem
 
-1. Right-click a blank area of the open conversation. Choose **Llaquetian Get Single File → Save conversation in debug mode**. Debug mode applies to this save only. The toolbar button and keyboard shortcut still run an ordinary save.
+1. Right-click a blank area of the open conversation. Choose **Llaquet Single File → Save conversation in debug mode**. Debug mode applies to this save only. The toolbar button and keyboard shortcut still run an ordinary save.
 2. Allow your browser to copy text to the clipboard when it asks. At each capture problem, the extension pauses and copies a numbered report. The panel tells you when you can paste the report. If you decline permission, click **Copy report**. If your browser still prevents copying, the panel selects the report so you can press **Ctrl+C**.
 3. **Paste the report somewhere private before pressing Continue.** The next stop can replace the clipboard. If the panel reports a change while a picture is loading, click **Copy report** again. The new copy includes the original report and a timed list of changes. Resizing the window alone can change the dimensions in that list without prompting you to copy the report again.
 4. Choose **Continue** to resume or **Cancel** to end the capture. If the extension can no longer verify which messages belong to the conversation, **Continue** lets it finish with the messages it could verify.
@@ -153,6 +171,8 @@ Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is fr
 ## Nerd Section
 
 ### Scope and capture commands
+
+The scheduler treats a ChatGPT conversation as a foreground save for the duration of that task. It never writes the profile’s `processInForeground` preference. The collector uses the page’s visibility to suspend its progress timers. Selecting a tab in its own window does not request a change of desktop or bring another window to the front.
 
 The conversation collector runs in desktop Firefox and Chrome. The toolbar button and a manual full-page save invoke it on eligible ChatGPT pages. A shortcut that saves a selection will use the collector when there is no selection. Explicit selection, frame, CSS-selector, and raw-page captures keep their SingleFile meanings. Automatic saves have their own upstream capture path. Whole-page saves on ordinary websites continue to use SingleFile.
 
@@ -226,7 +246,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.2** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.3** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -234,7 +254,7 @@ Chrome uses Manifest V3. Its service worker handles commands and coordinates dow
 
 #### Loading an extracted checkout
 
-The GitHub project ZIP includes the built Firefox extension inside a top-level folder. For Chrome, use the [Chrome package][chrome-download] or build it from source. The repository’s `chrome/` directory contains only the parts that differ from Firefox. After extracting it, use **Load Temporary Add-on** in `about:debugging#/runtime/this-firefox` and select that folder’s `manifest.json`. When updating the same folder in place, click **Reload** on the extension’s entry. When switching to a new folder, select its `manifest.json` with **Load Temporary Add-on**. Refresh open ChatGPT tabs after updating. To check the installed version, open **Extensions** in `about:addons` and select **Llaquetian Get Single File**.
+The GitHub project ZIP includes the built Firefox extension inside a top-level folder. For Chrome, use the [Chrome package][chrome-download] or build it from source. The repository’s `chrome/` directory contains only the parts that differ from Firefox. After extracting it, use **Load Temporary Add-on** in `about:debugging#/runtime/this-firefox` and select that folder’s `manifest.json`. When updating the same folder in place, click **Reload** on the extension’s entry. When switching to a new folder, select its `manifest.json` with **Load Temporary Add-on**. Refresh open ChatGPT tabs after updating. To check the installed version, open **Extensions** in `about:addons` and select **Llaquet Single File**.
 
 #### Building from source
 
@@ -274,6 +294,12 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.48.0.3
+
+Llaquetian Get Single File is now **Llaquet Single File**. The Firefox add-on keeps its identifier. Both browsers keep their existing save shortcuts. The project moved to [Llaquet-Single-File](https://github.com/AlfredoLlaquet/Llaquet-Single-File). The previous unversioned download links still provide current packages.
+
+The [batch test](test/batch-save.py) adds two conversations and a regular page, hides the first conversation, waits for the extension to report the pause and reopens the three saved pages offline. The [queue tests](test/batch-urls.test.js) cover concurrent additions, retries, restarts and the interaction between automatic and manual pauses.
 
 #### Version 1.48.0.2
 

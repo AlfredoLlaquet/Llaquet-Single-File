@@ -41,7 +41,7 @@ def main():
     new_package = Path(sys.argv[1]).resolve(strict=True)
     upstream = Path(sys.argv[2]).resolve(strict=True)
     target = version(new_package)
-    versions = Path("downloads").glob("Llaquetian-Get-Single-File-Firefox-*.zip")
+    versions = Path("downloads").glob("Llaquet*-Single-File-Firefox-*.zip")
     previous = max((path for path in versions if version(path) < target), key=version).resolve()
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)

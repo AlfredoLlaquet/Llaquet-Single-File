@@ -3,7 +3,7 @@
  * contact : gildas.lormeau <at> gmail.com
  * 
  * This file is part of SingleFile.
- * Modified on 2026-12-21 for Llaquetian Get Single File in Firefox and Chrome.
+ * Modified on 2026-12-21 for Llaquet Single File in Firefox and Chrome.
  *
  *   The code in this file is free software: you can redistribute it and/or 
  *   modify it under the terms of the GNU Affero General Public License 
@@ -59,6 +59,7 @@ browser.runtime.sendMessage({ method: "bootstrap.init" }).then(message => {
 });
 browser.runtime.onMessage.addListener(message => {
 	if ((autoSaveEnabled && message.method == "content.autosave") ||
+		message.method == "content.batchNotice" ||
 		message.method == "content.prepareConversation" ||
 		message.method == "content.dismissPreparation" ||
 		message.method == "content.maybeInit" ||
@@ -132,7 +133,32 @@ function executeBootstrap(data) {
 	document.dispatchEvent(new CustomEvent("single-file-bootstrap", { detail: { data } }));
 }
 
+let batchNotice;
+
+function showBatchNotice(text) {
+	batchNotice?.remove();
+	const host = batchNotice = document.createElement("div");
+	host.className = "single-file-ui-element";
+	host.style.cssText = "all: initial !important; position: fixed !important; inset: auto 16px 16px auto !important; z-index: 2147483647 !important; pointer-events: none !important;";
+	const notice = document.createElement("div");
+	notice.style.cssText = "max-width: min(360px, 85vw); padding: 12px 16px; border-radius: 6px; background: #192737; color: white; font: 14px/1.5 system-ui; box-shadow: 0 2px 10px #0004";
+	notice.setAttribute("role", "status");
+	host.attachShadow({ mode: "closed" }).appendChild(notice);
+	document.documentElement.appendChild(host);
+	notice.textContent = text;
+	setTimeout(() => {
+		host.remove();
+		if (batchNotice == host) {
+			batchNotice = undefined;
+		}
+	}, 3000);
+}
+
 async function onMessage(message) {
+	if (message.method == "content.batchNotice") {
+		showBatchNotice(message.text);
+		return {};
+	}
 	if (message.method == "content.prepareConversation") {
 		// Chrome waits for an explicit reply even when this tab has no chat
 		// or will save a selection without showing the conversation panel.

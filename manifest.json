@@ -1,7 +1,7 @@
 {
-	"name": "Llaquetian Get Single File",
-	"author": "Gildas Lormeau (SingleFile), Alfredo Llaquet-Alsina (Llaquetian Get Single File)",
-	"homepage_url": "https://github.com/AlfredoLlaquet/Llaquetian-Get-Single-File",
+	"name": "Llaquet Single File",
+	"author": "Gildas Lormeau (SingleFile), Alfredo Llaquet-Alsina (Llaquet Single File)",
+	"homepage_url": "https://github.com/AlfredoLlaquet/Llaquet-Single-File",
 	"icons": {
 		"16": "src/ui/resources/icon_16.png",
 		"32": "src/ui/resources/icon_32.png",
@@ -9,7 +9,7 @@
 		"64": "src/ui/resources/icon_64.png",
 		"128": "src/ui/resources/icon_128.png"
 	},
-	"version": "1.48.0.2",
+	"version": "1.48.0.3",
 	"description": "__MSG_extensionDescription__",
 	"content_scripts": [
 		{
@@ -58,7 +58,7 @@
 	},
 	"sidebar_action": {
 		"browser_style": true,
-		"default_title": "Llaquetian Get Single File",
+		"default_title": "Llaquet Single File",
 		"default_panel": "src/ui/pages/panel.html",
 		"default_icon": "src/ui/resources/icon_128.png",
 		"open_at_install": false
@@ -121,6 +121,9 @@
 		},
 		"custom-command-9": {
 			"description": "__MSG_commandCustomShortcut9__"
+		},
+		"add-current-tab-to-batch": {
+			"description": "__MSG_menuBatchCurrent__"
 		},
 		"add-tab-to-archive": {
 			"description": "__MSG_menuAddTabToArchive__"

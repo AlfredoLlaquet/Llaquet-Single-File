@@ -6,7 +6,7 @@ SingleFile is a browser extension designed to help users save web pages as compl
 ## I am a web archivist, is it ok to use SingleFile to archive content?
 No, SingleFile is not a tool used by professionals to archive content on the Web, especially in the academic field. Professionals prefer to rely on tools based on the [WARC specification](https://iipc.github.io/warc-specifications/) instead. 
 
-## Where does Llaquetian Get Single File send a saved page?
+## Where does Llaquet Single File send a saved page?
 Firefox saves the page on your computer by default. If you choose a remote destination, the extension sends the page to the server you configured. Saving can also require downloads of images, fonts or other resources from the original page. See [Privacy and optional services](privacy.md).
 
 ## Why can't I save some pages like https://addons.mozilla.org/addon/single-file?

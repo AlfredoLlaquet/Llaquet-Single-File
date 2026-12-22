@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-14.
+// Llaquet Single File, 2026-12-14.
 
 import { browserName } from "./chatgpt-browser.js";
 
@@ -204,7 +204,7 @@ export function createConversationDebug({ doc, version, showStop, signal }) {
 			if (initialArtwork) {
 				state.artworkAtStop = initialArtwork;
 			}
-			sections.push("Llaquetian Get Single File — debug report " + number, JSON.stringify(state, null, 2),
+			sections.push("Llaquet Single File — debug report " + number, JSON.stringify(state, null, 2),
 				"Full live page HTML at the stop", documentHTML(doc));
 			additionalDocuments(doc, "Live page", sections);
 			const original = sections.join("\n\n");

@@ -75,6 +75,13 @@ export {
 	encodeSharpCharacter
 };
 
+function markFailedDownload(taskId) {
+	const task = business.getTaskInfo(taskId);
+	if (task) {
+		task.downloadFailed = true;
+	}
+}
+
 async function onMessage(message, sender) {
 	if (message.method.endsWith(".download")) {
 		return downloadTabPage(message, sender.tab);
@@ -88,6 +95,13 @@ async function onMessage(message, sender) {
 			}
 		}
 		business.onSaveEnd(message.taskId);
+		return {};
+	}
+	if (message.method.endsWith(".chatVisibility")) {
+		const task = business.getTaskInfo(message.taskId);
+		if (task && task.tab.id == sender.tab?.id) {
+			task.waitingForVisibility = message.hidden;
+		}
 		return {};
 	}
 	if (message.method.endsWith(".getInfo")) {
@@ -268,6 +282,7 @@ async function downloadContent(blob, tab, incognito, message) {
 			await proof.add(message.hash, Object.assign({ incognito: tab.incognito }, message), response);
 		}
 	} catch (error) {
+		markFailedDownload(message.taskId);
 		if (!error.message || error.message != "upload_cancelled") {
 			console.error(error); // eslint-disable-line no-console
 			ui.onError(tabId, error.message, error.link, error.stack);
@@ -330,6 +345,7 @@ async function downloadCompressedContent(message, tab) {
 			await saveCompressedContent(blob, pageData.mimeType, message, tab);
 		}
 	} catch (error) {
+		markFailedDownload(message.taskId);
 		onDownloadError(tabId, error);
 	} finally {
 		if (message.url) {
@@ -495,6 +511,9 @@ async function saveCompressedContent(blob, mimeType, message, tab) {
 				infobarPositionRight: message.infobarPositionRight
 			});
 			downloadCancelled = Boolean(response && response.cancelled);
+			if (downloadCancelled) {
+				markFailedDownload(message.taskId);
+			}
 		}
 	}
 	if (message.bookmarkId && message.replaceBookmarkURL && response && HTTP_URL_REGEXP.test(response.url)) {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-01.
+// Llaquet Single File, 2026-12-01.
 /* global document, URL */
 
 import { copyTabIcon, finishCitationIcons, newArchive, snapshot } from "./chatgpt-appearance.js";
+import { trackVisibility } from "./chatgpt-visibility.js";
 import { browserName } from "./chatgpt-browser.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
 import { clickHistoryRetry, earlierMessage, findHistoryFailure, historyNoticeChanged } from "./chatgpt-history.js";
@@ -169,12 +170,24 @@ function plainSnapshot(entry, archive) {
 	}
 }
 
-export async function collectChatGPTConversation({ doc = document, signal, onProgress, onVisualProgress, onPhase, onWarning, onWait, waitIfPaused, pausedDuration, captureRegion, captureSurface, citationIcons, tabIconByteLimit = 0, debug } = {}) {
+export async function collectChatGPTConversation(options = {}) {
+	const { doc = document, signal, pausedDuration, onVisibilityPause } = options;
+	const visibility = trackVisibility(doc, signal,
+		() => doc.defaultView.performance.now() - (pausedDuration?.() || 0), onVisibilityPause);
+	try {
+		return await readConversation(doc, visibility, options);
+	} finally {
+		visibility.close();
+	}
+}
+
+async function readConversation(doc, visibility, { signal, onProgress, onVisualProgress, onPhase, onWarning, onWait,
+	waitIfPaused, pausedDuration, captureRegion, captureSurface, citationIcons, tabIconByteLimit = 0, debug }) {
 	const url = new URL(doc.location.href), win = doc.defaultView;
-	const wallTime = () => win.performance.now();
+	const wallTime = visibility.now;
 	let pausedTime = 0, lastMutation = 0, phase;
 	let debugPauses = 0, pauseStarted;
-	const now = () => (debugPauses ? pauseStarted : wallTime()) - pausedTime - (pausedDuration?.() || 0);
+	const now = () => (debugPauses ? pauseStarted : wallTime()) - pausedTime;
 	const started = now();
 	let lastProgressAt = started, furthest = -1;
 	const wait = ms => new Promise(resolve => win.setTimeout(resolve, ms));
@@ -237,9 +250,6 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 		if (!sameConversation()) {
 			throw new CaptureInterrupted("The ChatGPT conversation changed or its message list was replaced during capture. Only messages already read from the original conversation could be saved.");
 		}
-		if (doc.hidden) {
-			throw new CaptureInterrupted("The ChatGPT tab stopped being visible. Only messages rendered before the tab was hidden could be saved.");
-		}
 		if (now() - lastProgressAt > NO_PROGRESS_LIMIT) {
 			throw new CaptureInterrupted("ChatGPT went one hour without revealing another message or a new part of the conversation. The archive includes the messages reached.");
 		}
@@ -247,13 +257,15 @@ export async function collectChatGPTConversation({ doc = document, signal, onPro
 	async function checkpoint() {
 		signal?.throwIfAborted();
 		const before = wallTime();
-		const resume = waitIfPaused?.(signal);
-		if (resume) {
+		// Either pause can start while we wait for the other to end.
+		let resume;
+		while ((resume = visibility.wait() || waitIfPaused?.(signal))) {
 			await resume;
-			if (!pausedDuration) {
-				pausedTime += wallTime() - before;
-			}
+			signal?.throwIfAborted();
 			lastMutation = Math.min(lastMutation, now());
+		}
+		if (waitIfPaused && !pausedDuration) {
+			pausedTime += wallTime() - before;
 		}
 		check();
 	}

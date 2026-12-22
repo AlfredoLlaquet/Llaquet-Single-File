@@ -48,6 +48,9 @@ const ACTIONS = {
 	"select-profile": { labelKey: "menuSelectProfile", dynamic: "radio-profiles" },
 	"domain-rule": { labelKey: "menuCreateDomainRule", altLabelKey: "menuUpdateRule", dynamic: "radio-rule" },
 	"auto-save": { labelKey: "menuAutoSave", dynamic: "radio-autosave" },
+	"add-current-tab-to-batch": { labelKey: "menuBatchCurrent" },
+	"add-selected-tabs-to-batch": { labelKey: "menuBatchSelected" },
+	"add-link-to-batch": { labelKey: "menuBatchLink", contexts: ["link"], surfaces: ["page"] },
 	"batch-save-urls": { labelKey: "menuBatchSaveUrls" },
 	"view-pendings": { labelKey: "menuViewPendingSaves" },
 	"submenu": { labelKey: "menuSubmenu", container: true },
@@ -80,6 +83,8 @@ function getDefaultLayout() {
 		createEntry("domain-rule"),
 		createEntry("auto-save"),
 		createEntry("separator"),
+		createEntry("add-current-tab-to-batch"),
+		createEntry("add-selected-tabs-to-batch"),
 		createEntry("batch-save-urls"),
 		createEntry("view-pendings"),
 		createEntry("view-proofs")
@@ -111,6 +116,9 @@ function getDefaultLayout() {
 			createEntry("separator"),
 			createEntry("auto-save"),
 			createEntry("separator"),
+			createEntry("add-current-tab-to-batch"),
+			createEntry("add-selected-tabs-to-batch"),
+			createEntry("add-link-to-batch"),
 			createEntry("batch-save-urls"),
 			createEntry("view-pendings"),
 			createEntry("view-proofs")

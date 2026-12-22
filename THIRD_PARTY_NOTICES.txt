@@ -1,10 +1,10 @@
-Third-party notices for Llaquetian Get Single File
+Third-party notices for Llaquet Single File
 ================================================
 
 SingleFile and its capture engine use AGPL-3.0-or-later. See LICENSE and
 the source headers. The following notices apply to material bundled with
 the Firefox and Chrome extensions. Both include changes made on December 21,
-2026 for Llaquetian Get Single File. The Chrome sources are adapted from
+2026 for Llaquet Single File. The Chrome sources are adapted from
 https://github.com/gildas-lormeau/SingleFile-MV3/tree/v1.48.0.
 
 Readability

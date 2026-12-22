@@ -1,5 +1,5 @@
 #!/bin/bash
-# Modified December 21, 2026 for Llaquetian Get Single File. Build the two
+# Modified December 21, 2026 for Llaquet Single File. Build the two
 # browser packages and the source archive from this same checkout.
 set -euo pipefail
 

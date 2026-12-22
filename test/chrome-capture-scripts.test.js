@@ -16,7 +16,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 }, async t => {
 	const tab = { id: 12, index: 1, active: true, url: "https://chatgpt.com/c/abc", windowId: 5 };
 	const items = new Map(), messages = [], scripts = [], reports = [], opened = [], requests = [];
-	const stored = { rules: [] };
+	const stored = { rules: [] }, activations = [];
 	const storage = {
 		async get(keys) {
 			return keys ? Object.fromEntries([].concat(keys).map(key => [key, stored[key]])) : { ...stored };
@@ -28,7 +28,9 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 	globalThis.browser = {
 		storage: { local: storage, session: storage, onChanged: { addListener() {} } },
 		tabs: {
-			async query(filter) { return filter.highlighted ? [tab] : []; },
+			async query(filter) { return filter.highlighted || filter.active ? [tab] : []; },
+			async get(id) { return { id, status: "loading" }; },
+			async update(id, properties) { activations.push({ id, properties }); },
 			async sendMessage(tabId, message, target) {
 				messages.push({ tabId, target, ...message });
 				if (message.method == "content.prepareConversation") {
@@ -54,7 +56,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		permissions: { async request(options) { requests.push(options); return true; } },
 		runtime: {
 			getURL: path => "chrome-extension://test/" + path,
-			getManifest: () => ({ version: "1.48.0.2" }),
+			getManifest: () => ({ version: "1.48.0.3" }),
 			getContexts: async () => [{}],
 			async sendMessage(message) { reports.push(message); return "blob:chrome-extension://test/report"; }
 		},
@@ -82,6 +84,8 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.equal(messages[0].optionallySelected, true);
 		assert.equal(messages[1].preparationId, "panel");
 		firstSaveId = messages[1].options.taskId;
+		assert.deepEqual(activations, [{ id: tab.id, properties: { active: true } }]);
+		assert.equal(stored.processInForeground, false);
 		assert.deepEqual(scripts[1].files, ["lib/single-file.js", "lib/single-file-extension.js"]);
 		assert.equal((await business.getTasksInfo()).tasks.length, 0);
 	});
@@ -149,6 +153,22 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		const attempts = scripts.filter(script => script.files?.includes("lib/single-file-frames.bundle.js"));
 		assert.deepEqual(attempts.map(script => script.target), [{ tabId: tab.id, allFrames: true }, { tabId: tab.id }]);
 		assert.deepEqual(scripts.at(-1).files, ["lib/single-file.js", "lib/single-file-extension.js"]);
+	});
+	await t.test("the keyboard and menu queue URLs without opening or saving them", async () => {
+		const link = [...items.values()].find(item => item.title == "menuBatchLink");
+		assert.deepEqual(link.contexts, ["link"]);
+		const selected = [...items.values()].find(item => item.title == "menuBatchSelected");
+		const current = [...items.values()].find(item => item.title == "menuBatchCurrent");
+		const before = opened.length;
+		messages.length = 0;
+		const linkUrl = "https://example.org/article#history";
+		await menuClick({ menuItemId: link.id, linkUrl }, tab);
+		await menuClick({ menuItemId: current.id, linkUrl }, tab);
+		await command("add-current-tab-to-batch");
+		await menuClick({ menuItemId: selected.id }, tab);
+		assert.deepEqual(stored.batchUrls, [{ url: linkUrl }, { url: tab.url }]);
+		assert.deepEqual(messages.map(message => message.text), ["batchAddedOne", "batchAddedOne", "batchDuplicate", "batchDuplicate"]);
+		assert.equal(opened.length, before);
 	});
 	await t.test("a delayed download cannot finish a paused save after Chrome restarts its worker", async () => {
 		const url = "https://example.com/queued";

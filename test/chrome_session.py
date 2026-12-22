@@ -56,7 +56,7 @@ def install_chrome_extension(driver, package):
     folder = Path(tempfile.mkdtemp(dir=driver.test_directory, prefix="unpacked-"))
     with ZipFile(package) as archive:
         manifest = json.loads(archive.read("manifest.json"))
-        assert manifest["manifest_version"] == 3 and manifest["name"] == "Llaquetian Get Single File"
+        assert manifest["manifest_version"] == 3 and manifest["name"] == "Llaquet Single File"
         archive.extractall(folder)
     extension = driver.install_web_extension(str(folder))
     installed = driver.execute(browser_command("Extensions.getExtensions"))["extensions"]

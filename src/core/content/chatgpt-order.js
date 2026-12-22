@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Llaquetian Get Single File, 2026-12-13.
+// Llaquet Single File, 2026-12-13.
 
 // A turn can contain several prompts and replies. The first prompt's message
 // identifier can even be identical to the enclosing turn's key.
