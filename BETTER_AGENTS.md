@@ -26,7 +26,19 @@ The first Debian 13 run with Firefox 153.5.1 ESR saved both 24-message conversat
 
 The same run caught older addresses appearing alongside a new selection. **Save selected links** opens a view of only those links in reading order. Give the tab an opaque, one-use reference to a selection kept in session storage. The new tab removes the reference after reading it. Never put the selected URLs in the tab address. **Show all URLs** returns to the shared list. Saving selected links must leave unrelated entries alone.
 
-**Work in progress.** All 180 Node.js checks, the source style check and the upstream merge rehearsal passed. The scheduler check covers both initial values of the foreground setting. The Debian 13 desktop download timed out, so the local browser checks use a verified Debian 13 cloud image under QEMU with the same processor model. The README in the candidate names the three versioned ZIPs so each package includes the same links as the public repository. [Release check 9](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51169910988) is testing [the corrected source](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/517f7d57469d00c5e8063f3a9f40e564cc313ff0) on development. Check both Firefox archive and selection groups, verify all nine download copies and the three README links and then fast-forward main.
+[Release check 9](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51169910988) passed all 31 jobs. GitHub built [the corrected source](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/517f7d57469d00c5e8063f3a9f40e564cc313ff0), ran 180 Node.js tests, checked the code style and rehearsed both upstream merges in temporary repositories. Rebuilding the source ZIP reproduced both browser packages. All 17 Firefox jobs and all 12 Chrome jobs passed, including both forms of the Firefox archive and selected-links tests.
+
+Firefox 162.0.2 and Google Chrome 159.0.8154.58 reopened both 24-message chats and the ordinary page offline. In both browsers, the first chat waited while hidden, the second waited for the first, and the foreground preference stayed off throughout. Separate scheduler tests cover both starting values. The long tests in each browser preserved all 500 messages in order with both scrolling layouts. Upgrading Firefox from 1.48.0.2 preserved independent settings and shortcuts alongside SingleFile. These tests use controlled pages and tab changes. They do not use private accounts or switch virtual desktops.
+
+The usual Debian 13 desktop download timed out. A verified Debian 13 cloud image under QEMU ran the local checks with Firefox ESR 153.5.1 and Chromium 156.0.8078.79. Both saved the mixed batch. In Firefox, the 330-pixel panel displayed both buttons without horizontal scrolling and reported a second attempt to add the same address. Two rapid form submissions followed immediately by an archive request kept their order. The Firefox page menu added the current page and a link separately without navigating. A first check of **Add selected tabs to batch** switched back to the list immediately and timed out. In a separate check with the release ZIP, Firefox showed both tabs selected before and after the click. After the confirmation appeared, both URLs were in storage and on the list in tab order. No download started. When testing the menu, check for the confirmation before changing the tab selection.
+
+The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/3b9c71cb80ba20c7585773497e594542792daa63) contains the three versioned ZIPs, current unversioned copies and matching copies for older bookmarks. All nine matched GitHub’s checksums. The three README links returned those same packages. A separate clean build of the tested commit matched all 221 Firefox files, 228 Chrome files and 384 source files byte for byte after extraction.
+
+| ZIP | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Chrome | 2,095,896 | `5795e07ad69e7cee61384d4cd716586d4302f38058190f02147f81e0fbf72094` |
+| Firefox | 2,038,339 | `5ffa16187f428f6462e865efe0bcba20f6fb2fed505a7226578c2e00a58a11ab` |
+| Source | 2,055,470 | `d55c88b50aca79904197a5efa1703dd5415c97fff36f69afad380c14483fd563` |
 
 ## Version 1.48.0.2, December 21, 2026
 
@@ -575,7 +587,7 @@ Both public packages passed their ZIP integrity checks. Only the three updated d
 
 ## Repository file map
 
-Paths are relative to the repository root. Each table lists tracked files by purpose. Grouped entries name every member and explain what distinguishes them. The map covers editable sources, compiled runtime files and the two public downloads. The build writes its working ZIPs at the repository root.
+Paths are relative to the repository root. Each table lists tracked files by purpose. Grouped entries name every member and explain what distinguishes them. The map covers editable sources, compiled runtime files and the Firefox, Chrome and source downloads. The build writes its working ZIPs at the repository root.
 
 ### Chrome, shared adapters and synchronization
 
@@ -596,7 +608,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, shared code, command routing, diagnostics, screenshot limits, cropping and offscreen transfers. |
 | `test/check-chrome.sh`, `test/chrome_session.py`, `test/chrome-debug.py`, `test/chrome-fallback.py` | Drive the installed Chrome extension using the shared Firefox fixtures, inspect reports and reopen a tall captured drawing offline. |
 | `downloads/Llaquet-Single-File-{Chrome,Firefox,Source}[-<version>].zip` | Versioned distributions and current copies since 1.48.0.3. The older unversioned paths serve the same bytes. |
-| `downloads/Llaquetian-Get-Single-File-Chrome-<version>.zip`, `downloads/Llaquetian-Get-Single-File-Chrome.zip` | Tested Chrome package and a copy at a stable address. |
+| `downloads/Llaquetian-Get-Single-File-Chrome-<version>.zip`, `downloads/Llaquetian-Get-Single-File-Chrome.zip` | The original 1.48.0.2 Chrome package and a current copy at the old unversioned address. |
 
 ### Project, build and GitHub files
 
@@ -606,8 +618,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `BETTER_AGENTS.md` | Working directives, architecture, decisions, verification and file inventory. |
 | `README.md` | Firefox and Chrome guide to installing and updating the fork and saving and reading conversations. The final **Nerd Section** explains technical details. |
 | `README-BUILD.md` | Build prerequisites, locked dependencies, package creation and publication of the three download files. |
-| `downloads/Llaquetian-Get-Single-File-Firefox-<version>.zip` | Ready-to-load keyless Firefox package served by the README’s **Download for Firefox** link. The filename matches the four-part Firefox manifest version. |
-| `downloads/Llaquetian-Get-Single-File-Source-<version>.zip` | Matching source, pinned capture engine, tests, build inputs and notices. Linked from the **Nerd Section**. |
+| `downloads/Llaquetian-Get-Single-File-Firefox-<version>.zip` | Earlier Firefox packages through 1.48.0.2. Keep the versioned addresses working for readers who saved them. |
+| `downloads/Llaquetian-Get-Single-File-Source-<version>.zip` | Source packages for the earlier Firefox downloads through 1.48.0.2. |
 | `downloads/Llaquetian-Get-Single-File-Firefox.zip`, `downloads/Llaquetian-Get-Single-File-Source.zip` | Copies of the current versioned files for links issued before filenames included a version. |
 | `REVIEW.md` | Upstream review checklist for changes to source, generated output, browser APIs, options and labels. |
 | `LICENSE` | GNU Affero General Public License, version 3. Source headers specify version 3 or later and state any file-specific additional permission. |

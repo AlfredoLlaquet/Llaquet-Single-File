@@ -123,7 +123,7 @@ A note about message order can mean two things. The browser may never have shown
 
 ## Save a batch of URLs
 
-You can collect pages as you browse and save them later. Right-click a page and open the **Llaquet Single File** menu. **Add current tab to batch** adds the page you’re reading. **Add selected tabs to batch** adds the tabs you’ve selected in that window, in tab order. Right-click a link to choose **Add link to batch** without opening the destination.
+You can collect pages as you browse and save them later. Right-click a page and open the **Llaquet Single File** menu. **Add current tab to batch** adds the page you’re reading. **Add selected tabs to batch** adds the tabs you’ve selected in that window, in tab order. Wait for the confirmation on the page before changing the selection. Right-click a link to choose **Add link to batch** without opening the destination.
 
 To collect several links from a page, highlight the text containing the links, right-click the selection and choose **Save selected links**. The tab that opens shows just those links in their order on the page. Click **Show all URLs** to include the rest of your batch.
 
@@ -304,6 +304,8 @@ python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 Llaquetian Get Single File is now **Llaquet Single File**. The Firefox add-on keeps its identifier. Both browsers keep their existing save shortcuts. The project moved to [Llaquet-Single-File](https://github.com/AlfredoLlaquet/Llaquet-Single-File). The previous unversioned download links still provide current packages.
 
 The [batch test](test/batch-save.py) adds two conversations and a regular page, hides the first conversation, waits for the extension to report the pause and reopens the three saved pages offline. The [queue tests](test/batch-urls.test.js) cover concurrent additions, retries, restarts and the interaction between automatic and manual pauses.
+
+In the [release checks](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51169910988), Firefox 162.0.2 and Chrome 159.0.8154.58 each saved both 24-message test conversations and the ordinary page in one batch. Separate tests in each browser saved all 500 messages in order with each of two scrolling layouts. The tests used simulated conversations on a local server.
 
 #### Version 1.48.0.2
 
