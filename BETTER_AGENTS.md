@@ -10,11 +10,23 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.5, December 23, 2026
+
+The Chromium 156 check below caught a second timing problem in the project chat. When a message first appears, the browser may still be loading an icon. The original implementation could copy the displayed pixels only at that instant. If the separate request also failed, the archive lost the icon. Keep the existing request limit of 1.5 seconds and never delay a save for an icon. When the original image finishes loading during collection, use the displayed pixels as a backup. Prefer the downloaded bytes. Check the original address and pixel count, honor image restrictions and drop pending listeners when the save finishes or is canceled.
+
+Keep 1.48.0.4 as a record of the first batch correction. The public README points to 1.48.0.5. Both manifests and both npm records advance together. The icon test simulates a failed request and checks immediate and delayed loads, a changed address, an oversized picture, cancellation, completion and profile limits.
+
+### Verification for 1.48.0.5
+
+The local Chromium 156 batch and narrow panel checks are in progress. Start the manual release workflow for this candidate, record its link here, inspect every result and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
+
 ## Version 1.48.0.4, December 22, 2026
 
 Alfredo reported that a click on the Chrome ZIP could open GitHub’s error page even though reloading offered the correct archive. The README now links directly to the versioned Chrome, Firefox and source files on `raw.githubusercontent.com`. Keep the exact repository name, the public branch, the version and the case of each filename. Check the bytes from all three public links after publication.
 
-In the 1.48.0.3 Chrome bundle, the reported stack led to the check for a changed conversation while waiting for the first message. Chrome can report a complete document while ChatGPT is still replacing the initial layout. Open each batch chat in the foreground once. If the reader switches away, respect the pause. Compare the requested identifier with the address and the message list when the list identifies its owner. Accept the project and ordinary paths for the same conversation during startup. Reject a redirect to another chat or a sign-in screen.
+For a stack trace in a compressed script, open the exact browser ZIP for the reported version. Read the indicated line in the original script before reformatting it. Count the column from one using UTF-16 code units. In the 1.48.0.3 Chrome package, line 1 of `lib/single-file-extension.js` at columns 131502, 131976 and 132236 led from the change detector through its caller to the loop waiting for the first message. This distinguished an early list replacement from a change after the collector had already copied messages.
+
+Chrome can report a complete document while ChatGPT is still replacing the initial layout. Open each batch chat in the foreground once. If the reader switches away, respect the pause. Compare the requested identifier with the address and the message list when the list identifies its owner. Accept the project and ordinary paths for the same conversation during startup. Reject a redirect to another chat or a sign-in screen.
 
 Give the first readable message, its list and scrolling area 600 milliseconds to settle, sampling every 200 milliseconds. Allow 45 seconds of active time in total. A new list before the first copy can use the time left. Once copying begins, retain the original safeguards against combining conversations. Keep the 15-second startup limit for a direct save. The batch list may retain a short explanation written by the extension for a failed conversation. Never save a stack trace or arbitrary page text as a failure reason.
 
@@ -22,9 +34,21 @@ Keep the address as the identity of each item. Display the tab title if availabl
 
 ### Verification for 1.48.0.4
 
-The local build, JavaScript checks and rehearsal of both upstream merges passed. The browser checks use a verified Debian 13 cloud image under QEMU because the full desktop exceeds the available memory and disk space. The simulated project chat replaces its loading screen with a different conversation and then shows the requested chat under its ordinary address. The batch check must recover all 24 messages in both chats, exclude the unrelated content, preserve the original tabs and leave failed and canceled entries available.
+[Release check 10](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51189462203) tested [the source for 1.48.0.4](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/a63eab25f707d8ed35642453d786cad9c622a54f). The build passed all 183 Node.js tests, checked the code style and rehearsed both upstream merges. Rebuilding the source ZIP on GitHub reproduced both browser packages. An independent build from that ZIP with Node.js 24.24.0 also reproduced every file after extraction, including 228 Chrome files, 221 Firefox files and 384 source files.
 
-[Release check 10](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51189462203) is testing [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/a63eab25f707d8ed35642453d786cad9c622a54f). All 183 local Node.js tests passed, including the Chrome archive and cancellation checks. Inspect every job and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
+The tests use simulated conversations on a local server. In Google Chrome 159.0.8154.58 and Firefox 162.0.2, a project page showed a loading screen, a message belonging to a different chat and finally the requested conversation at its ordinary address. Both browsers saved the right conversation and excluded the unrelated message. Both chats reopened offline with all 24 messages in order, along with an ordinary page. The first chat paused when hidden. The second waited for the first without changing the foreground preference. Two tabs with identical titles kept their own addresses after the panel reopened. All three temporary tabs closed and an existing tab with the same address stayed open. A redirect to a different chat and a cancellation left both entries ready for another try and closed the temporary tabs.
+
+Firefox preserved settings and shortcuts when upgrading from 1.48.0.3. The two 500-message tests in each browser preserved the messages in order with at most six or eight present at a time, depending on the layout.
+
+On the local Debian 13 QEMU desktop, Chromium 156.0.8078.79 preserved both sets of 24 messages, distinguished the two tab titles by address, and passed the visibility, cleanup and cancellation checks. The offline picture assertion failed. A second capture with GitHub’s ZIP kept the generated picture but omitted the eight-pixel SVG icon from the project chat. The reverse-scrolling chat kept both. The slow machine made it possible to observe that copying an icon’s pixels only at the instant a message appears can miss an image that is still loading. Keep these ZIPs unchanged and include the correction in 1.48.0.5. The local Firefox ESR 153.5.1 driver timed out starting the browser for a separate panel width check.
+
+All 31 jobs passed. The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/0df3064cb0a82a63c7da38ff07300d151e0ce481) contains the three versioned ZIPs and the six copies under the current and previous names. All nine matched the release checksums.
+
+| ZIP | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Chrome | 2,101,829 | `2594a4cbdd84d1f9cdfab73ad3faf9128607371bf0dc9184e300734265d0f51b` |
+| Firefox | 2,044,242 | `bf2ceb623acecbf2ed97b7dc6d73eb54e5db5e34afa789a3ae8f1c958eeb68eb` |
+| Source | 2,062,448 | `d8aea78cecb882f173322e71826f69b9cf0768dcb69d0309e2dcdb769a8f97e1` |
 
 ## Version 1.48.0.3, December 22, 2026
 
@@ -699,7 +723,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/content/chatgpt-visibility.js` | Stops the collection clock while a chat is hidden and wakes on visibility or cancellation. |
 | `src/core/content/chatgpt-conversation.js` | Waits for the requested list to settle, collects messages in reading order, checks earlier history, rechecks changed image components, coordinates media waits and prepares archive notes and panel warnings. |
 | `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits, limits the wait for an address and formats warning counts. |
-| `src/core/content/chatgpt-icons.js` | Copies tab and website icons without holding up the save. Preserves their boxes and backs up small icons that Firefox can already display. Removes unavailable icons. |
+| `src/core/content/chatgpt-icons.js` | Copies tab and website icons without holding up the save. Preserves their boxes and backs up small icons that the browser displays immediately or finishes loading during capture. Removes unavailable icons. |
 | `src/core/content/chatgpt-shared-icons.js` | Identifies identical icon drawings among the final messages and stores their shapes once when that reduces the size of the document. |
 | `src/core/content/chatgpt-history.js` | Recognizes errors loading older messages, checks which Retry control belongs to the error and tracks recovery. |
 | `src/core/content/chatgpt-order.js` | Identifies individual messages, orders them from overlapping views and turn numbers, and determines which sections need another visit. |
@@ -881,7 +905,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |
 | `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, persistent report numbers, repeated visits to a prompt with uploads and failed requests. |
-| `test/chatgpt-media.test.js` | Checks how the three-second and 20-second limits share a clock, along with cancellation, simultaneous waits, Skip and grouped warnings. |
+| `test/chatgpt-media.test.js` | Checks late icon loads and address changes, the three-second and 20-second limits, cancellation, simultaneous waits, Skip and grouped warnings. |
 | `test/chatgpt-visualizations.test.js` | Checks SVG size boundaries and the distinction between icons, pictures and visualizations. |
 | `test/firefox-chatgpt-startup.py` | Checks the panel before and after Firefox loads the main script. Exercises Pause, Cancel, script failure, navigation, selections and regular pages. |
 | `test/firefox-chatgpt-placeholders.py` | Compares the live reply with its saved copy after a title replaces an image box. Checks active time, pictures that arrive later, uploads and neighboring photos. |

@@ -56,7 +56,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		permissions: { async request(options) { requests.push(options); return true; } },
 		runtime: {
 			getURL: path => "chrome-extension://test/" + path,
-			getManifest: () => ({ version: "1.48.0.4" }),
+			getManifest: () => ({ version: "1.48.0.5" }),
 			getContexts: async () => [{}],
 			async sendMessage(message) { reports.push(message); return "blob:chrome-extension://test/report"; }
 		},

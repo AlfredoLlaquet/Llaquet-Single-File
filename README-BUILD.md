@@ -1,6 +1,6 @@
 # Building Llaquet Single File
 
-Version 1.48.0.4, December 22, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
+Version 1.48.0.5, December 23, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 

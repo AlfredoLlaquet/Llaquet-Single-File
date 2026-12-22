@@ -1,6 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { IMAGE_ADDRESS_WAIT_LIMIT, mediaWaits, mediaWarnings } from "../src/core/content/chatgpt-media.js";
+import { copyIcon, finishCitationIcons, startIcons } from "../src/core/content/chatgpt-icons.js";
+
+test("A small icon can finish loading after the first copy without delaying the save or copying a different picture", async () => {
+	const url = "https://chatgpt.com/icon.svg";
+	for (const scenario of ["loaded", "late", "replaced", "large", "canceled", "finished", "limited", "blocked"]) {
+		const controller = new globalThis.AbortController();
+		const target = { localName: "img", closest() {}, setAttribute() {}, removeAttribute() {}, remove() {} };
+		const archive = { querySelectorAll: () => [target] };
+		let copies = 0;
+		const doc = {
+			defaultView: {
+				AbortController: globalThis.AbortController, AbortSignal: globalThis.AbortSignal,
+				async fetch() { throw new Error("The separate icon request failed."); }
+			},
+			createElement() {
+				return {
+					getContext: () => ({ drawImage() { copies++; } }),
+					toDataURL: () => "data:image/png;base64,backup"
+				};
+			}
+		};
+		const source = Object.assign(new globalThis.EventTarget(), {
+			ownerDocument: doc, currentSrc: url, complete: scenario == "loaded",
+			naturalWidth: scenario == "large" ? 300 : 8, naturalHeight: scenario == "large" ? 200 : 8
+		});
+		startIcons(doc, archive, scenario == "blocked" ? 0 : scenario == "limited" ? 1024 : Infinity, false);
+		copyIcon(source, target, { archive, signal: controller.signal });
+		await Promise.resolve();
+		if (scenario == "replaced") {
+			source.currentSrc = "https://chatgpt.com/other.svg";
+		}
+		if (scenario == "canceled") {
+			controller.abort();
+		}
+		const loaded = scenario == "loaded" || scenario == "late";
+		if (scenario != "finished" && scenario != "loaded") {
+			source.complete = true;
+			source.dispatchEvent(new globalThis.Event("load"));
+		}
+		finishCitationIcons(archive);
+		source.dispatchEvent(new globalThis.Event("load"));
+		assert.equal(copies, loaded ? 1 : 0, scenario);
+		assert.equal(target.src, loaded ? "data:image/png;base64,backup" : undefined, scenario);
+	}
+});
 
 test("Only a visible wait starts the clock, and a later visit keeps the original deadline", () => {
 	let time = 0, current;

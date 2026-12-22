@@ -26,7 +26,7 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
     - [Building from source](#building-from-source)
     - [Running the Chrome tests](#running-the-chrome-tests)
     - [Running the Firefox tests](#running-the-firefox-tests)
-    - [Version 1.48.0.4](#version-14804)
+    - [Version 1.48.0.5](#version-14805)
     - [Version 1.48.0.3](#version-14803)
     - [Version 1.48.0.2](#version-14802)
     - [Version 1.48.0.1](#version-14801)
@@ -68,7 +68,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.4.zip
+[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.5.zip
 
 ## Install in Firefox
 
@@ -82,7 +82,7 @@ You’ll find **Llaquet Single File** in Firefox’s **Extensions** menu. It can
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.48.0.4** waits for ChatGPT to display the requested conversation before saving it in a batch. Both browsers show tab titles in the list and close the tabs the extension opened for the batch.
+**Version 1.48.0.5** waits for ChatGPT to display the requested conversation before saving it in a batch. Both browsers show tab titles in the list and close the tabs the extension opened for the batch. They can also keep small icons that finish loading while the save is in progress.
 
 **Version 1.48.0.3** renames the extension and adds [batch saving for ChatGPT conversations](#save-a-batch-of-urls). Firefox recognizes the renamed extension by its existing add-on identifier.
 
@@ -96,7 +96,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.4.zip
+[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.5.zip
 
 ## Save a conversation
 
@@ -259,7 +259,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.4** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.5** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -271,7 +271,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.4.zip).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.5.zip).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -308,9 +308,11 @@ python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
 
-#### Version 1.48.0.4
+#### Version 1.48.0.5
 
-The three download links now point directly to the ZIP files. The [batch test](test/batch-save.py) opens a simulated project chat that replaces its initial layout twice after the browser reports that the page has loaded. The test checks the saved messages offline, distinguishes tabs with identical titles and verifies which tabs remain open after a successful save, a redirect to another chat and a cancellation.
+The three download links now point directly to the ZIP files. Version 1.48.0.5 includes the batch fixes from the 1.48.0.4 test build and a correction for slow-loading icons. If the browser finishes loading a small icon after the extension copies the message, the extension can still use the displayed image. It checks that the image still belongs to the original address and respects the profile’s image settings. Saving the conversation never waits for an icon.
+
+The [batch test](test/batch-save.py) opens a simulated project chat that replaces its initial layout twice after the browser reports that the page has loaded. The test checks the saved messages offline, distinguishes tabs with identical titles and verifies which tabs remain open after a successful save, a redirect to another chat and a cancellation.
 
 #### Version 1.48.0.3
 

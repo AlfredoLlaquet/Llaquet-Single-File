@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Firefox can collect icons while the conversation is being read. Neither the
+// The browser can collect icons while the conversation is being read. Neither the
 // message copier nor the final save waits for one of these requests to finish.
 import { imageURL, mountedPixels, readImageData } from "./chatgpt-attachments.js";
 
@@ -113,15 +113,32 @@ export function copyIcon(source, target, context) {
 		state.copies.set(target, { fragment, icon: local ? { symbols: state.doc } : readIcon(state, address, signal) });
 	} else {
 		const icon = readIcon(state, url, signal);
-		// If the tab changes during a save, the icon request can still be
-		// pending when collection ends. Keep the pixels Firefox already has.
-		// Prefer the original bytes and respect all image size restrictions.
-		if (image && url && source.complete && source.currentSrc == url && source.naturalWidth &&
-			source.naturalWidth * source.naturalHeight <= MAX_ICON_PIXELS && state.maximumBytes == Infinity &&
-			!icon.data && !Object.hasOwn(icon, "pixels")) {
-			icon.pixels = mountedPixels(source);
+		if (image && url && state.maximumBytes == Infinity && !icon.data && !Object.hasOwn(icon, "pixels")) {
+			keepDisplayedIcon(source, url, icon, state, signal);
 		}
 		state.copies.set(target, { icon });
+	}
+}
+
+// A batch can reach an icon before the tab has decoded it. Keep a backup
+// when the browser finishes, even if the separate request has timed out.
+// Never wait for the icon or copy a new image from a recycled message.
+function keepDisplayedIcon(source, url, icon, state, signal) {
+	function remember() {
+		if (!icon.data && !Object.hasOwn(icon, "pixels") && source.currentSrc == url && source.naturalWidth &&
+			source.naturalWidth * source.naturalHeight <= MAX_ICON_PIXELS) {
+			icon.pixels = mountedPixels(source);
+		}
+	}
+	if (source.complete) {
+		remember();
+	} else {
+		icon.watched ||= new WeakSet();
+		if (!icon.watched.has(source)) {
+			icon.watched.add(source);
+			const stop = signal ? state.doc.defaultView.AbortSignal.any([state.stop.signal, signal]) : state.stop.signal;
+			source.addEventListener("load", remember, { once: true, signal: stop });
+		}
 	}
 }
 
