@@ -24,7 +24,7 @@ Keep the address as the identity of each item. Display the tab title if availabl
 
 The local build, JavaScript checks and rehearsal of both upstream merges passed. The browser checks use a verified Debian 13 cloud image under QEMU because the full desktop exceeds the available memory and disk space. The simulated project chat replaces its loading screen with a different conversation and then shows the requested chat under its ordinary address. The batch check must recover all 24 messages in both chats, exclude the unrelated content, preserve the original tabs and leave failed and canceled entries available.
 
-Release checks are pending. Run the manual Firefox and Chrome release workflow for this candidate in Alfredo’s fork. Record its link here, inspect every result and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
+[Release check 10](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51189462203) is testing [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/a63eab25f707d8ed35642453d786cad9c622a54f). All 183 local Node.js tests passed, including the Chrome archive and cancellation checks. Inspect every job and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
 
 ## Version 1.48.0.3, December 22, 2026
 
