@@ -18,7 +18,7 @@ Keep 1.48.0.4 as a record of the first batch correction. The public README point
 
 ### Verification for 1.48.0.5
 
-The local Chromium 156 batch and narrow panel checks are in progress. Start the manual release workflow for this candidate, record its link here, inspect every result and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
+[Release check 11](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51194716216) is testing [the correction](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/3388a14ff082b5871bdd57d7a8afaf28dff71eb2). The local build, lint checks and 184 Node.js tests passed. The local Chromium 156 batch and narrow panel checks are in progress. Inspect every result and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
 
 ## Version 1.48.0.4, December 22, 2026
 
