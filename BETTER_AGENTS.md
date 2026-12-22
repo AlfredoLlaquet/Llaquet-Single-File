@@ -10,6 +10,22 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.4, December 22, 2026
+
+Alfredo reported that a click on the Chrome ZIP could open GitHub’s error page even though reloading offered the correct archive. The README now links directly to the versioned Chrome, Firefox and source files on `raw.githubusercontent.com`. Keep the exact repository name, the public branch, the version and the case of each filename. Check the bytes from all three public links after publication.
+
+In the 1.48.0.3 Chrome bundle, the reported stack led to the check for a changed conversation while waiting for the first message. Chrome can report a complete document while ChatGPT is still replacing the initial layout. Open each batch chat in the foreground once. If the reader switches away, respect the pause. Compare the requested identifier with the address and the message list when the list identifies its owner. Accept the project and ordinary paths for the same conversation during startup. Reject a redirect to another chat or a sign-in screen.
+
+Give the first readable message, its list and scrolling area 600 milliseconds to settle, sampling every 200 milliseconds. Allow 45 seconds of active time in total. A new list before the first copy can use the time left. Once copying begins, retain the original safeguards against combining conversations. Keep the 15-second startup limit for a direct save. The batch list may retain a short explanation written by the extension for a failed conversation. Never save a stack trace or arbitrary page text as a failure reason.
+
+Keep the address as the identity of each item. Display the tab title if available, keep the full address on hover, and let the full list filter both. Older entries can recover missing titles from matching open tabs in the same browsing mode. Never copy a private title into ordinary storage. A failed or canceled entry keeps its place and title. Only the task that opened a temporary tab can close it. Close it once on completion, failure or cancellation, including archive additions and cancellation during tab creation. Leave existing tabs open even when they have the identical address.
+
+### Verification for 1.48.0.4
+
+The local build, JavaScript checks and rehearsal of both upstream merges passed. The browser checks use a verified Debian 13 cloud image under QEMU because the full desktop exceeds the available memory and disk space. The simulated project chat replaces its loading screen with a different conversation and then shows the requested chat under its ordinary address. The batch check must recover all 24 messages in both chats, exclude the unrelated content, preserve the original tabs and leave failed and canceled entries available.
+
+Release checks are pending. Run the manual Firefox and Chrome release workflow for this candidate in Alfredo’s fork. Record its link here, inspect every result and compare the nine downloads with the three tested packages. Once verified, fast-forward the public branch and check all three README links against the same checksums. No browser store submission is requested.
+
 ## Version 1.48.0.3, December 22, 2026
 
 Alfredo renamed the extension **Llaquet Single File** and the repository **Llaquet-Single-File**. Keep the existing Firefox identifier, each browser’s original save shortcut and the paths used by existing installations. Only the name and current download names change. Preserve old versioned files and refresh the unversioned copies under both names.
@@ -605,7 +621,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `chrome/src/lib/single-file/background.js`, `browser-polyfill/chrome-browser-polyfill.js`, `fetch/bg/fetch.js` | Connect SingleFile to Chrome’s extension APIs and retrieve page resources. |
 | `chrome/src/ui/bg/ui-button.js`, `ui-editor.js`, `ui-help.js`, `ui-menus-editor.js`, `ui-options.js`, `ui-panel.js` | Handle Chrome’s toolbar, editor, help, menu layout, settings and side panel. |
 | `chrome/src/ui/content/content-ui-editor-web.js`, `chrome/src/ui/pages/editor.html`, `offscreen-document.html` | Run the editor and provide the worker’s hidden document. |
-| `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, shared code, command routing, diagnostics, screenshot limits, cropping and offscreen transfers. |
+| `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, conversation addresses, shared code, command routing, temporary tab cleanup, diagnostics, screenshot limits, cropping and offscreen transfers. |
 | `test/check-chrome.sh`, `test/chrome_session.py`, `test/chrome-debug.py`, `test/chrome-fallback.py` | Drive the installed Chrome extension using the shared Firefox fixtures, inspect reports and reopen a tall captured drawing offline. |
 | `downloads/Llaquet-Single-File-{Chrome,Firefox,Source}[-<version>].zip` | Versioned distributions and current copies since 1.48.0.3. The older unversioned paths serve the same bytes. |
 | `downloads/Llaquetian-Get-Single-File-Chrome-<version>.zip`, `downloads/Llaquetian-Get-Single-File-Chrome.zip` | The original 1.48.0.2 Chrome package and a current copy at the old unversioned address. |
@@ -627,7 +643,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `contributors.md` | Upstream contributor acknowledgments. |
 | `faq.md` | Answers to frequently asked questions about SingleFile. |
 | `known-issues.md` | SingleFile limitations, browser-specific behavior and workarounds. |
-| `privacy.md` | Describes where this fork sends data, the contents of debug reports and how it removes old sign-in records. |
+| `privacy.md` | Describes batch titles and addresses, where this fork sends data, the contents of debug reports and how it removes old sign-in records. |
 | `manifest.json` | Distinct Firefox add-on identity, entry points, scripts, permissions, the Ctrl+Alt+E save command, the other customizable commands, sidebar and options registration. |
 | `package.json` | Node module type, runtime and build dependencies, and npm scripts. |
 | `package-lock.json` | Exact versions and integrity records for the root npm dependency tree. |
@@ -679,9 +695,9 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/content/content-frames.js` | Registers extension fetch support in page frames. Routes direct capture to the identified renderer on demand and reports fades for the tab fallback. |
 | `src/core/content/content.js` | Takes over the matching preparation panel, handles save and capture messages in the top-level tab, gathers capture input, applies the profile’s tab-icon and image settings to a conversation save, calls SingleFile and handles progress or cancellation. |
 | `src/core/content/chatgpt-debug.js` | Freezes each diagnostic report, collects readable live documents, preserves both messages when identifiers overlap, records the observed views, and distinguishes resizes from other changes during a pause. |
-| `src/core/content/chatgpt-page.js` | Recognizes supported ChatGPT addresses and message layouts for the background, the script in the tab and the conversation collector. |
+| `src/core/content/chatgpt-page.js` | Matches project and regular conversation addresses and recognizes message layouts for the background, the script in the tab and the conversation collector. |
 | `src/core/content/chatgpt-visibility.js` | Stops the collection clock while a chat is hidden and wakes on visibility or cancellation. |
-| `src/core/content/chatgpt-conversation.js` | Collects messages in reading order, checks earlier history, rechecks changed image components, coordinates media waits and prepares archive notes and panel warnings. |
+| `src/core/content/chatgpt-conversation.js` | Waits for the requested list to settle, collects messages in reading order, checks earlier history, rechecks changed image components, coordinates media waits and prepares archive notes and panel warnings. |
 | `src/core/content/chatgpt-media.js` | Identifies SVG sources, checks displayed dimensions, tracks active waits across visits, limits the wait for an address and formats warning counts. |
 | `src/core/content/chatgpt-icons.js` | Copies tab and website icons without holding up the save. Preserves their boxes and backs up small icons that Firefox can already display. Removes unavailable icons. |
 | `src/core/content/chatgpt-shared-icons.js` | Identifies identical icon drawings among the final messages and stores their shapes once when that reduces the size of the document. |
@@ -703,9 +719,9 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/core/bg/background.html` | Loads the scripts that run the extension background page. |
 | `src/core/bg/bookmarks.js` | Registers bookmark listeners and saves pages when configured bookmark events occur. |
 | `src/core/bg/bootstrap.js` | Supplies initial profile, tab and autosave information to an opening content script. |
-| `src/core/bg/batch-urls.js` | Shares the list across views, filters addresses, reserves work and records retryable results. |
+| `src/core/bg/batch-urls.js` | Shares the list across views, keeps titles with their addresses, isolates private entries, reserves work and records retryable results. |
 | `src/core/bg/chatgpt-tasks.js` | Identifies manual chat saves and chooses the next job without activating two chats at once. |
-| `src/core/bg/business.js` | Schedules and cancels capture jobs, requests the preparation panel before injecting scripts, and coordinates single tabs, groups, URLs and archives. |
+| `src/core/bg/business.js` | Schedules and cancels capture jobs, closes temporary batch tabs, requests the preparation panel before injecting scripts, and coordinates single tabs, groups, URLs and archives. |
 | `src/core/bg/companion.js` | Delivers save data to the optional native SingleFile companion. |
 | `src/core/bg/config.js` | Defines defaults, clears obsolete sign-ins and destination settings, resolves URL rules and manages profiles and menu layout. |
 | `src/core/bg/devtools.js` | Relays stylesheet and script edits made through developer tools to the target tab. |
@@ -729,7 +745,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | --- | --- |
 | `src/ui/bg/index.js` | Coordinates toolbar, menu and progress updates. Tracks reports while a debug save is in progress. |
 | `src/ui/bg/ui-archive.js` | Displays stored archive items and handles item operations in the archive UI. |
-| `src/ui/bg/ui-batch-save-urls.js` | Displays the shared list and live status, filters by address and offers the controls appropriate for the panel or full tab. |
+| `src/ui/bg/ui-batch-save-urls.js` | Displays the shared list and live status, filters by title or address and offers the controls appropriate for the panel or full tab. |
 | `src/ui/bg/ui-button.js` | Maps toolbar clicks to save or cancel and updates button appearance as a job progresses. |
 | `src/ui/bg/ui-commands.js` | Handles keyboard commands including the optional shortcut to add the current tab. |
 | `src/ui/bg/ui-editor.js` | Operates the annotation editor toolbar, file handling and archive-page navigation. |
@@ -751,7 +767,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/content/chatgpt-progress.js` | Shows one panel from preparation through collection. Keeps the controls in place, shows counts and history retries, provides debug controls and retains a panel only for warnings. |
 | `src/ui/content/content-ui.js` | Shows progress and prompts. Marks selected content, including text inside a shadow root, and removes the marks after capture. |
 | `src/ui/pages/archive.html`, `src/ui/pages/archive.css` | Archive manager markup and its presentation. |
-| `src/ui/pages/batch-save-urls.html`, `src/ui/pages/batch-save-urls.css` | Batch URL entry and queue interface and its presentation. |
+| `src/ui/pages/batch-save-urls.html`, `src/ui/pages/batch-save-urls.css` | Batch entry, wrapping tab titles and space for save status in the narrow panel. |
 | `src/ui/pages/editor.html`, `src/ui/pages/editor.css` | Annotation editor shell, toolbar and layout. |
 | `src/ui/pages/help.html`, `src/ui/pages/help_zh_CN.html`, `src/ui/pages/help.css` | English help, Simplified Chinese help and their shared styling. |
 | `src/ui/pages/menus.html`, `src/ui/pages/menus.css` | Context-menu layout editor and its presentation. |
@@ -848,7 +864,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 
 | File | Purpose |
 | --- | --- |
-| `test/fixtures/chatgpt-scroll.html` | Local conversation fixture with a scrollable window of rendered messages, including uploads, deleted image placeholders, mixed galleries, delayed opaque frames, canvases and a multi-viewport chart at known positions. |
+| `test/fixtures/chatgpt-scroll.html` | Local conversation fixture with a changing project layout and a scrollable window of rendered messages, including uploads, deleted image placeholders, mixed galleries, delayed opaque frames, canvases and a multi-viewport chart at known positions. |
 | `test/fixtures/chatgpt-upload.png` | A 720-by-288-pixel landscape image that reveals whether the saved picture was cropped to its thumbnail. |
 | `test/fixtures/chatgpt-bar-chart.html` | Supplies bar charts with direct and variable-based sizes, different heights, zero values and fixed-width labels for comparison before and after export. |
 | `test/fixtures/chatgpt-references.html` | Inserts source badges into mounted paragraphs and reproduces four arrangements of hyperlinks and preview buttons. |
@@ -860,8 +876,8 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-graphic-colors.html` | Supplies charts with full-graphic fades and deliberately translucent colors, including nested renderers and a separately positioned frame. |
 | `test/check-firefox.sh` | Runs the build and Firefox checks on a Debian desktop or in separate release jobs. |
 | `test/firefox-upgrade.py` | Installs both extensions, updates the fork and checks their separate settings, keyboard shortcuts and saved pages. |
-| `test/batch-save.py` | Adds highlighted tabs, saves a mixed list, checks hidden-tab behavior and compares the reopened conversations in each browser. |
-| `test/batch-urls.test.js` | Checks concurrent additions, privacy, retries, scheduling, visibility and restart recovery. |
+| `test/batch-save.py` | Checks tab titles and addresses, project chat startup, hidden tabs, redirects, cancellation and tab cleanup. Reopens the mixed batch offline in each browser. |
+| `test/batch-urls.test.js` | Checks concurrent additions, missing and private titles, retries, scheduling, visibility and restart recovery. |
 | `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |
 | `test/chatgpt-images.test.js` | Checks duplicate addresses, detached boxes, missing addresses, shifted photos, persistent report numbers, repeated visits to a prompt with uploads and failed requests. |

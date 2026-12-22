@@ -178,6 +178,13 @@ body>footer button {
     user-select: none;
 }
 
+.result-url-title.has-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    user-select: text;
+}
+
 .result-profile,
 .result-status {
     color: #888;
@@ -330,6 +337,27 @@ html.side-panel #viewArchiveButton {
 }
 
 @media (max-width:450px) {
+
+    #urlsTable .urls-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-content: center;
+        gap: 3px 8px;
+    }
+
+    #urlsTable .result-status {
+        grid-column: 1;
+        max-width: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        margin: 0;
+        line-height: 1.4;
+    }
+
+    #urlsTable .result-cancel {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
 
     .header-buttons {
         flex-direction: column;

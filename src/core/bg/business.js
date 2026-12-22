@@ -148,7 +148,7 @@ async function batchSaveUrls(windowId) {
 	return browser.tabs.create({ windowId, active: true, url: "/src/ui/pages/batch-save-urls.html" });
 }
 
-async function saveUrls(urls, options = {}, profileName, archive) {
+async function saveUrls(urls, { batchTitles, ...options } = {}, profileName, archive) {
 	await initMaxParallelWorkers();
 	const skippedUrls = [];
 	const pendingTasks = await Promise.all(urls.map(async url => {
@@ -168,7 +168,7 @@ async function saveUrls(urls, options = {}, profileName, archive) {
 			tabOptions.originalUrl = url;
 			configureCapture(tabOptions);
 			return {
-				tab: { url },
+				tab: { url, title: batchTitles?.get(url) },
 				status: TASK_PENDING_STATE,
 				options: tabOptions,
 				method: "content.save",
@@ -513,7 +513,13 @@ function addTask(info) {
 				tasks.splice(index, 1);
 				if (this.options.batch) {
 					const saved = this.archive ? isArchivePageSaved(this) : this.completed && !this.downloadFailed;
-					finishBatchUrl(this.options, saved && !this.cancelled).catch(() => ui.onError(this.tab.id, browser.i18n.getMessage("batchChangeFailed")));
+					finishBatchUrl(this.options, saved && !this.cancelled, this.tab, this.failureReason)
+						.catch(() => ui.onError(this.tab.id, browser.i18n.getMessage("batchChangeFailed")));
+					// Downloads, archive additions, errors and cancellations all finish
+					// here. Never close the original tab used to collect an address.
+					if (this.ownsBatchTab) {
+						browser.tabs.remove(this.tab.id).catch(() => {});
+					}
 				}
 				if (!this.cancelled) {
 					endedTasksCount++;
@@ -605,6 +611,7 @@ async function writeTasks() {
 				}
 				return {
 					url: taskInfo.tab.url,
+					title: taskInfo.tab.title,
 					optionsIndex,
 					archiveDate: taskInfo.archive && taskInfo.archive.date,
 					archiveIndex: taskInfo.archiveIndex
@@ -629,7 +636,7 @@ async function restoreTasks() {
 			const storedData = (await browser.storage.session.get(PAUSED_TASKS_STORAGE_KEY))[PAUSED_TASKS_STORAGE_KEY];
 			if (storedData) {
 				const archives = new Map();
-				storedData.tasks.forEach(({ url, optionsIndex, archiveDate, archiveIndex }) => {
+				storedData.tasks.forEach(({ url, title, optionsIndex, archiveDate, archiveIndex }) => {
 					const options = JSON.parse(storedData.options[optionsIndex]);
 					let archive;
 					options.originalUrl = url;
@@ -641,7 +648,7 @@ async function restoreTasks() {
 						}
 						archive.pendingCount++;
 					}
-					addTask({ status: TASK_PENDING_STATE, tab: { url }, options, method: "content.save", archive, archiveIndex });
+					addTask({ status: TASK_PENDING_STATE, tab: { url, title }, options, method: "content.save", archive, archiveIndex });
 				});
 				paused = Boolean(tasks.length);
 				endedTasksCount = storedData.endedTasksCount;
@@ -664,8 +671,11 @@ async function runTask(taskInfo) {
 			if (taskInfo.cancelled) {
 				return;
 			}
-			taskInfo.tab.id = taskInfo.options.tabId = tab.id;
+			taskInfo.options.tabId = taskInfo.tab.id;
 			taskInfo.tab.index = taskInfo.options.tabIndex = tab.index;
+			if (taskInfo.options.batch && tab.url == taskInfo.tab.url) {
+				taskInfo.tab.title ||= tab.title;
+			}
 			ui.onStart(taskInfo.tab.id, INJECT_SCRIPTS_STEP);
 			try {
 				scriptsInjected = await injectScript(taskInfo.tab.id, taskInfo.options);
@@ -685,7 +695,8 @@ async function runTask(taskInfo) {
 	}
 	taskInfo.options.taskId = taskId;
 	try {
-		if (taskInfo.conversation || (processInForeground && !taskInfo.options.silent)) {
+		// Respect a switch away from a chat we already opened in the foreground.
+		if (taskInfo.conversation ? !taskInfo.ownsBatchTab : processInForeground && !taskInfo.options.silent) {
 			await browser.tabs.update(taskInfo.tab.id, { active: true });
 		}
 		if (taskInfo.cancelled) {
@@ -694,6 +705,9 @@ async function runTask(taskInfo) {
 		const response = await browser.tabs.sendMessage(taskInfo.tab.id, {
 			method: taskInfo.method, options: taskInfo.options, preparationId: taskInfo.preparationId
 		});
+		if (taskInfo.options.batch) {
+			taskInfo.failureReason = response?.batchFailure;
+		}
 		// tasks saving a page are removed when the download ends, tasks returning the page
 		// data to the caller are done as soon as the content script replies
 		if (taskInfo.resolve && !taskInfo.cancelled) {
@@ -753,6 +767,11 @@ function onInit(tab) {
 }
 
 function onTabRemoved(tabId) {
+	for (const task of tasks) {
+		if (task.tab.id == tabId) {
+			task.ownsBatchTab = false;
+		}
+	}
 	cancelTab(tabId);
 	endAutoSaveTasks(tabId);
 }
@@ -786,8 +805,8 @@ function onSaveEnd(taskId) {
 	const taskInfo = tasks.find(taskInfo => taskInfo.id == taskId);
 	if (taskInfo) {
 		taskInfo.completed = true;
-		if (taskInfo.options.autoClose && !taskInfo.cancelled) {
-			browser.tabs.remove(taskInfo.tab.id);
+		if (taskInfo.options.autoClose && !taskInfo.options.batch && !taskInfo.cancelled) {
+			browser.tabs.remove(taskInfo.tab.id).catch(() => {});
 		}
 		taskInfo.done();
 	}
@@ -845,12 +864,15 @@ async function createTabAndWaitUntilComplete(task) {
 	const properties = { url: task.tab.url, active: false };
 	if (task.options.batch) {
 		properties.windowId = task.options.batch.windowId;
+		// ChatGPT may wait for a visible tab before it builds the conversation.
+		properties.active = task.conversation;
 	}
 	const tab = await browser.tabs.create(properties);
 	if (task.cancelled) {
-		return browser.tabs.remove(tab.id);
+		return browser.tabs.remove(tab.id).catch(() => {});
 	}
 	task.tab.id = tab.id;
+	task.ownsBatchTab = Boolean(task.options.batch);
 	return new Promise((resolve, reject) => {
 		const timer = globalThis.setTimeout(failed, 120000);
 		task.cancel = failed;
@@ -858,14 +880,15 @@ async function createTabAndWaitUntilComplete(task) {
 		browser.tabs.onRemoved.addListener(onTabRemoved);
 		// The page can finish loading before the browser returns its tab ID.
 		browser.tabs.get(tab.id).then(current => onTabUpdated(tab.id, current), failed);
-		function onTabUpdated(tabId, changeInfo) {
-			if (tabId == tab.id && changeInfo.status == "complete") {
+		function onTabUpdated(tabId, changeInfo, current = changeInfo) {
+			if (tabId == task.tab.id && changeInfo.status == "complete" && !current.pendingUrl) {
 				cleanup();
-				resolve(tab);
+				resolve(current);
 			}
 		}
 		function onTabRemoved(tabId) {
-			if (tabId == tab.id) {
+			if (tabId == task.tab.id) {
+				task.ownsBatchTab = false;
 				failed();
 			}
 		}

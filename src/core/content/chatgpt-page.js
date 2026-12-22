@@ -28,13 +28,23 @@ function chatGPTAddress(value) {
 	} catch { /* The tab may not have an address yet. */ }
 }
 
+// A project chat can open at /c/id after a redirect. A shared link has
+// its own identifier and must never be confused with a private chat.
+export function conversationKey(value) {
+	const url = chatGPTAddress(value);
+	const match = url && /^\/(?:g\/[^/]+\/)?(c|uc|share)\/([^/]+)\/?$/.exec(url.pathname);
+	if (match && (match[1] == "c" || !url.pathname.startsWith("/g/"))) {
+		return match[1] + "/" + match[2];
+	}
+}
+
 export function isChatGPTConversation(value, doc) {
 	try {
 		const url = chatGPTAddress(value);
 		if (!url) {
 			return false;
 		}
-		if (/^\/(?:(?:uc|c|share)\/[^/]+|g\/[^/]+\/c\/[^/]+)\/?$/.test(url.pathname)) {
+		if (conversationKey(value)) {
 			return true;
 		}
 		if (doc && /^\/(?:g\/[^/]+\/?)?$/.test(url.pathname)) {

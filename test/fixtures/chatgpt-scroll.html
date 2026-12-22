@@ -410,14 +410,42 @@
 		}
 	}
 
-	rows.style.height = (offsets[total] - offsets[oldest]) + "px";
-	render();
-	rows.style.height = "";
-	viewport.scrollTop = reverse ? -350 : hundreds ? offsets[250] + 73 : 1500;
-	render();
-	viewport.addEventListener("scroll", () => {
-		clearTimeout(pendingRender);
-		pendingRender = setTimeout(render, 70);
-	});
+	function showConversation() {
+		rows.style.height = (offsets[total] - offsets[oldest]) + "px";
+		render();
+		rows.style.height = "";
+		viewport.scrollTop = reverse ? -350 : hundreds ? offsets[250] + 73 : 1500;
+		render();
+		viewport.addEventListener("scroll", () => {
+			clearTimeout(pendingRender);
+			pendingRender = setTimeout(render, 70);
+		});
+	}
+
+	if (location.pathname.startsWith("/g/")) {
+		// Finish loading the document, then wait for the extension to start
+		// reading before replacing the initial layout twice.
+		const thread = document.querySelector("main");
+		const loading = document.createElement("main");
+		loading.textContent = "Loading conversation";
+		thread.replaceWith(loading);
+		const check = setInterval(() => {
+			if (!document.hidden && document.querySelector("singlefile-conversation-progress")) {
+				clearInterval(check);
+				const temporary = document.createElement("main");
+				temporary.innerHTML = '<article data-testid="conversation-turn-1" data-message-author-role="user">Foreign conversation sentinel</article>';
+				temporary.dataset.conversationId = "another-chat";
+				loading.replaceWith(temporary);
+				setTimeout(() => {
+					thread.dataset.conversationId = location.pathname.split("/").pop();
+					history.replaceState(null, "", "/c/" + thread.dataset.conversationId);
+					temporary.replaceWith(thread);
+					showConversation();
+				}, 1200);
+			}
+		}, 200);
+	} else {
+		showConversation();
+	}
 </script>
 </html>

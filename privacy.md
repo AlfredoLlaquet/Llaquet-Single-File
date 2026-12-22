@@ -6,7 +6,7 @@ For a drawing the extension cannot read directly, Chrome can take a screenshot o
 
 ## Addresses waiting to be saved
 
-The batch list can contain private conversation addresses. Ordinary windows share a list in the browser profile’s local storage. The list survives a restart. A successful save or removal deletes the address from the list. The extension excludes these addresses from exported and synchronized settings. Private windows keep their own list in memory for the browser session. Adding an address does not open the page. When you start a batch, the browser visits each address using your current sign-in.
+The batch list can contain private conversation titles and addresses. The extension can fill in missing titles from open tabs in the same browsing mode. If ChatGPT fails to load a conversation, the list can include a brief explanation. Ordinary windows share a list in the browser profile’s local storage. The list survives a restart. A successful save or removal deletes the entry from the list. The extension excludes the entire list from exported and synchronized settings. Private windows keep their own list in memory for the browser session. Adding an address does not open the page. When you start a batch, the browser visits each address using your current sign-in.
 
 ## What leaves your computer
 

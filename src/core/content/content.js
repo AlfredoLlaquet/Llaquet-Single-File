@@ -31,8 +31,8 @@ import * as ui from "./../../ui/content/content-ui.js";
 import { onError, getOpenFileBar, openFile, setLabels } from "./../../ui/common/common-content-ui.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
 import { browserName, updatedResourcesForSave } from "./chatgpt-browser.js";
-import { collectChatGPTConversation, isChatGPTConversation } from "./chatgpt-conversation.js";
-import { canCaptureConversation } from "./chatgpt-page.js";
+import { collectChatGPTConversation, ConversationLoadError, isChatGPTConversation } from "./chatgpt-conversation.js";
+import { canCaptureConversation, conversationKey } from "./chatgpt-page.js";
 import { createConversationDebug } from "./chatgpt-debug.js";
 import { conversationFrameId } from "./chatgpt-visualizations.js";
 import { clearConversationSummary, showConversationDebugStop, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
@@ -115,7 +115,7 @@ function observeArchiveFetch(fetchResource) {
 async function onMessage(message) {
 	if (!location.href.startsWith(MOZ_EXTENSION_PROTOCOL)) {
 		if (message.method == "content.save") {
-			return { taskEnded: await savePage(message) };
+			return savePage(message);
 		}
 		if (message.method == "content.capture") {
 			return capturePage(message);
@@ -210,20 +210,20 @@ async function savePage(message) {
 			if (!preparation && !processing) {
 				browser.runtime.sendMessage({ method: "ui.processCancelled" });
 			}
-			return true;
+			return { taskEnded: true };
 		}
 		if (!preparation.sameConversation() || processing || bootstrap.pageInfo.processing) {
 			preparation.dismiss();
-			return true;
+			return { taskEnded: true };
 		}
 	} else if (preparation) {
-		return true;
+		return { taskEnded: true };
 	}
 	const pingInterval = setInterval(() => {
 		browser.runtime.sendMessage({ method: "ping" }).then(() => { });
 	}, 15000);
 	const options = message.options;
-	let selectionFound, taskEnded = true;
+	let selectionFound, batchFailure, taskEnded = true;
 	if (options.selected || options.optionallySelected) {
 		selectionFound = await ui.markSelection(options.optionallySelected);
 	}
@@ -277,6 +277,9 @@ async function savePage(message) {
 						console.error(error); // eslint-disable-line no-console
 						const errorMessage = error && (error.message || error.toString());
 						const errorDetails = getErrorDetails(error);
+						if (options.batch && error instanceof ConversationLoadError) {
+							batchFailure = errorMessage;
+						}
 						browser.runtime.sendMessage({ method: "ui.processError", error: errorMessage, details: errorDetails });
 						onError(errorMessage, undefined, errorDetails);
 					}
@@ -295,7 +298,7 @@ async function savePage(message) {
 		}
 	}
 	clearInterval(pingInterval);
-	return taskEnded;
+	return batchFailure ? { taskEnded, batchFailure } : { taskEnded };
 }
 
 function getSavedPageURL() {
@@ -417,9 +420,9 @@ async function processPage(options) {
 async function getPage(options) {
 	const frames = singlefile.processors.frameTree;
 	const captureConversation = canCaptureConversation(options, location.href) && isChatGPTConversation(location.href, document);
-	if (options.batch && canCaptureConversation(options, options.originalUrl) &&
-		isChatGPTConversation(options.originalUrl) && !captureConversation) {
-		throw new Error("ChatGPT did not open the requested conversation. Check that you can read the chat in this browser.");
+	const requestedChat = options.batch && canCaptureConversation(options, options.originalUrl) && conversationKey(options.originalUrl);
+	if (requestedChat && (!captureConversation || conversationKey(location.href) != requestedChat)) {
+		throw new ConversationLoadError("ChatGPT did not open the requested conversation. Check that you can read the chat in this browser.");
 	}
 	if (options.conversationDebug && !captureConversation) {
 		throw new Error("Open a ChatGPT conversation before starting a debug capture.");
@@ -555,7 +558,7 @@ async function prepareChatGPTConversation(options) {
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
 		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon } = await collectChatGPTConversation({
-			doc: document, signal, debug: conversationDebug,
+			doc: document, signal, debug: conversationDebug, batchUrl: options.batch && options.originalUrl,
 			onVisibilityPause(hidden) {
 				browser.runtime.sendMessage({ method: "downloads.chatVisibility", taskId: options.taskId, hidden }).catch(() => {});
 			},

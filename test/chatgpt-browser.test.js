@@ -10,7 +10,7 @@ const runtime = {
 };
 globalThis.browser = { runtime };
 const { browserName, updatedResourcesForSave } = await import("../src/core/content/chatgpt-browser.js");
-const { canCaptureConversation, isChatGPTConversation } = await import("../src/core/content/chatgpt-page.js");
+const { canCaptureConversation, conversationKey, isChatGPTConversation } = await import("../src/core/content/chatgpt-page.js");
 const { showDebugStartupError } = await import("../src/ui/bg/chatgpt-debug-start.js");
 
 test("Chrome uses the conversation collector only for whole pages on supported hosts", () => {
@@ -24,6 +24,17 @@ test("Chrome uses the conversation collector only for whole pages on supported h
 	for (const options of [{ selected: true }, { frameId: 1 }, { selectedElementsSelector: "main" }, { saveRawPage: true }]) {
 		assert.equal(canCaptureConversation(options, address), false);
 	}
+});
+
+test("A project conversation can open at its regular address without accepting another chat or a shared copy", () => {
+	const key = conversationKey(address);
+	assert.equal(key, "c/first");
+	assert.equal(conversationKey("https://chatgpt.com/g/g-p-example/c/first/?src=project#turn"), key);
+	assert.equal(conversationKey("https://chat.openai.com/c/first"), key);
+	for (const path of ["/", "/g/g-p-example", "/g/g-p-example/c/second", "/share/first", "/uc/first"]) {
+		assert.notEqual(conversationKey("https://chatgpt.com" + path), key);
+	}
+	assert.equal(conversationKey("https://example.test/c/first"), undefined);
 });
 
 test("Chrome acknowledges a skipped preparation, keeps Developer Tools edits and autosaves on pagehide", async () => {

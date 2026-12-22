@@ -14,7 +14,7 @@ import { checkImageProgress, finishImages } from "./chatgpt-attachments.js";
 import { mediaWaits, mediaWarnings } from "./chatgpt-media.js";
 import { shareRepeatedIcons } from "./chatgpt-shared-icons.js";
 
-import { conversationRoot, getNodes, isDisplayed, TIMELINE, UNITS } from "./chatgpt-page.js";
+import { conversationKey, conversationRoot, getNodes, isDisplayed, TIMELINE, UNITS } from "./chatgpt-page.js";
 export { isChatGPTConversation } from "./chatgpt-page.js";
 
 const STREAMING = [
@@ -25,6 +25,8 @@ const EDGE_WAIT = 8500; // Older history can arrive in batches several seconds a
 const HISTORY_RETRY_LIMIT = 5;
 const HISTORY_RETRY_DELAY = 4000;
 const READY_WAIT = 15000;
+const BATCH_START_WAIT = 45000;
+const BATCH_STABLE_TIME = 600;
 const REPEATED_EMPTY_WAIT = 4500;
 // Allow newly mounted text a short time to settle. Pictures elsewhere in
 // the conversation and empty margins never extend this interval.
@@ -95,7 +97,9 @@ async function orderedMessages(records, ordinals, warn, debug) {
 	return ordered;
 }
 
-class CaptureInterrupted extends Error {}
+// Only these explanations can accompany a failed batch item in local storage.
+export class ConversationLoadError extends Error {}
+class CaptureInterrupted extends ConversationLoadError {}
 
 function appendWarnings(archive, warnings, historyWarning) {
 	if (historyWarning) {
@@ -175,15 +179,23 @@ export async function collectChatGPTConversation(options = {}) {
 	const visibility = trackVisibility(doc, signal,
 		() => doc.defaultView.performance.now() - (pausedDuration?.() || 0), onVisibilityPause);
 	try {
-		return await readConversation(doc, visibility, options);
+		const deadline = visibility.now() + (options.batchUrl ? BATCH_START_WAIT : READY_WAIT);
+		// If the first read loses its message list before copying anything,
+		// start with fresh observers and the remaining time on the same clock.
+		let result;
+		do {
+			result = await readConversation(doc, visibility, options, deadline);
+		} while (!result);
+		return result;
 	} finally {
 		visibility.close();
 	}
 }
 
 async function readConversation(doc, visibility, { signal, onProgress, onVisualProgress, onPhase, onWarning, onWait,
-	waitIfPaused, pausedDuration, captureRegion, captureSurface, citationIcons, tabIconByteLimit = 0, debug }) {
-	const url = new URL(doc.location.href), win = doc.defaultView;
+	waitIfPaused, pausedDuration, captureRegion, captureSurface, citationIcons, tabIconByteLimit = 0, debug, batchUrl }, deadline) {
+	const win = doc.defaultView, requestedChat = batchUrl && conversationKey(batchUrl);
+	let url = new URL(doc.location.href);
 	const wallTime = visibility.now;
 	let pausedTime = 0, lastMutation = 0, phase;
 	let debugPauses = 0, pauseStarted;
@@ -232,22 +244,28 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 	}
 
 	let root, scroller, conversationId;
-	function activeConversationId() {
-		const owner = root.closest("[data-conversation-id]") || root.querySelector("[data-web-mobile-conversation][data-conversation-id]");
+	function activeConversationId(container) {
+		const owner = container.closest("[data-conversation-id]") || container.querySelector("[data-web-mobile-conversation][data-conversation-id]");
 		return owner?.getAttribute("data-conversation-id");
 	}
 	function sameConversation() {
+		if (!root && requestedChat) {
+			return conversationKey(doc.location.href) == requestedChat;
+		}
 		if (doc.location.pathname != url.pathname || doc.location.origin != url.origin || doc.location.search != url.search ||
 			root && !root.isConnected || scroller && !scroller.isConnected) {
 			return false;
 		}
-		const current = root && activeConversationId();
+		const current = root && activeConversationId(root);
 		conversationId ||= current;
 		return !conversationId || conversationId == current;
 	}
 	function check() {
 		signal?.throwIfAborted();
 		if (!sameConversation()) {
+			if (!root && requestedChat) {
+				throw new ConversationLoadError("ChatGPT opened a different page before the conversation finished loading.");
+			}
 			throw new CaptureInterrupted("The ChatGPT conversation changed or its message list was replaced during capture. Only messages already read from the original conversation could be saved.");
 		}
 		if (now() - lastProgressAt > NO_PROGRESS_LIMIT) {
@@ -281,22 +299,42 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 		}
 	}
 
-	reportPhase("seeking");
+	reportPhase(batchUrl ? "waitingForMessages" : "seeking");
 	onProgress?.(0);
-	let first;
-	while (!first) {
+	// A browser can finish loading the document while ChatGPT is still
+	// replacing its empty layout. Only bind the collector to a readable list.
+	let first, candidate;
+	while (!root) {
 		await checkpoint();
-		root = conversationRoot(doc);
-		first = getNodes(root).find(isDisplayed);
-		if (!first) {
-			if (now() - started > READY_WAIT) {
-				throw new Error("No recognized ChatGPT messages appeared. Open a conversation and wait for its messages to load.");
+		const container = conversationRoot(doc);
+		const owner = activeConversationId(container);
+		const wrongChat = requestedChat && requestedChat.startsWith("c/") && owner && owner != requestedChat.slice(2);
+		first = !wrongChat && getNodes(container).find(node => isDisplayed(node) && (!batchUrl ||
+			node.textContent.trim() || node.querySelector("img,video,audio,canvas,svg,iframe,[data-image-deleted]")));
+		if (first) {
+			const scrollArea = getScroller(doc, container, first);
+			const key = batchUrl && describe(first).key;
+			if (candidate?.container != container || candidate.scrollArea != scrollArea || candidate.owner != owner || candidate.key != key) {
+				candidate = { container, scrollArea, owner, key, since: now() };
 			}
-			await wait(200);
+			if (!batchUrl || now() - candidate.since >= BATCH_STABLE_TIME) {
+				root = container;
+				scroller = scrollArea;
+				conversationId = owner;
+				url = new URL(doc.location.href);
+				break;
+			}
+		} else {
+			candidate = undefined;
 		}
+		if (now() >= deadline) {
+			throw new ConversationLoadError(batchUrl ?
+				"ChatGPT did not finish loading the requested messages. Check that you can open this chat in the same browser profile." :
+				"No recognized ChatGPT messages appeared. Open a conversation and wait for its messages to load.");
+		}
+		await wait(200);
 	}
-	scroller = getScroller(doc, root, first);
-	conversationId = activeConversationId();
+	reportPhase("seeking");
 	const view = scrollView(doc, scroller);
 	const originalRaw = scroller.scrollTop, originallyAtEnd = view.max - view.position <= 2;
 	const identify = rowIdentities(debug);
@@ -919,6 +957,10 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 			} while (needsHistoryRetry());
 		} catch (error) {
 			signal?.throwIfAborted();
+			if (error instanceof CaptureInterrupted && !records.size && requestedChat && now() < deadline &&
+				(!root.isConnected || !scroller.isConnected) && conversationKey(doc.location.href) == requestedChat) {
+				return;
+			}
 			if (!(error instanceof CaptureInterrupted) || !records.size) {
 				throw error;
 			}

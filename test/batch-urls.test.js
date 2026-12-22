@@ -25,6 +25,9 @@ function setup() {
 		tabs: {
 			async get() { return tab; },
 			async query(filter) {
+				if (!filter.highlighted) {
+					return [];
+				}
 				assert.deepEqual(filter, { windowId: 7, highlighted: true });
 				return [{ index: 3, url: other }, { index: 1, url: chat }, { index: 2, url: page }];
 			}
@@ -46,6 +49,31 @@ test("Two windows can add URLs together. Each address keeps its query and fragme
 	assert.equal((await send("get")).rows.length, 5);
 	assert.deepEqual((await browser.storage.session.get("privateBatchUrls")).privateBatchUrls, [{ url: "https://private.example/" }]);
 	assert.equal(await onBatchMessage({ method: "ui.batch.get" }, { url: other }), undefined);
+});
+
+test("A title can arrive after the URL. A failed save keeps the title and explains what happened until the next try.", async () => {
+	const send = setup();
+	await addToBatch([chat, other]);
+	browser.tabs.query = async () => [
+		{ url: chat, title: "Private title", incognito: true },
+		{ url: other, title: "Ordinary article" }
+	];
+	assert.deepEqual((await send("get")).rows, [{ url: chat }, { url: other, title: "Ordinary article" }]);
+	browser.tabs.get = async () => ({ windowId: 7, url: chat, title: "  Project notes  " });
+	await send("add", { source: "current" });
+	await addToBatch([chat, { url: chat, title: chat }]);
+	browser.tabs.query = async () => [];
+	let options;
+	const business = { async saveUrls(urls, saved) { options = saved; return {}; } };
+	await send("save", { urls: [chat] }, business);
+	assert.equal(options.batchTitles.get(chat), "Project notes");
+	const reason = "The conversation did not load.";
+	await finishBatchUrl({ ...options, originalUrl: chat }, false, { title: "ChatGPT" }, reason);
+	assert.deepEqual((await send("get")).rows[0], { url: chat, title: "Project notes", status: "batchRetry", reason });
+	await send("save", { urls: [chat] }, business);
+	assert.deepEqual((await send("get")).rows[0], { url: chat, title: "Project notes", saving: options.batch.id });
+	await finishBatchUrl({ ...options, originalUrl: chat }, true);
+	assert.deepEqual((await send("get")).rows, [{ url: other, title: "Ordinary article" }]);
 });
 
 test("Submitting the same list twice saves once. A rule, a canceled save and a late addition keep their places.", async () => {

@@ -11,6 +11,13 @@ from pathlib import Path
 from selenium.webdriver.support.ui import WebDriverWait
 
 common = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt.py")))
+project_chat = "/g/g-p-example" + common["CHAT"]
+
+
+def entries(driver):
+    return driver.execute_script("""
+        return [...document.querySelectorAll('.result-url-title')].map(e => [e.textContent, e.title]);
+    """)
 
 
 def check_selected_tabs(driver, wait, page):
@@ -36,14 +43,24 @@ def check_selected_tabs(driver, wait, page):
     """, page)
     assert isinstance(result, list), result
     wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-url-title').length") == 2)
-    urls = driver.execute_script("return [...document.querySelectorAll('.result-url-title')].map(e => e.textContent)")
-    assert urls == [page + "?one", page + "?two"], urls
+    expected = [["Ordinary fixture", page + suffix] for suffix in ("?one", "?two")]
+    assert entries(driver) == expected, entries(driver)
     driver.execute_script("""
-        document.querySelector("#removeAllButton").click();
+        document.querySelector("#filterButton").click();
+        const filter = document.querySelector("#filterInput");
+        filter.value = "FIXTURE";
+        filter.dispatchEvent(new Event("input"));
+    """)
+    assert entries(driver) == expected
+    driver.execute_script("""
         return (globalThis.browser || chrome).tabs.remove(arguments[0]);
     """, result)
+    driver.get(driver.current_url + "#side-panel")
+    driver.refresh()
+    wait.until(lambda d: entries(d) == expected)
+    driver.execute_script('document.querySelector("#removeAllButton").click()')
     wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
-    print("PASS Added two selected tabs in order and excluded the full batch tab.", flush=True)
+    print("PASS Two tabs with identical titles kept their own addresses after closing and reopening the panel.", flush=True)
 
 
 def check_list(driver, batch, urls):
@@ -55,6 +72,9 @@ def check_list(driver, batch, urls):
     wait.until(lambda d: d.execute_script("return document.querySelector('#batchNotice').textContent"))
     assert not driver.execute_script("return !!document.querySelector('.result-url-title')"), "The batch listed itself"
     check_selected_tabs(driver, wait, urls[-2])
+    driver.get(batch)
+    driver.refresh()
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
     driver.execute_script("""
         const form = document.getElementById("addUrlForm");
         for (const address of arguments[0]) {
@@ -133,28 +153,78 @@ def check_visibility(driver):
     print("PASS The first chat paused when hidden. The second waited and the foreground preference stayed off.", flush=True)
 
 
+def check_unsaved(driver, origin, before):
+    # One page redirects to a different conversation. Cancel a second save
+    # as soon as the browser has created its temporary tab.
+    driver.set_script_timeout(120)
+    result = driver.execute_async_script("""
+        const [origin, done] = arguments, api = globalThis.browser || chrome;
+        const send = message => api.runtime.sendMessage(message);
+        (async () => {
+            const [start] = await api.tabs.query({currentWindow: true, active: true});
+            const urls = ["/c/wrong-chat", "/c/cancel"].map(path => origin + path);
+            await send({method:"ui.batch.add", tabId:start.id, urls});
+            await send({method:"ui.batch.save", tabId:start.id, urls});
+            const deadline = Date.now() + 90000;
+            while (Date.now() < deadline) {
+                const {tasks} = await send({method:"downloads.getInfo"});
+                const second = tasks.find(task => task.url == urls[1]);
+                if (second?.tabId) {
+                    await send({method:"downloads.cancel", taskId:second.id});
+                    return urls;
+                }
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            throw new Error("The second chat never opened.");
+        })().then(done, error => done({error:String(error)}));
+    """, origin)
+    assert isinstance(result, list), result
+    wait = WebDriverWait(driver, 90)
+    wait.until(lambda d: set(d.window_handles) == before)
+    wait.until(lambda d: d.execute_script("""
+        return document.querySelectorAll(".result-status:not(.saving)").length == 2 &&
+            document.querySelector(".result-status").textContent.includes("did not open the requested conversation");
+    """))
+    assert [url for title, url in entries(driver)] == result
+    print("PASS A redirect and a cancellation left both entries ready for retry and closed only the temporary tabs.", flush=True)
+
+
 def main():
     package = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         downloads = root / "downloads"
         downloads.mkdir()
-        with common["start_server"](root) as server, common["start_browser"](downloads) as driver:
+        mime = "text/html; charset=utf-8"
+        resources = {
+            project_chat: (mime, common["FIXTURE"].read_bytes()),
+            "/c/wrong-chat": (mime, b"<title>Wrong conversation</title><script>history.replaceState(null,'','/c/other')</script>"),
+            "/c/cancel": (mime, b"<title>Loading</title><main>Loading conversation</main>"),
+        }
+        with common["start_server"](root, resources=resources) as server, common["start_browser"](downloads) as driver:
             extension = common["install_extension"](driver, package).id
             print(driver.name, driver.capabilities["browserVersion"], package.name, flush=True)
             common["open_options"](driver, extension)
             batch = driver.current_url.rsplit("/", 1)[0] + "/batch-save-urls.html"
             origin = f"https://chatgpt.com:{server.server_port}"
-            urls = [origin + common["CHAT"] + "?layout=" + layout for layout in ("window", "reverse")]
+            urls = [origin + project_chat + "?layout=window", origin + common["CHAT"] + "?layout=reverse"]
             urls += [origin + "/ordinary-page", origin + "/remove-this"]
             check_list(driver, batch, urls)
             original = driver.current_window_handle
+            driver.execute_script("""
+                return (globalThis.browser || chrome).tabs.create({url: arguments[0], active: false}).then(tab => tab.id);
+            """, urls[-2])
+            before = set(driver.window_handles)
             check_visibility(driver)
             wait = WebDriverWait(driver, 360)
             wait.until(lambda _: len(list(downloads.glob("*.html"))) == 3 and not list(downloads.glob("*.part")))
             print("All three downloads arrived. Checking the list and the offline files.", flush=True)
             driver.switch_to.window(original)
             wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
+            wait.until(lambda d: set(d.window_handles) == before)
+            print("PASS All three temporary tabs closed and an existing tab at the same address stayed open.", flush=True)
+            check_unsaved(driver, origin, before)
+            assert len(list(downloads.glob("*.html"))) == 3
             assert driver.execute_script("""
                 return (globalThis.browser || chrome).runtime.sendMessage({method: "config.get"}).then(c => c.processInForeground);
             """) is False

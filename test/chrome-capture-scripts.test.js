@@ -14,7 +14,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 	skip: !ready && "Build the Chrome extension first",
 	timeout: 10000
 }, async t => {
-	const tab = { id: 12, index: 1, active: true, url: "https://chatgpt.com/c/abc", windowId: 5 };
+	const tab = { id: 12, index: 1, active: true, url: "https://chatgpt.com/c/abc", title: "Our conversation", windowId: 5 };
 	const items = new Map(), messages = [], scripts = [], reports = [], opened = [], requests = [];
 	const stored = { rules: [] }, activations = [];
 	const storage = {
@@ -56,7 +56,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		permissions: { async request(options) { requests.push(options); return true; } },
 		runtime: {
 			getURL: path => "chrome-extension://test/" + path,
-			getManifest: () => ({ version: "1.48.0.3" }),
+			getManifest: () => ({ version: "1.48.0.4" }),
 			getContexts: async () => [{}],
 			async sendMessage(message) { reports.push(message); return "blob:chrome-extension://test/report"; }
 		},
@@ -166,7 +166,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		await menuClick({ menuItemId: current.id, linkUrl }, tab);
 		await command("add-current-tab-to-batch");
 		await menuClick({ menuItemId: selected.id }, tab);
-		assert.deepEqual(stored.batchUrls, [{ url: linkUrl }, { url: tab.url }]);
+		assert.deepEqual(stored.batchUrls, [{ url: linkUrl }, { url: tab.url, title: tab.title }]);
 		assert.deepEqual(messages.map(message => message.text), ["batchAddedOne", "batchAddedOne", "batchDuplicate", "batchDuplicate"]);
 		assert.equal(opened.length, before);
 	});
@@ -205,5 +205,49 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.equal(messages.at(-1).options.taskId, tasks[0].id);
 		assert.equal((await restarted.getTasksInfo()).tasks.length, 0);
 		assert.equal(stored.pausedTasks, undefined);
+	});
+	await t.test("Chrome closes each temporary batch tab once, including archive and canceled tasks", async () => {
+		const { tabs } = globalThis.browser;
+		const removed = [], created = [];
+		tabs.create = async properties => {
+			created.push(properties);
+			return { id: 100 + created.length, ...properties };
+		};
+		tabs.remove = async id => { removed.push(id); };
+		tabs.get = async id => ({ id, status: "complete", url: tab.url });
+		const options = { batch: { id: "batch", windowId: tab.windowId, privateWindow: false } };
+		tabs.sendMessage = async (id, message) => {
+			if (message.method == "content.save") {
+				assert.equal(message.options.tabId, id);
+				business.addArchivePage(message.options.taskId, { saved: true });
+				return { taskEnded: false };
+			}
+		};
+		await business.addUrlsToArchive([tab.url], undefined, tab, options);
+		await setImmediate();
+		assert.deepEqual(removed, [101]);
+		assert.deepEqual(created[0], { url: tab.url, windowId: tab.windowId, active: true });
+		await business.saveUrls([tab.url], options);
+		await setImmediate();
+		const [download] = (await business.getTasksInfo()).tasks;
+		assert.equal(download.tabId, 102);
+		assert.deepEqual(removed, [101]);
+		business.onSaveEnd(download.id);
+		business.onSaveEnd(download.id);
+		assert.deepEqual(removed, [101, 102]);
+		tabs.get = async id => ({ id, status: "loading" });
+		await business.saveUrls([tab.url], options);
+		await setImmediate();
+		await business.cancelAllTasks();
+		await setImmediate();
+		assert.deepEqual(removed, [101, 102, 103]);
+		let finishCreating;
+		tabs.create = () => new Promise(resolve => { finishCreating = resolve; });
+		await business.saveUrls([tab.url], options);
+		await business.cancelAllTasks();
+		finishCreating({ id: 104 });
+		await setImmediate();
+		assert.deepEqual(removed, [101, 102, 103, 104]);
+		assert.equal((await business.getTasksInfo()).tasks.length, 0);
 	});
 });

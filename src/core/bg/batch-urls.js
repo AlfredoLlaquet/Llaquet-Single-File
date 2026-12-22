@@ -22,11 +22,35 @@ function change(privateWindow, edit) {
 
 function address(value) {
 	try {
-		const url = new globalThis.URL(value);
+		const url = new globalThis.URL(typeof value == "string" ? value : value.url);
 		if (["http:", "https:", "file:"].includes(url.protocol)) {
 			return url.href;
 		}
 	} catch { /* Report skipped addresses together after the last addition. */ }
+}
+
+function tabTitle(tab, url) {
+	const title = tab?.title?.trim();
+	return title && title != url && title != tab.url ? title : undefined;
+}
+
+// Older versions kept only the address. Recover titles from matching open
+// tabs without loading pages, and never copy a private title to the normal list.
+async function fillMissingTitles(rows, privateWindow) {
+	const missing = new Map(rows.filter(row => !row.title).map(row => [row.url, row]));
+	if (missing.size) {
+		const tabs = await browser.tabs.query({}).catch(() => []);
+		for (const tab of tabs) {
+			if (Boolean(tab.incognito) == privateWindow) {
+				const row = missing.get(address(tab));
+				const title = row && tabTitle(tab, row.url);
+				if (title) {
+					row.title = title;
+					missing.delete(row.url);
+				}
+			}
+		}
+	}
 }
 
 function listedAddresses(values) {
@@ -52,18 +76,26 @@ export async function openSelectedLinks(tab, links) {
 
 export function addToBatch(values, privateWindow) {
 	return change(privateWindow, rows => {
-		const existing = new Set(rows.map(row => row.url));
+		const existing = new Map(rows.map(row => [row.url, row]));
 		let added = 0, duplicates = 0, skipped = 0;
 		for (const value of values) {
 			const url = address(value);
 			if (!url) {
 				skipped++;
-			} else if (existing.has(url)) {
-				duplicates++;
 			} else {
-				rows.push({ url });
-				existing.add(url);
-				added++;
+				let row = existing.get(url);
+				if (row) {
+					duplicates++;
+				} else {
+					row = { url };
+					rows.push(row);
+					existing.set(url, row);
+					added++;
+				}
+				const title = tabTitle(value, url);
+				if (title) {
+					row.title = title;
+				}
 			}
 		}
 		return { added, duplicates, skipped };
@@ -84,21 +116,21 @@ export function describeAddition({ added, duplicates, skipped }) {
 	return report.join(" ");
 }
 
-async function selectedUrls(tab) {
+async function selectedTabs(tab) {
 	const tabs = await browser.tabs.query({ windowId: tab.windowId, highlighted: true });
 	// The full batch tab necessarily belongs to the selection. Omit it
 	// before counting skipped pages in the confirmation.
 	const ownPage = browser.runtime.getURL("src/ui/pages/batch-save-urls.html");
 	return tabs.sort((left, right) => left.index - right.index)
-		.map(item => item.url).filter(url => url?.split("#")[0] != ownPage);
+		.filter(item => item.url?.split("#")[0] != ownPage && Boolean(item.incognito) == Boolean(tab.incognito));
 }
 
 export async function queueFromTab(action, tab, linkUrl) {
 	let text;
 	try {
-		const urls = action == "add-selected-tabs-to-batch" ? await selectedUrls(tab) :
-			[action == "add-link-to-batch" ? linkUrl : tab.url];
-		text = describeAddition(await addToBatch(urls, tab.incognito));
+		const entries = action == "add-selected-tabs-to-batch" ? await selectedTabs(tab) :
+			[action == "add-link-to-batch" ? linkUrl : tab];
+		text = describeAddition(await addToBatch(entries, tab.incognito));
 	} catch {
 		text = browser.i18n.getMessage("batchChangeFailed");
 	}
@@ -122,14 +154,23 @@ export function recoverBatch(tasks) {
 	})));
 }
 
-export function finishBatchUrl({ batch, originalUrl }, success) {
+export function finishBatchUrl({ batch, originalUrl }, success, tab, reason) {
 	return change(batch.privateWindow, rows => {
 		const index = rows.findIndex(row => row.url == originalUrl && row.saving == batch.id);
 		if (index != -1) {
 			if (success) {
 				rows.splice(index, 1);
 			} else {
-				rows[index] = { url: originalUrl, status: "batchRetry" };
+				const row = rows[index];
+				delete row.saving;
+				row.status = "batchRetry";
+				const title = tabTitle(tab, originalUrl);
+				if (!row.title && title) {
+					row.title = title;
+				}
+				if (reason) {
+					row.reason = reason;
+				}
 			}
 		}
 	});
@@ -146,10 +187,13 @@ export async function onBatchMessage(message, sender, business) {
 		const selected = new Set(message.urls);
 		switch (message.method) {
 			case "ui.batch.get":
-				return await change(privateWindow, rows => ({ rows, privateWindow }));
+				return await change(privateWindow, async rows => {
+					await fillMissingTitles(rows, privateWindow);
+					return { rows, privateWindow };
+				});
 			case "ui.batch.add": {
-				const urls = message.source == "current" ? [tab.url] : message.source == "selected" ? await selectedUrls(tab) : message.urls;
-				return { notice: describeAddition(await addToBatch(urls, privateWindow)), addresses: listedAddresses(urls) };
+				const entries = message.source == "current" ? [tab] : message.source == "selected" ? await selectedTabs(tab) : message.urls;
+				return { notice: describeAddition(await addToBatch(entries, privateWindow)), addresses: listedAddresses(entries) };
 			}
 			case "ui.batch.remove":
 				return await change(privateWindow, rows => {
@@ -170,23 +214,26 @@ export async function onBatchMessage(message, sender, business) {
 
 async function submit(business, tab, privateWindow, selected, { profileName, archive }) {
 	const batch = { id: globalThis.crypto.randomUUID(), windowId: tab.windowId, privateWindow };
-	const urls = await change(privateWindow, rows => {
+	const ready = await change(privateWindow, rows => {
 		// A selection can have a different order from the original list.
 		const available = new Map(rows.filter(row => !row.saving).map(row => [row.url, row]));
-		const ready = Array.from(selected, url => available.get(url)).filter(Boolean);
-		for (const row of ready) {
+		const selection = Array.from(selected, url => available.get(url)).filter(Boolean);
+		for (const row of selection) {
 			row.saving = batch.id;
 			delete row.status;
+			delete row.reason;
 		}
-		return ready.map(row => row.url);
+		return selection;
 	});
+	const urls = ready.map(row => row.url);
 	if (!urls.length) {
 		return {};
 	}
 	let result;
 	try {
-		result = await (archive ? business.addUrlsToArchive(urls, profileName, tab, { batch }) :
-			business.saveUrls(urls, { batch }, profileName));
+		const options = { batch, batchTitles: new Map(ready.map(row => [row.url, row.title])) };
+		result = await (archive ? business.addUrlsToArchive(urls, profileName, tab, options) :
+			business.saveUrls(urls, options, profileName));
 		return result;
 	} finally {
 		const skipped = new Set(result?.skippedUrls);

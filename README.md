@@ -26,6 +26,7 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
     - [Building from source](#building-from-source)
     - [Running the Chrome tests](#running-the-chrome-tests)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.48.0.4](#version-14804)
     - [Version 1.48.0.3](#version-14803)
     - [Version 1.48.0.2](#version-14802)
     - [Version 1.48.0.1](#version-14801)
@@ -67,7 +68,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: ./downloads/Llaquet-Single-File-Chrome-1.48.0.3.zip?raw=true
+[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.4.zip
 
 ## Install in Firefox
 
@@ -81,6 +82,8 @@ You’ll find **Llaquet Single File** in Firefox’s **Extensions** menu. It can
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
+**Version 1.48.0.4** waits for ChatGPT to display the requested conversation before saving it in a batch. Both browsers show tab titles in the list and close the tabs the extension opened for the batch.
+
 **Version 1.48.0.3** renames the extension and adds [batch saving for ChatGPT conversations](#save-a-batch-of-urls). Firefox recognizes the renamed extension by its existing add-on identifier.
 
 **Version 1.48.0.2** includes SingleFile 1.48.0. Firefox can recover some images that a frame couldn’t load. Saving an archived page again preserves more embedded illustrations and PDF files. The new [OpenTimestamps option](#version-14801) is off by default.
@@ -93,7 +96,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: ./downloads/Llaquet-Single-File-Firefox-1.48.0.3.zip?raw=true
+[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.4.zip
 
 ## Save a conversation
 
@@ -129,13 +132,17 @@ To collect several links from a page, highlight the text containing the links, r
 
 Open **Batch save URLs** to review the list. The side panel has **Add current tab** and **Add selected tabs**. When the list fills a browser tab, the only new button is **Add selected tabs**. Leave the list open and hold **Ctrl** (**Command** on a Mac) while clicking the other tabs you want to include. The extension skips its own pages and browser settings. You can also paste one address or click **Add URLs…** to paste several, one per line.
 
-The panel and the full tab share one list across ordinary windows in the same browser profile. Closing the list or restarting the browser preserves unsaved addresses. Adding the same URL twice leaves one copy. Private windows use a separate list that expires when the browser session ends.
+The list shows each tab’s title. Hold the pointer over a title to see the full address. If you paste a link or the extension has no title for a page, the list can show the address until a title is available. You can search the full list by title or address.
+
+The panel and the full tab share one list across ordinary windows in the same browser profile. Closing the list or restarting the browser preserves unsaved addresses and titles. Adding the same URL twice leaves one copy. Private windows use a separate list that expires when the browser session ends.
 
 Choose a profile or keep the current rules. Click **Save pages** to save each page separately. To combine several pages in an archive, click **Add to the archive in progress**. A filter limits the pages you save or remove to the matching rows. A successful save removes that address. If you cancel, a rule skips the page or a save fails, the address stays in the list for another attempt.
 
-**For ChatGPT**, add the address of a conversation you can reopen in the same browser profile. The extension opens a fresh tab for each address. A temporary chat that exists only in an open tab needs a direct toolbar save. Sign in before starting a batch of private chats.
+The extension opens a new tab for each page it saves. It closes that tab when the save finishes, fails or is canceled. The tabs you added to the list stay open.
 
-The extension activates one chat at a time in the window where you started the batch. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Return to the chat to continue. You can also select its address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
+**For ChatGPT**, add a conversation you can reopen in the same browser profile. A temporary chat that exists only in an open tab needs a direct toolbar save. Sign in before starting a batch of private chats.
+
+The extension opens one chat at a time in the foreground of the window where you started the batch. It waits for the requested messages to appear. If ChatGPT replaces the page layout while loading, the extension looks for the messages again. If a chat fails to load, the extension leaves it in the list and moves on. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Return to the chat to continue. You can also select its address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
 
 To add a page from the keyboard, assign a shortcut to **Add current tab to batch**. In Firefox, open `about:addons` and choose **Manage Extension Shortcuts** from the gear menu. In Chrome, open `chrome://extensions/shortcuts`. This command starts without a shortcut, so your usual save shortcut keeps working.
 
@@ -201,10 +208,12 @@ The conversation's progress panel is independent of SingleFile's ordinary log an
 1. The content script finds the active conversation and its scrollable container. It recognizes the current ordered transcript list, paired prompt-and-reply units in the ChatGPT timeline, and older numbered conversation turns. Browsers can report negative scroll positions in a reverse-direction timeline.
 2. The collector copies the starting window, records the reading position, scrolls to the oldest rendered history, and gives older batches time to appear. It advances in overlapping steps, stopping to bring incoming replies and graphics into view. It tracks the areas already examined within each reply, including replies taller than the viewport.
 3. It copies a message into a separate document while the live elements still exist. A mutation observer detects text and media arriving later. The collector matches individual message identifiers first, then the keys that ChatGPT assigns to searchable sections of the page. A turn can contain several messages from the same speaker. The collector gives each row in the same view a distinct place, even if the labels and text are identical. When an identifier is missing, the collector checks the row’s position and its identified neighbors. A completed message replaces its earlier provisional copy. If the visual copy fails, the collector can keep a readable plain-text version and add a note.
-4. It checks for missing turn numbers, compares the order of neighboring messages across views and checks the messages visible before scrolling. It revisits disputed sections before reporting an unresolved gap or conflicting order. If a message stays empty, the collector retries and moves past it. It keeps readable parts of busy messages and reports gaps. If the scroll stalls, the tab becomes hidden or an in-page navigation replaces the conversation, it can finish with the messages already collected from the original chat. Canceling discards the in-progress save. The collector disconnects its observers and returns the tab to its reading position when possible.
+4. It checks for missing turn numbers, compares the order of neighboring messages across views and checks the messages visible before scrolling. It revisits disputed sections before reporting an unresolved gap or conflicting order. If a message stays empty, the collector retries and moves past it. It keeps readable parts of busy messages and reports gaps. If the scroll stalls or an in-page navigation replaces the conversation, it can finish with the messages already collected from the original chat. Canceling discards the in-progress save. The collector disconnects its observers and returns the tab to its reading position when possible.
 5. SingleFile embeds the assembled document's resources and applies the active filename and download settings. The default output is plain HTML. It opens without ChatGPT running.
 
 The collector recognizes several English, Spanish and Catalan notices about missing history. It looks for a single Retry control associated with the error outside messages and action bars. It locates the control again during the four-second countdown and checks that ChatGPT is ready for another request. A disabled or missing button does not count as a click. After five clicks for the same failure, the collector stops retrying. It checks for a lower turn number or a message before the former first message, even if the banner has disappeared. Only evidence of earlier messages resets the count for a new failure. A changed label or a notice in another language can escape detection. Debug mode records the first failure before the extension tries again.
+
+When a batch opens a conversation, the collector allows 45 seconds of active time for readable messages to appear. It checks the conversation identifier, message list, scrolling area and first visible message every 200 milliseconds. They must remain consistent for 600 milliseconds. A switch between the project and regular addresses of the same chat is safe during startup. If the list disappears before the collector copies a message, the collector tries again within the same time limit. If the conversation changes after copying begins, the collector keeps only messages from the original chat and adds a warning.
 
 An unnumbered starting edge must remain stable for 8.5 seconds to allow older history to arrive. At a numbered start, 0.4 seconds is sufficient. An empty viewport gets 1.8 seconds to refill during scrolling. Message-readiness and stalled-scroll checks generally allow 15 seconds. After confirming one empty turn among readable messages, the collector allows 4.5 seconds for subsequent empty turns. A turn explicitly marked busy still gets 15 seconds. A settled end generally gets 8.5 seconds, or one second when capture started at the bottom or the page fits the viewport. The one-hour safeguard measures active time since the last new message or forward progress. Time spent collecting a slow graphic is excluded from the separate 15-second stalled-scroll check. ChatGPT does not always publish a total count or end-of-history marker. A batch that arrives after the edge has appeared stable can therefore escape detection.
 
@@ -250,7 +259,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.3** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.4** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -262,7 +271,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](./downloads/Llaquet-Single-File-Source-1.48.0.3.zip?raw=true).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.4.zip).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -298,6 +307,10 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.48.0.4
+
+The three download links now point directly to the ZIP files. The [batch test](test/batch-save.py) opens a simulated project chat that replaces its initial layout twice after the browser reports that the page has loaded. The test checks the saved messages offline, distinguishes tabs with identical titles and verifies which tabs remain open after a successful save, a redirect to another chat and a cancellation.
 
 #### Version 1.48.0.3
 

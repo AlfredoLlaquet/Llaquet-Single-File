@@ -70,7 +70,7 @@ viewArchiveButton.textContent = browser.i18n.getMessage("menuViewArchive");
 addUrlsCancelButton.textContent = browser.i18n.getMessage("pendingsAddUrlsCancelButton");
 addUrlsOKButton.textContent = browser.i18n.getMessage("pendingsAddUrlsOKButton");
 addUrlsLabel.textContent = browser.i18n.getMessage("pendingsAddUrls");
-URLLabel.textContent = browser.i18n.getMessage("batchSaveUrlsURLTitle");
+URLLabel.textContent = browser.i18n.getMessage("pendingsTitleTitle") + " / " + browser.i18n.getMessage("batchSaveUrlsURLTitle");
 // Keep direct submissions working as well as Enter and the Add URL button.
 // Chain successive entries so a slow tab lookup cannot reorder two addresses.
 let pendingInput = Promise.resolve();
@@ -110,6 +110,7 @@ let previousState;
 let urls = [];
 let DEFAULT_PROFILE_NAME, DISABLED_PROFILE_NAME;
 const statuses = new Map();
+const titles = new Map();
 const profileNames = new Map();
 const saving = new Set();
 
@@ -151,12 +152,16 @@ function displayRows(rows) {
 	}
 	saving.clear();
 	statuses.clear();
+	titles.clear();
 	for (const row of rows) {
+		if (row.title) {
+			titles.set(row.url, row.title);
+		}
 		if (row.saving) {
 			saving.add(row.url);
 			statuses.set(row.url, browser.i18n.getMessage("batchSaving"));
 		} else if (row.status) {
-			statuses.set(row.url, browser.i18n.getMessage(row.status));
+			statuses.set(row.url, [browser.i18n.getMessage(row.status), row.reason].filter(Boolean).join(" "));
 		}
 	}
 	refresh(true);
@@ -277,14 +282,16 @@ function updateTable(urls) {
 			const cellCancel = document.createElement("span");
 			const buttonCancel = document.createElement("button");
 			row.className = "urls-row";
-			cellURL.textContent = cellURL.title = url;
-			cellURL.dir = "ltr";
-			cellURL.className = "result-url-title";
+			const title = titles.get(url);
+			cellURL.textContent = title || url;
+			cellURL.title = url;
+			cellURL.dir = title ? "auto" : "ltr";
+			cellURL.className = title ? "result-url-title has-title" : "result-url-title";
 			cellProfile.className = "result-profile";
 			displayProfile(url, cellProfile);
 			buttonCancel.textContent = "×";
 			buttonCancel.disabled = saving.has(url);
-			buttonCancel.setAttribute("aria-label", browser.i18n.getMessage("batchRemove", url));
+			buttonCancel.setAttribute("aria-label", browser.i18n.getMessage("batchRemove", title || url));
 			buttonCancel.onclick = () => send("remove", { urls: [url] });
 			cellCancel.appendChild(buttonCancel);
 			cellCancel.className = "result-cancel";
@@ -372,7 +379,8 @@ function getDisplayedUrls() {
 		displayedUrls = Array.from(selectedLinks).filter(url => listed.has(url));
 	}
 	if (!filterPanel.hidden) {
-		displayedUrls = displayedUrls.filter(url => url.includes(filterInput.value));
+		const query = filterInput.value.toLocaleLowerCase();
+		displayedUrls = displayedUrls.filter(url => url.toLocaleLowerCase().includes(query) || titles.get(url)?.toLocaleLowerCase().includes(query));
 	}
 	return displayedUrls;
 }
