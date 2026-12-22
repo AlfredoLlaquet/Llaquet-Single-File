@@ -13,6 +13,39 @@ from selenium.webdriver.support.ui import WebDriverWait
 common = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt.py")))
 
 
+def check_selected_tabs(driver, wait, page):
+    # Keep the batch page active while highlighting two additional tabs.
+    # Chrome's extension facade exposes query but not highlight.
+    driver.set_script_timeout(90)
+    result = driver.execute_async_script("""
+        const [page, done] = arguments, api = globalThis.browser || chrome;
+        const tabs = api.tabs.highlight ? api.tabs : chrome.tabs;
+        (async () => {
+            const [start] = await api.tabs.query({currentWindow: true, active: true});
+            const first = await api.tabs.create({url: page + "?one", active: false});
+            const second = await api.tabs.create({url: page + "?two", active: false});
+            for (const tab of [first, second]) {
+                while ((await api.tabs.get(tab.id)).status != "complete") {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+            }
+            await tabs.highlight({windowId: start.windowId, tabs: [start.index, first.index, second.index]});
+            document.querySelector("#addSelectedTabs").click();
+            return [first.id, second.id];
+        })().then(done, error => done({error: String(error)}));
+    """, page)
+    assert isinstance(result, list), result
+    wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-url-title').length") == 2)
+    urls = driver.execute_script("return [...document.querySelectorAll('.result-url-title')].map(e => e.textContent)")
+    assert urls == [page + "?one", page + "?two"], urls
+    driver.execute_script("""
+        document.querySelector("#removeAllButton").click();
+        return (globalThis.browser || chrome).tabs.remove(arguments[0]);
+    """, result)
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
+    print("PASS Added two selected tabs in order and excluded the full batch tab.", flush=True)
+
+
 def check_list(driver, batch, urls):
     wait = WebDriverWait(driver, 90)
     driver.get(batch)
@@ -21,6 +54,7 @@ def check_list(driver, batch, urls):
     driver.execute_script("document.querySelector('#addSelectedTabs').click()")
     wait.until(lambda d: d.execute_script("return document.querySelector('#batchNotice').textContent"))
     assert not driver.execute_script("return !!document.querySelector('.result-url-title')"), "The batch listed itself"
+    check_selected_tabs(driver, wait, urls[-2])
     driver.execute_script("""
         document.querySelector("#addUrlsButton").click();
         document.querySelector("#addUrlsInput").value = arguments[0].join("\\n");
@@ -109,6 +143,7 @@ def main():
             check_visibility(driver)
             wait = WebDriverWait(driver, 360)
             wait.until(lambda _: len(list(downloads.glob("*.html"))) == 3 and not list(downloads.glob("*.part")))
+            print("All three downloads arrived. Checking the list and the offline files.", flush=True)
             driver.switch_to.window(original)
             wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
             assert driver.execute_script("""

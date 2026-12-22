@@ -91,12 +91,20 @@ function updateTable(results) {
 				cellURL.textContent = taskInfo.url;
 				cellURL.dir = "ltr";
 			} else {
-				cellURL.textContent = taskInfo.title;
+				cellURL.textContent = taskInfo.title || taskInfo.url;
 				cellURL.dir = "auto";
 			}
 			cellURL.className = "result-url-title";
 			if (taskInfo.tabId) {
+				cellURL.title = taskInfo.url;
+				cellURL.tabIndex = 0;
+				cellURL.setAttribute("role", "link");
 				cellURL.onclick = () => selectTab(taskInfo.tabId);
+				cellURL.onkeydown = event => {
+					if (event.key == "Enter") {
+						cellURL.click();
+					}
+				};
 			}
 			if (taskInfo.cancelled) {
 				cellStatus.textContent = statusText.cancelling;
@@ -108,6 +116,7 @@ function updateTable(results) {
 				cellCancel.appendChild(buttonCancel);
 			}
 			cellStatus.className = "result-status";
+			row.classList.toggle("waiting-for-chat", taskInfo.status == "hidden");
 			cellCancel.className = "result-cancel";
 			row.appendChild(cellURL);
 			row.appendChild(cellStatus);

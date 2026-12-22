@@ -97,6 +97,7 @@ let previousState;
 let urls = [];
 let DEFAULT_PROFILE_NAME, DISABLED_PROFILE_NAME;
 const statuses = new Map();
+const profileNames = new Map();
 const saving = new Set();
 
 filterButton.onclick = () => {
@@ -129,6 +130,12 @@ init();
 
 function displayRows(rows) {
 	urls = rows.map(row => row.url);
+	const listed = new Set(urls);
+	for (const url of profileNames.keys()) {
+		if (!listed.has(url)) {
+			profileNames.delete(url);
+		}
+	}
 	saving.clear();
 	statuses.clear();
 	for (const row of rows) {
@@ -186,11 +193,19 @@ async function init() {
 	let area;
 	const changes = {};
 	browser.storage.onChanged.addListener((items, name) => {
+		if (items.rules || items.sync) {
+			profileNames.clear();
+			refresh(true);
+		}
+		if (area && area != name) {
+			return;
+		}
 		const change = items[name == "session" ? "privateBatchUrls" : "batchUrls"];
 		if (change && (name == "local" || name == "session")) {
-			changes[name] = change.newValue || [];
 			if (area == name) {
-				displayRows(changes[name]);
+				displayRows(change.newValue || []);
+			} else {
+				changes[name] = change.newValue || [];
 			}
 		}
 	});
@@ -198,6 +213,8 @@ async function init() {
 	if (result?.rows) {
 		area = result.privateWindow ? "session" : "local";
 		displayRows(changes[area] || result.rows);
+		delete changes.local;
+		delete changes.session;
 	}
 }
 
@@ -252,7 +269,12 @@ function updateTable(urls) {
 }
 
 async function displayProfile(url, cellProfile) {
-	const profileName = profileSelect.value || await browser.runtime.sendMessage({ method: "config.getProfileName", url });
+	// A completion in another window updates the list. Reuse outstanding
+	// profile lookups for addresses that are still present.
+	if (!profileSelect.value && !profileNames.has(url)) {
+		profileNames.set(url, browser.runtime.sendMessage({ method: "config.getProfileName", url }));
+	}
+	const profileName = profileSelect.value || await profileNames.get(url);
 	cellProfile.textContent = getProfileText(profileName);
 	cellProfile.title = cellProfile.textContent;
 	cellProfile.classList.toggle("disabled", profileName == DISABLED_PROFILE_NAME);

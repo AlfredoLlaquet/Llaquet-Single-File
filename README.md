@@ -81,6 +81,8 @@ You’ll find **Llaquet Single File** in Firefox’s **Extensions** menu. It can
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
+**Version 1.48.0.3** renames the extension and adds [batch saving for ChatGPT conversations](#save-a-batch-of-urls). Firefox recognizes the renamed extension by its existing add-on identifier.
+
 **Version 1.48.0.2** includes SingleFile 1.48.0. Firefox can recover some images that a frame couldn’t load. Saving an archived page again preserves more embedded illustrations and PDF files. The new [OpenTimestamps option](#version-14801) is off by default.
 
 Versions before 1.47.0.5 could silently leave out the beginning of a conversation when ChatGPT failed to load older messages. They could also misalign columns in plain-text tables.

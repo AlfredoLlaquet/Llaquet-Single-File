@@ -441,7 +441,7 @@ async function initialize() {
 				await browser.tabs.create({ active: true, url: "/src/ui/pages/proofs.html" });
 			}
 			if (item.action == "batch-save-urls") {
-				business.batchSaveUrls();
+				business.batchSaveUrls(tab.windowId);
 			}
 			if (item.action == "auto-save") {
 				const allTabsData = await tabsData.get(tab.id);

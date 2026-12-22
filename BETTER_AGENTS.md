@@ -20,7 +20,9 @@ The side panel can add the current tab or the selected tabs. The full tab offers
 
 ChatGPT needs a visible tab to render the next messages. Activate one conversation at a time without focusing the window or writing to the reader’s settings. Leave spare capacity available for ordinary pages. Treat a hidden document and a manual pause as independent reasons to wait. Both stop the active clock. Cancellation must still work when a tab is hidden.
 
-**Work in progress.** Both packages built locally. All 178 Node.js checks and the upstream merge rehearsal passed. The Debian 13 desktop download timed out, so the local browser checks use a verified Debian 13 cloud image under QEMU with the same processor model. Finish both packaged browser checks, then run the manual release workflow on `development`. Record the run here. Verify the nine download copies and update the README links before fast-forwarding `main`.
+The first Debian 13 run with Firefox 153.5.1 ESR saved both 24-message conversations and a regular page. The first chat paused when hidden. The second remained queued until its predecessor finished. All three files reopened offline. In response to the narrow side panel, show the waiting status on its own line. Reuse profile lookups as rows leave the list. Exclude the full list itself from the count of unsuitable tabs.
+
+**Work in progress.** Both packages built locally. All 179 Node.js checks, the source style check and the upstream merge rehearsal passed. The scheduler check covers both initial values of the foreground setting. The Debian 13 desktop download timed out, so the local browser checks use a verified Debian 13 cloud image under QEMU with the same processor model. Finish both packaged browser checks, then run the manual release workflow on `development`. Record the run here. Verify the nine download copies and update the README links before fast-forwarding `main`.
 
 ## Version 1.48.0.2, December 21, 2026
 
@@ -742,7 +744,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/pages/options.html`, `src/ui/pages/options.css` | Preferences and profile interface and its presentation. |
 | `src/ui/pages/options-editor.html` | Standalone JSON editor for the extension configuration. |
 | `src/ui/pages/panel.html`, `src/ui/pages/panel.css` | Shared panel navigation with two rows of labels in narrow sidebars. |
-| `src/ui/pages/pendings.html`, `src/ui/pages/pendings.css` | Pending tasks interface and its presentation. |
+| `src/ui/pages/pendings.html`, `src/ui/pages/pendings.css` | Pending saves and cancellation controls. Show a waiting chat’s status even in a narrow side panel. |
 | `src/ui/pages/viewer.html` | Internal document used to display a captured file. |
 
 ### Libraries and adapters
@@ -842,7 +844,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-graphic-colors.html` | Supplies charts with full-graphic fades and deliberately translucent colors, including nested renderers and a separately positioned frame. |
 | `test/check-firefox.sh` | Runs the build and Firefox checks on a Debian desktop or in separate release jobs. |
 | `test/firefox-upgrade.py` | Installs both extensions, updates the fork and checks their separate settings, keyboard shortcuts and saved pages. |
-| `test/batch-save.py` | Saves a mixed list, checks hidden-tab behavior and compares the reopened conversations in each browser. |
+| `test/batch-save.py` | Adds highlighted tabs, saves a mixed list, checks hidden-tab behavior and compares the reopened conversations in each browser. |
 | `test/batch-urls.test.js` | Checks concurrent additions, privacy, retries, scheduling, visibility and restart recovery. |
 | `test/firefox-chatgpt.py` | Serves isolated HTTPS conversation fixtures, supports deliberately delayed image responses and checks keyboard and toolbar saves, visible tool messages, disclosure labels and icons, message order, recovery, and the ownership, placement and offline display of uploads, generated images and inline graphics. Checks graphic placement and color after reopening the file offline, including all 30 late-mounted charts and separate checks of the embedded PNG and its displayed opacity. |
 | `test/firefox-chatgpt-order.py` | Checks the entire saved conversation offline in Firefox using 217 invented messages, then exercises missing overlap and contradictory displays. |

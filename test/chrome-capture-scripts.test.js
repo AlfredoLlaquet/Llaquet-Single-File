@@ -170,6 +170,21 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.deepEqual(messages.map(message => message.text), ["batchAddedOne", "batchAddedOne", "batchDuplicate", "batchDuplicate"]);
 		assert.equal(opened.length, before);
 	});
+	await t.test("the scheduler respects a foreground preference that was already on", async () => {
+		stored.processInForeground = true;
+		activations.length = 0;
+		const ordinary = { ...tab, id: 18, url: "https://example.org/page" };
+		await business.saveTabs([tab, ordinary]);
+		await setImmediate();
+		assert.deepEqual(activations.map(entry => entry.id), [tab.id, ordinary.id]);
+		assert.equal(stored.processInForeground, true);
+		stored.processInForeground = false;
+		activations.length = 0;
+		await business.saveTabs([tab, ordinary]);
+		await setImmediate();
+		assert.deepEqual(activations.map(entry => entry.id), [tab.id]);
+		assert.equal(stored.processInForeground, false);
+	});
 	await t.test("a delayed download cannot finish a paused save after Chrome restarts its worker", async () => {
 		const url = "https://example.com/queued";
 		stored.pausedTasks = { tasks: [{ url, optionsIndex: 0 }], options: ["{}"], endedTasksCount: 1 };

@@ -271,3 +271,15 @@ html.side-panel #addUrlsButton {
 #progressLabel {
     margin-inline-start: 8px;
 }
+
+.side-panel .waiting-for-chat {
+    flex-wrap: wrap;
+}
+
+.side-panel .waiting-for-chat .result-status {
+    display: block;
+    order: 1;
+    flex-basis: 100%;
+    margin-top: 4px;
+    font-weight: bold;
+}

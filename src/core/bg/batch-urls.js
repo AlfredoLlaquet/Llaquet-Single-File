@@ -65,7 +65,11 @@ export function describeAddition({ added, duplicates, skipped }) {
 
 async function selectedUrls(tab) {
 	const tabs = await browser.tabs.query({ windowId: tab.windowId, highlighted: true });
-	return tabs.sort((left, right) => left.index - right.index).map(item => item.url);
+	// The full batch tab necessarily belongs to the selection. Omit it
+	// before counting skipped pages in the confirmation.
+	const ownPage = browser.runtime.getURL("src/ui/pages/batch-save-urls.html");
+	return tabs.sort((left, right) => left.index - right.index)
+		.map(item => item.url).filter(url => url?.split("#")[0] != ownPage);
 }
 
 export async function queueFromTab(action, tab, linkUrl) {
@@ -86,10 +90,10 @@ export async function queueFromTab(action, tab, linkUrl) {
 // middle of a save stays in the list so the reader can try again.
 export function recoverBatch(tasks) {
 	return Promise.all([false, true].map(privateWindow => change(privateWindow, rows => {
-		const active = new Set(tasks.filter(task => task.options.batch && task.options.batch.privateWindow == privateWindow)
-			.map(task => task.options.originalUrl));
+		const active = new Map(tasks.filter(task => task.options.batch?.privateWindow == privateWindow)
+			.map(task => [task.options.originalUrl, task.options.batch.id]));
 		for (const row of rows) {
-			if (row.saving && !active.has(row.url)) {
+			if (row.saving && active.get(row.url) != row.saving) {
 				delete row.saving;
 				row.status = "batchRetry";
 			}
