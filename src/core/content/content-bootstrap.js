@@ -25,6 +25,7 @@
 /* global browser, document, location, setTimeout, addEventListener, XMLHttpRequest, Node, DOMParser, Blob, URL, Image, OffscreenCanvas, CustomEvent, TextDecoder */
 
 import { isChrome, updatedResourcesForSave } from "./chatgpt-browser.js";
+import { watchProjectRows } from "./chatgpt-project.js";
 import { isChatGPTConversation } from "./chatgpt-page.js";
 import { clearConversationSummary, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
@@ -43,6 +44,9 @@ singlefile.pageInfo = {
 browser.runtime.sendMessage({ method: "bootstrap.init" }).then(message => {
 	optionsAutoSave = message.optionsAutoSave;
 	const options = message.options;
+	if (location.origin == "https://chatgpt.com" && options?.contextMenuEnabled) {
+		watchProjectRows(globalThis.window, browser.runtime);
+	}
 	tabId = message.tabId;
 	tabIndex = message.tabIndex;
 	incognito = message.incognito;

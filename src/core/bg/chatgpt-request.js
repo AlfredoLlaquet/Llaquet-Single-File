@@ -18,7 +18,7 @@ function request(path, method, headers) {
 	});
 }
 
-// Keep the credentials in the panel for this operation only.
+// Keep the credentials in memory for this operation only.
 export async function sessionHeaders() {
 	const response = await request("/api/auth/session", "GET");
 	if (response.ok) {
@@ -41,4 +41,31 @@ export async function deleteById(id, headers) {
 	} catch {
 		return { state: "unknown" };
 	}
+}
+
+// A cursor is an opaque string. It can contain characters such as +, / and =.
+export async function* projectPages(project, headers) {
+	const seen = new Set();
+	let cursor = "0";
+	do {
+		if (seen.has(cursor)) {
+			throw new Error("ChatGPT repeated a page of conversations.");
+		}
+		seen.add(cursor);
+		const path = "/backend-api/gizmos/" + encodeURIComponent(project) + "/conversations?cursor=" + encodeURIComponent(cursor);
+		const response = await request(path, "GET", headers);
+		if (!response.ok) {
+			throw new Error("ChatGPT returned HTTP " + response.status + ".");
+		}
+		const page = await response.json();
+		if (!Array.isArray(page?.items)) {
+			throw new Error("ChatGPT did not return a list of conversations.");
+		}
+		yield page.items;
+		cursor = page.cursor;
+		if (cursor != null && typeof cursor != "string" && !Number.isSafeInteger(cursor)) {
+			throw new Error("ChatGPT did not return a usable cursor.");
+		}
+		cursor = cursor == null ? "" : String(cursor);
+	} while (cursor);
 }

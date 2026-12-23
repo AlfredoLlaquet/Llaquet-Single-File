@@ -59,7 +59,7 @@ function onMessage(message, sender) {
 	if (message.method.startsWith("ui.batch.")) {
 		return business.tasksRestored.then(() => onBatchMessage(message, sender, business));
 	}
-	if (message.method.endsWith(".refreshMenu")) {
+	if (message.method == "ui.projectMenu" || message.method.endsWith(".refreshMenu")) {
 		return menus.onMessage(message, sender);
 	} else {
 		return button.onMessage(message, sender);

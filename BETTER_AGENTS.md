@@ -10,6 +10,20 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.12, December 23, 2026
+
+The side panel adds the active ChatGPT project. The browser’s context menu adds the project whose sidebar row received the right-click. Both commands collect conversations without launching a save or granting deletion permission.
+
+| Files | Responsibilities |
+| --- | --- |
+| `src/core/content/chatgpt-project.js`, `content-bootstrap.js` | Recognize project home addresses, prepare the browser menu and remember the clicked row independently of pointer movement. |
+| `src/ui/bg/ui-menus.js`, `index.js` | Handle menu visibility and retrieve the clicked project from the top frame of the originating tab. |
+| `src/ui/pages/batch-save-urls.html`, `src/ui/bg/ui-batch-save-urls.js`, `_locales/en/messages.json` | Enable the side panel button as the active tab changes and report additions. |
+| `src/core/bg/chatgpt-request.js`, `batch-urls.js` | Request each page with the signed-in session. Merge titles and addresses by conversation ID while preserving saved rows. Stop on repeated cursors, retain partial results and allow another import. |
+| `test/batch-urls.test.js`, `test/chat-deletion.py` | Check pagination, aliases, interrupted imports and both ways to choose a project against invented data. |
+
+**Release verification in progress.** The 31 focused Node.js checks passed locally. Run the manual release workflow on the candidate branch with the deletion option for the shared project and deletion checks. Verify the browser results, package checksums and download commit before promotion. The project endpoint has not been tested with a live account.
+
 ## Version 1.48.0.11, December 23, 2026
 
 Only the side panel that started a batch can delete chats it saved. The panel retains the batch identifiers in memory across changes of view. A new panel starts empty. Existing rows, download records, retries in a reopened window and old deletion results cannot restore permission. Closing the panel stops the queue. Saving continues independently.

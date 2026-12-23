@@ -22,6 +22,7 @@
  */
 
 /* global browser, window, document, location, localStorage */
+import { projectPageId } from "../../core/content/chatgpt-project.js";
 import { renderControls, listButtons, rowButtons, status, saved, available, removable } from "./batch-controls.js";
 
 document.documentElement.dir = browser.i18n.getMessage("@@bidi_dir");
@@ -51,6 +52,7 @@ const profileSelect = document.getElementById("profileSelect");
 const PROFILE_STORAGE_KEY = "batchSaveUrlsProfileName";
 document.title = browser.i18n.getMessage("batchSaveUrlsTitle");
 const noPendingsText = browser.i18n.getMessage("batchSaveUrlsNoURLs");
+const addCurrentProject = document.getElementById("addCurrentProject");
 const addCurrentTab = document.getElementById("addCurrentTab");
 const addSelectedTabs = document.getElementById("addSelectedTabs");
 const batchNotice = document.getElementById("batchNotice");
@@ -92,10 +94,12 @@ removeAllButton.onclick = () => send("remove", { urls: getDisplayedUrls().filter
 addUrlsButton.onclick = displayAddUrlsPopup;
 if (location.hash == "#side-panel") {
 	document.documentElement.classList.add("side-panel");
+	configureProjectButton();
 	addCurrentTab.hidden = false;
 	addCurrentTab.onclick = () => send("add", { source: "current" });
 } else {
 	addCurrentTab.remove();
+	addCurrentProject.remove();
 }
 addSelectedTabs.onclick = () => send("add", { source: "selected" });
 saveUrlsButton.onclick = () => processUrls(false);
@@ -146,6 +150,38 @@ filterInput.onkeyup = event => {
 	}
 };
 init();
+
+function configureProjectButton() {
+	let revision = 0, project, busy = false;
+	addCurrentProject.textContent = browser.i18n.getMessage("batchCurrentProject");
+	addCurrentProject.hidden = false;
+	async function update() {
+		const current = ++revision;
+		const [tab] = await browser.tabs.query({ currentWindow: true, active: true }).catch(() => []);
+		if (revision == current) {
+			project = projectPageId(tab?.url);
+			addCurrentProject.disabled = busy || !project;
+			addCurrentProject.title = project ? "" : "Open a ChatGPT project in the current tab.";
+		}
+	}
+	browser.tabs.onActivated.addListener(update);
+	browser.tabs.onUpdated.addListener((id, change, tab) => {
+		if (tab.active && (change.url || change.status == "complete")) {
+			update();
+		}
+	});
+	addCurrentProject.onclick = async () => {
+		if (busy || !project) {
+			return;
+		}
+		busy = addCurrentProject.disabled = true;
+		batchNotice.textContent = "Reading the project’s conversations…";
+		await send("project", { project });
+		busy = false;
+		update();
+	};
+	update();
+}
 
 function displayRows(rows) {
 	urls = rows.map(row => row.url);

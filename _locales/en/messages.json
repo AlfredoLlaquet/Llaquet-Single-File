@@ -1130,6 +1130,12 @@
 	"menuBatchLink": {
 		"message": "Add link to batch"
 	},
+	"batchCurrentProject": {
+		"message": "Add current project"
+	},
+	"menuBatchProject": {
+		"message": "Add project to batch"
+	},
 	"batchCurrent": {
 		"message": "Add current tab"
 	},

@@ -4,6 +4,7 @@ import runpy
 import select
 import socket
 import socketserver
+import subprocess
 import sys
 import tempfile
 import threading
@@ -24,6 +25,15 @@ release = threading.Event()
 ids = [f"00000000-0000-4000-8000-0000000000{n:02}" for n in range(7, 12)]
 paths = [("/g/g-p-example" if i == 0 else "") + "/c/" + name for i, name in enumerate(ids)]
 endpoint = "/backend-api/conversation/id/"
+current_project = "g-p-" + "a" * 32
+sidebar_project = "g-p-" + "b" * 32
+home = "/g/" + current_project + "/project"
+project_requests = []
+project_html = f"""<!doctype html><title>Project fixture</title>
+<div data-app-action-sidebar-project-id="{sidebar_project}" data-app-action-sidebar-project-row
+     data-app-action-sidebar-project-label="Sidebar project" oncontextmenu="return false">
+    <button aria-expanded="false"><span><span id="nested">Sidebar project</span></span></button>
+</div><main>Current project</main>""".encode()
 
 
 class ChatHandler(common["FixtureHandler"]):
@@ -39,6 +49,18 @@ class ChatHandler(common["FixtureHandler"]):
         if self.path == "/api/auth/session":
             sessions.append(self.path)
             self.answer({"accessToken": "synthetic"})
+        elif self.path.startswith("/backend-api/gizmos/"):
+            project_requests.append(self.path)
+            if self.headers.get("Authorization") != "Bearer synthetic":
+                self.answer({}, 403)
+            elif self.path == f"/backend-api/gizmos/{current_project}/conversations?cursor=0":
+                self.answer({"items": [{"id": "first", "title": "First chat"}], "cursor": "+/="})
+            elif self.path == f"/backend-api/gizmos/{current_project}/conversations?cursor=%2B%2F%3D":
+                self.answer({"items": [{"id": "second", "title": "Second chat"}], "cursor": None})
+            elif self.path == f"/backend-api/gizmos/{sidebar_project}/conversations?cursor=0":
+                self.answer({"items": [{"id": "second"}, {"id": "third", "title": "Third chat"}], "cursor": None})
+            else:
+                self.answer({}, 400)
         elif self.path.startswith("/backend-api/conversation"):
             reads.append(self.path)
             self.answer({}, 500)
@@ -99,6 +121,7 @@ def main():
         downloads = root / "downloads"
         downloads.mkdir()
         resources = {path: ("text/html", conversation) for path in paths}
+        resources[home] = ("text/html", project_html)
         server = stack.enter_context(common["start_server"](root, resources=resources))
         server.RequestHandlerClass = ChatHandler
         if firefox:
@@ -171,12 +194,59 @@ def main():
         def controls():
             return run("return [...view().querySelectorAll('.batch-actions button')].filter(b=>b.textContent=='Delete from ChatGPT').length")
 
+        def check_projects():
+            assert run("return view().querySelector('#addCurrentProject').disabled")
+            # Leave WebDriver on the extension tab so it can observe the real panel
+            # while the browser shows the project in another tab.
+            project_tab = run("""
+                const button = view().querySelector("#addCurrentProject");
+                return browser.tabs.create({url: arguments[0], active: true}).then(tab => {
+                    const timer = setInterval(() => {
+                        if (!button.disabled) {
+                            clearInterval(timer);
+                            button.click();
+                        }
+                    }, 100);
+                    return tab.id;
+                });
+            """, "https://chatgpt.com" + home)
+            WebDriverWait(driver, 15).until(lambda _: len(project_requests) >= 2, "The project button did not retrieve both pages.")
+            wait.until(lambda _: len(rows()) == 3)
+            assert [r.get("title") for r in rows()[1:]] == ["First chat", "Second chat"]
+            print("PASS The panel enabled Add current project and read both pages of the active project.", flush=True)
+            driver.switch_to.window(next(handle for handle in driver.window_handles if handle != original))
+            target = driver.find_element(By.ID, "nested")
+            if firefox:
+                common["click_context_command"](driver, "Add project to batch", target)
+                WebDriverWait(driver, 10).until(lambda _: len(project_requests) == 3)
+            else:
+                common["ActionChains"](driver).context_click(target).perform()
+                subprocess.run(["xdotool", "key", "Escape"], check=True, timeout=5)
+            assert driver.current_url == "https://chatgpt.com" + home
+            driver.switch_to.window(original)
+            if firefox:
+                wait.until(lambda _: len(rows()) == 4)
+                assert rows()[-1] == {"url": "https://chatgpt.com/c/third", "title": "Third chat"}
+                print("PASS The Firefox menu added the other project once without expanding it.", flush=True)
+            else:
+                clicked = run("""
+                    return browser.tabs.sendMessage(arguments[0], {method:"content.projectTarget", consume:true}, {frameId:0});
+                """, project_tab)
+                assert clicked["id"] == sidebar_project, clicked
+                print("PASS Chrome identified the collapsed project from a right-click on its nested label.", flush=True)
+            assert not opened and not reads and not deleted and not controls() and not list(downloads.glob("*.html"))
+            run("return browser.tabs.remove(arguments[0])", project_tab)
+            wait.until(lambda _: run("return view().querySelector('#addCurrentProject').disabled"))
+            run("return browser.storage.local.set({batchUrls: arguments[0]})", rows()[:1])
+            wait.until(lambda _: run("return view().querySelectorAll('.result-url-title').length == 1"))
+
         try:
             click("open")
             assert run("const c = view().querySelector('#chatDeletion'); return !c.checked && !c.parentElement.hidden")
             run("view().querySelector('#chatDeletion').click()")
             wait.until(lambda _: run("return browser.storage.local.get('chatDeletion').then(s=>s.chatDeletion)"))
             batch()
+            check_projects()
             assert not controls() and not run("return !!batchButton()")
             run("""
                 const doc = view();
@@ -234,7 +304,7 @@ def main():
             assert not reads and visits == opened
             print("PASS Closing the panel prevented the fifth request. Reopening kept the fourth result unknown and the list without deletion controls.", flush=True)
         except Exception:
-            print("Fixture activity", opened, sessions, reads, deleted, flush=True)
+            print("Fixture activity", opened, sessions, reads, deleted, project_requests, flush=True)
             driver.switch_to.window(original)
             print("Batch rows", rows(), flush=True)
             print(run("return [window.panelError, view()?.body?.innerText, document.body.innerText]"), flush=True)

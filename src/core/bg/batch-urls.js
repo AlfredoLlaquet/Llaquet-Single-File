@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* global browser */
+import { projectPageId } from "../content/chatgpt-project.js";
+import { chatId, projectPages, sessionHeaders } from "./chatgpt-request.js";
 import { deletionError, recoverDeletion } from "./batch-deletion.js";
 
 // Only the background writes the list. A panel may close at any point, and
@@ -75,26 +77,27 @@ export async function openSelectedLinks(tab, links) {
 	}
 }
 
-export function addToBatch(values, privateWindow) {
+export function addToBatch(values, privateWindow, project = false) {
 	return change(privateWindow, rows => {
-		const existing = new Map(rows.map(row => [row.url, row]));
+		const key = url => project ? chatId(url) || url : url;
+		const existing = new Map(rows.map(row => [key(row.url), row]));
 		let added = 0, duplicates = 0, skipped = 0;
 		for (const value of values) {
 			const url = address(value);
 			if (!url) {
 				skipped++;
 			} else {
-				let row = existing.get(url);
+				let row = existing.get(key(url));
 				if (row) {
 					duplicates++;
 				} else {
 					row = { url };
 					rows.push(row);
-					existing.set(url, row);
+					existing.set(key(url), row);
 					added++;
 				}
 				const title = tabTitle(value, url);
-				if (title) {
+				if (title && (!project || !row.title)) {
 					row.title = title;
 				}
 			}
@@ -324,6 +327,13 @@ export async function onBatchMessage(message, sender, business) {
 		const privateWindow = Boolean(tab.incognito);
 		const selected = new Set(message.urls);
 		switch (message.method) {
+			case "ui.batch.project":
+				if (tab.active && message.project && projectPageId(tab.url) === message.project) {
+					const result = await addProject(tab, message.project);
+					await projectNotice(tab, result.error || result.notice);
+					return result;
+				}
+				return { error: "Open a ChatGPT project in the current tab." };
 			case "ui.batch.control":
 				return await control(message, tab, business);
 			case "ui.batch.get":
@@ -402,5 +412,62 @@ async function submit(business, tab, privateWindow, selected, { profileName, arc
 				}
 			}
 		});
+	}
+}
+
+const readingProjects = new Set();
+
+function projectNotice(tab, text) {
+	return browser.tabs.sendMessage(tab.id, { method: "content.batchNotice", text }, { frameId: 0 }).catch(() => {});
+}
+
+export async function addProject(tab, project) {
+	const key = Boolean(tab.incognito) + ":" + project;
+	if (!project || !tab.url?.startsWith("https://chatgpt.com/")) {
+		return { error: "Choose a project in ChatGPT’s sidebar." };
+	}
+	if (readingProjects.has(key)) {
+		return { notice: "The extension is already reading this project." };
+	}
+	if (tab.incognito && !(browser.extension || globalThis.chrome?.extension)?.inIncognitoContext) {
+		return { error: "The extension cannot use your private ChatGPT session in this window." };
+	}
+	readingProjects.add(key);
+	let added = 0, duplicates = 0, skipped = 0, pages = 0;
+	try {
+		await projectNotice(tab, "Reading the project’s conversations…");
+		const headers = await sessionHeaders();
+		if (!headers) {
+			return { error: "Sign in to ChatGPT and add the project again." };
+		}
+		for await (const items of projectPages(project, headers)) {
+			const entries = [];
+			for (const item of items) {
+				if (typeof item?.id != "string" || !/^[a-zA-Z0-9_-]+$/.test(item.id)) {
+					skipped++;
+					continue;
+				}
+				entries.push({ url: "https://chatgpt.com/c/" + item.id, title: typeof item.title == "string" ? item.title : "" });
+			}
+			// Commit one page at a time. Never hold the list lock during a request.
+			const result = await addToBatch(entries, tab.incognito, true);
+			added += result.added;
+			duplicates += result.duplicates;
+			pages++;
+			await projectNotice(tab, "Reading the project’s conversations… Added " + added + " so far.");
+		}
+		if (!added && !duplicates && !skipped) {
+			return { notice: "ChatGPT returned no conversations for this project." };
+		}
+		return { notice: projectReport() + (skipped ? " Skipped " + skipped + " entries without a usable conversation ID." : "") };
+	} catch {
+		return { error: (pages ? projectReport() + " " : "") + "The extension could not finish reading the project. Add it again to collect the remaining conversations." };
+	} finally {
+		readingProjects.delete(key);
+	}
+
+	function projectReport() {
+		return (added == 1 ? "Added 1 conversation to the batch." : "Added " + added + " conversations to the batch.") +
+			(duplicates ? " " + duplicates + (duplicates == 1 ? " entry was already in the batch." : " entries were already in the batch.") : "");
 	}
 }

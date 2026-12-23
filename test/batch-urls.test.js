@@ -267,3 +267,88 @@ test("Existing copies and interrupted deletions retain no permission after a res
 	assert.equal(row.copy, undefined);
 	assert.equal(row.deleting, undefined);
 });
+
+const project = "g-p-0123456789abcdef0123456789abcdef";
+const projectUrl = "https://chatgpt.com/g/" + project + "/project";
+
+test("Only a ChatGPT project home enables the panel. The menu takes the actual clicked row once.", async () => {
+	const { projectPageId, watchProjectRows } = await import("../src/core/content/chatgpt-project.js");
+	for (const url of [projectUrl, projectUrl + "/?tab=files#top", projectUrl.replace("/project", "-my-project/project")]) {
+		assert.equal(projectPageId(url), project);
+	}
+	for (const url of [undefined, chat, projectUrl + "/c/a", projectUrl.replace("/project", "/c/a"),
+		projectUrl.replace(".com", ".com.example"), projectUrl.replace("g-p-", "g-"), projectUrl.replace("https:", "http:")]) {
+		assert.equal(projectPageId(url), undefined);
+	}
+	const events = {}, visibility = [];
+	let read;
+	watchProjectRows({ addEventListener(type, fn) { events[type] = fn; } }, {
+		async sendMessage(message) { visibility.push(message.visible); },
+		onMessage: { addListener(fn) { read = fn; } }
+	});
+	const click = (type, id, isTrusted = true) => events[type]({ type, isTrusted, stopImmediatePropagation() {},
+		target: { closest: selector => selector == "[data-app-action-sidebar-project-id]" && { getAttribute: () => id } } });
+	const target = async consume => (await read({ method: "content.projectTarget", consume })).id;
+	click("pointerover", project);
+	assert.equal(await target(), undefined);
+	click("contextmenu", project);
+	click("contextmenu", null, false);
+	click("pointerover", null);
+	assert.equal(await target(), project);
+	assert.equal(await target(true), project);
+	assert.equal(await target(), undefined);
+	assert.deepEqual(visibility, [true, true, false]);
+	click("contextmenu", project);
+	click("contextmenu", "bad/id");
+	assert.equal(await target(), undefined);
+});
+
+test("The project adds titles across pages and skips project aliases, saved rows and duplicate IDs without saving", async t => {
+	const send = setup();
+	const tab = { active: true, url: projectUrl, id: 8 };
+	browser.tabs.get = async () => tab;
+	browser.tabs.sendMessage = async () => {};
+	const saved = { url: "https://chatgpt.com/g/" + project + "/c/abc?view=1", title: "Original", status: "saved", run: { group: "old" } };
+	await browser.storage.local.set({ batchUrls: [saved] });
+	const calls = [];
+	t.mock.method(globalThis, "fetch", async (url, options) => {
+		calls.push(url);
+		assert.equal(options.method, "GET");
+		if (url.endsWith("/api/auth/session")) {
+			return globalThis.Response.json({ accessToken: "test", account: { id: "example" } });
+		}
+		assert.equal(options.headers.Authorization, "Bearer test");
+		assert.equal(options.headers["ChatGPT-Account-ID"], "example");
+		return globalThis.Response.json(url.endsWith("cursor=0") ?
+			{ items: [{ id: "abc" }, { id: "b", title: "Same" }, { id: "../bad" }], cursor: "+/= " } :
+			{ items: [{ id: "b" }, { id: "c", title: "Same" }], cursor: null });
+	});
+	const prefix = "https://chatgpt.com/backend-api/gizmos/" + project + "/conversations?cursor=";
+	assert.ok((await send("project", { project: "other" })).error);
+	assert.equal(calls.length, 0);
+	const result = await send("project", { project });
+	assert.match(result.notice, /Added 2 conversations.*2.*Skipped 1/);
+	assert.deepEqual(calls, ["https://chatgpt.com/api/auth/session", prefix + "0", prefix + "%2B%2F%3D%20"]);
+	assert.deepEqual((await send("get")).rows, [saved, ...["b", "c"].map(id => ({ url: "https://chatgpt.com/c/" + id, title: "Same" }))]);
+	assert.match((await send("project", { project })).notice, /Added 0/);
+	tab.incognito = true;
+	assert.match((await send("project", { project })).error, /private/);
+	assert.equal(calls.length, 6);
+});
+
+test("Empty projects, unavailable sessions, interrupted pages and repeated cursors have distinct outcomes", async t => {
+	const send = setup();
+	browser.tabs.get = async () => ({ active: true, url: projectUrl, id: 8 });
+	browser.tabs.sendMessage = async () => {};
+	const replies = [{}, { accessToken: "test" }, { items: [], cursor: null },
+		{ accessToken: "test" }, { items: [{ id: "1" }], cursor: "0" },
+		{ accessToken: "test" }, { items: [{ id: "2" }], cursor: "next" }, { bad: "shape" }];
+	t.mock.method(globalThis, "fetch", async () => globalThis.Response.json(replies.shift()));
+	assert.match((await send("project", { project })).error, /Sign in/);
+	assert.match((await send("project", { project })).notice, /no conversations/);
+	for (let n = 1; n <= 2; n++) {
+		assert.match((await send("project", { project })).error, /Added 1 conversation.*could not finish/);
+		assert.equal((await send("get")).rows.length, n);
+	}
+	assert.equal(replies.length, 0);
+});
