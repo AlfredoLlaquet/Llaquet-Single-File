@@ -274,16 +274,21 @@ async function savePage(message) {
 				}
 			} catch (error) {
 				if (!conversationController?.signal.aborted && !processor?.cancelled) {
-					await conversationDebug?.error(error, "Saving the conversation");
+					// The background already sent content.error and waited for Continue in debug mode.
+					if (!error.reportedByBackground) {
+						await conversationDebug?.error(error, "Saving the conversation");
+					}
 					if (!conversationController?.signal.aborted) {
 						console.error(error); // eslint-disable-line no-console
 						const errorMessage = error && (error.message || error.toString());
-						const errorDetails = getErrorDetails(error);
 						if (options.batch && (checkpoint.output || error instanceof ConversationLoadError)) {
 							batchFailure = errorMessage;
 						}
-						browser.runtime.sendMessage({ method: "ui.processError", error: errorMessage, details: errorDetails });
-						onError(errorMessage, undefined, errorDetails);
+						if (!error.reportedByBackground) {
+							const errorDetails = getErrorDetails(error);
+							browser.runtime.sendMessage({ method: "ui.processError", error: errorMessage, details: errorDetails });
+							onError(errorMessage, undefined, errorDetails);
+						}
 						if (checkpoint.output?.recovery && !options.silent) {
 							showRecoveryCopy(checkpoint.output.recovery);
 						}

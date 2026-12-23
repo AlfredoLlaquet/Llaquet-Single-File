@@ -113,6 +113,20 @@ async function checkBuild(t, name, root) {
 		}
 	});
 
+	await t.test("a refusal already displayed by the background fails once without completing the download", async () => {
+		const sendMessage = globalThis.browser.runtime.sendMessage;
+		globalThis.browser.runtime.sendMessage = async message => {
+			await sendMessage(message);
+			return { saveError: "Destination refused the file" };
+		};
+		try {
+			await assert.rejects(save({ conversationDebug: true }), { message: "Destination refused the file", reportedByBackground: true });
+			assert.deepEqual(sentMessages.map(message => message.method), ["downloads.download"]);
+		} finally {
+			globalThis.browser.runtime.sendMessage = sendMessage;
+		}
+	});
+
 	await t.test("a compressed retry keeps diagnostics active through the last message", async () => {
 		const sendMessage = globalThis.browser.runtime.sendMessage;
 		globalThis.browser.runtime.sendMessage = async message => {

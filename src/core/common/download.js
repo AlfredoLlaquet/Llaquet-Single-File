@@ -240,7 +240,7 @@ async function savePage(pageData, options, onTransferFailure) {
 					}
 				}
 				if (result?.saveError) {
-					throw new Error(result.saveError);
+					throw Object.assign(new Error(result.saveError), { reportedByBackground: true });
 				}
 			} else {
 				browser.runtime.sendMessage({ method: "downloads.cancel" });

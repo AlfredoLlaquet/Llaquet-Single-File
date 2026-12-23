@@ -34,6 +34,10 @@ On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering
 
 [Release check 17](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51264352097) is testing [the corrected gallery](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/fe7940fb9e966636f2bc75ab993cdd988af6b8af). Check every browser job, compare the published downloads with the build checksums and verify the two branch tips after publication.
 
+The Firefox debug check in run 16 exposed a second stop after the test server refused a WebDAV save. The background sends the error to the tab and waits for Continue. Mark that error as reported when returning it to the caller. Keep the failed batch status and recovery copy, but do not display the diagnostic twice. The Firefox debug test checks that one click leaves the recovery button available. Check the same behavior in both versions of the download module. The fourteen download tests passed locally.
+
+Chromium 156.0.8078.79 on the Debian QEMU desktop saved a 9,845,681-byte HTML file through the batch page. All twelve PNGs matched the original bytes and all twelve messages and pictures reopened offline. The server and conversation were local simulations. Repeat the full release checks with the debug fix before publishing.
+
 ## Version 1.48.0.7, December 23, 2026
 
 Alfredo asked to retain successful batch rows, show progress accurately and share controls with Pending saves. Pause only the affected batch on a chat error and leave its tab open. Resume skips the failed chat. Retry puts it first. Both types of successful save qualify equally for removal and optional deletion. Previous notes about automatically removing successes or closing failed chats describe earlier versions.

@@ -310,8 +310,11 @@ def main():
             button(driver, "Continue").click()
             WebDriverWait(driver, 10).until(lambda d: not d.find_elements(By.CSS_SELECTOR, "singlefile-conversation-progress"))
             assert set(downloads.glob("*.html")) == previous_files
+            assert not driver.find_elements(By.CSS_SELECTOR, "singlefile-conversation-debug")
+            recovery = driver.find_element(By.CSS_SELECTOR, "singlefile-conversation-summary").shadow_root
+            assert "Save recovery copy" in [item.text for item in recovery.find_elements(By.CSS_SELECTOR, "button")]
             change_test_profile(driver, extension_id, {"saveWithWebDAV": False})
-            print("Passed: a rejected download destination pauses the job before cleanup", flush=True)
+            print("Passed: one stop for a rejected destination, then the recovery button", flush=True)
 
             driver.get(url)
             start(driver)
