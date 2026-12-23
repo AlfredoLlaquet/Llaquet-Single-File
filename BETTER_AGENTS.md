@@ -24,7 +24,15 @@ Both browsers keep **Add current project** in the side panel. Only Firefox offer
 
 All 210 local Node.js tests and the JavaScript style checks passed. The README preview kept the three screenshots at 550, 360 and 360 pixels on a wide page and reduced each to 312 pixels on a 360-pixel screen.
 
-**Pending verification.** Run the manual workflow on development with the deletion tests. Verify both browsers, the source rebuild and the nine download paths before advancing main.
+[Release run 28](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51439951004) passed on [revision 91bbf5b](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/91bbf5ba0e0bb7a7aefdf0d5c8301fd01d9e880a). The source ZIP reproduced every file in both browser packages. Firefox 162.0.2 and Chrome 159.0.8154.58 each imported two pages of chats from the active project through the side panel. Firefox added a second project once without expanding it. Chrome let the page handle the right-click and added no chats. Both browsers passed the save and deletion checks using simulated chats on a local server.
+
+All nine paths in the [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/5790d2501bf85b1092a554299974a35e163ea7b3) matched the release checksums. Each archive included the three original screenshots and their bordered versions.
+
+| Package | SHA-256 |
+| --- | --- |
+| firefox | `8e16324426ed8dd863e7f4090e04f9ed0f40e4f1c86fa87417c081413d9d8bfe` |
+| chrome | `ec298516ebdc44ced73c5fe80b3cd5361704e06afc6568cd899297dbf84bf57d` |
+| source | `10dd9ab5225406d28e219f4f7738b504475c9e557f4f713c1b3d9e965d410e98` |
 
 ## Version 1.48.0.12, December 23, 2026
 
