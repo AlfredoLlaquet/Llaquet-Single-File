@@ -84,8 +84,17 @@
 						In the full tab, select the other tabs to include and click <strong>Add selected tabs</strong>.
 						Hold the pointer over a tab title to see its address. If a title is unavailable, the list shows the address.
 						The list survives a restart in ordinary windows. Private windows have a separate list for this session.</li>
-					<li>Each page opens in a new tab. The extension closes that tab when the save finishes, fails or
-						is canceled. Your original tabs stay open. You can try the unsaved pages again from the list.</li>
+					<li>Each page opens in a temporary tab. The extension closes that tab after a successful save or cancellation.
+						Your original tabs stay open. Saved rows stay in the list until you remove them.
+						<strong>Remove saved</strong> clears completed rows that match your filter. It leaves the downloaded files alone.</li>
+					<li>Use <strong>Pause</strong>, <strong>Resume</strong> and <strong>Cancel batch</strong> in either
+						<strong>Batch save URLs</strong> or <strong>Pending saves</strong>. A ChatGPT error pauses the batch
+						and leaves the failed tab open. Choose <strong>Retry</strong> to try that chat again or <strong>Resume</strong>
+						to move on. Warnings never pause the batch.</li>
+					<li>To delete saved conversations from your account, turn on <strong>Enable ChatGPT Chat Deletion</strong>
+						under <strong>Misc.</strong> Check the downloaded files first. Each copy includes only the branch you saved.
+						Choose <strong>Delete from ChatGPT</strong> beside one chat or <strong>Delete Saved ChatGPT Chats</strong>
+						for the filtered list. Review the titles and addresses before confirming. You cannot restore a deleted chat.</li>
 					<li>Sign in before saving ChatGPT conversations from the list. The extension waits for each chat to load.
 						Save temporary chats directly from the toolbar. If the browser hides the chat, return to its tab
 						to continue. If you paused the save yourself, click <strong>Resume</strong>.</li>

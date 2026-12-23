@@ -28,6 +28,8 @@ The new files extend the repository map as follows.
 
 [Release check 13](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51242956630) started from [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ea4bca6a5e8ffe657a1ffcb0d5ab642760b89fdf). All 185 local tests and the JavaScript style checks passed.
 
+Both browsers passed the batch checks in run 13. Chrome’s driver could not find the browser confirmation for a single deletion. The replacement dialog belongs to the extension, lists every selected title and address and focuses Cancel. Turning the setting off dismisses the dialog. The built-in help explains how the controls work. Every completed download says Saved. View warnings opens the details separately.
+
 Release checkpoint. The local browser could not create its process socket. Run the existing manual release checks for both browsers on the candidate. Verify the three versioned ZIPs and both sets of aliases before advancing the default branch. The repository distributes these files directly. Leave Mozilla submission alone.
 
 ## Version 1.48.0.6, December 23, 2026

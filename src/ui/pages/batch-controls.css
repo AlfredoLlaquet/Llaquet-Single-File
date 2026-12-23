@@ -40,3 +40,22 @@
 }
 
 .popup { z-index: 3; }
+
+#confirmDeletion {
+    box-sizing: border-box;
+    width: min(460px, 94vw);
+    padding: 16px;
+    background: Canvas;
+    color: CanvasText;
+    font: 14px/1.45 sans-serif;
+    border: 1px solid #8889;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+#confirmDeletion::backdrop { background: #0007; }
+#confirmDeletion h2 { font-size: 17px; margin: 0; }
+#confirmDeletion ol { max-height: 36vh; overflow: auto; padding-inline-start: 28px; }
+#confirmDeletion li { margin-bottom: 5px; }
+#confirmDeletion li div { font-size: 12px; }
+#confirmDeletion button { padding: 6px 10px; margin: 3px; }
+#confirmDeletion #confirmChatDeletion { background: #ac2525; color: white; }

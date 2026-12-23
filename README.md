@@ -163,7 +163,7 @@ Choose a profile or keep the current rules. Click **Save pages** to save each pa
 - **Pause** lets active saves finish and prevents the batch from starting another page. **Resume** continues with the waiting pages.
 - **Cancel** beside a page stops that save. **Cancel batch** stops all the remaining work in that batch. The list keeps the results. **Resume** restarts unfinished pages in their original order with the same profile selection. **Cancel all** in **Pending saves** also stops unrelated saves.
 - **Retry** attempts one failed page again. **Retry failed** attempts all the failures in that batch. If a browser restart interrupts the work, reopen the list to see what remains.
-- **Saved** and **Saved with warnings** both count as successful. **View warnings** explains what the extension could not capture. Warnings never pause the batch. **Save pages** skips completed entries, including pages already added to the archive in progress. To make another copy, remove the entry and add the address again.
+- **Saved** includes pages that produced warnings. **View warnings** explains what the extension could not capture. Warnings never pause the batch. **Save pages** skips completed entries, including pages already added to the archive in progress. To make another copy, remove the entry and add the address again.
 - **Remove saved** clears completed rows that match the current filter. Removing a row leaves your downloaded files and online conversations alone.
 
 The extension closes its temporary tabs after successful saves and cancellations. The tabs you collected the addresses from stay open.

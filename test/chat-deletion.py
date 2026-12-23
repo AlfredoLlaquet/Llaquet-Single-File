@@ -86,10 +86,13 @@ def main():
             assert run("return [...document.querySelectorAll('.batch-actions button')].filter(b=>b.textContent=='Delete from ChatGPT').length") == 2
             changed = True
             run("document.querySelector('.batch-actions button:last-child').click()")
-            driver.switch_to.alert.dismiss()
+            assert run("return document.querySelector('#confirmDeletion').open && document.querySelectorAll('#confirmDeletion li').length == 1")
+            run("document.querySelector('#confirmDeletion button').click()")
+            wait.until(lambda _: run("return !document.querySelector('#confirmDeletion')"))
             assert not deleted
             run("[...document.querySelectorAll('#listActions button')].find(b=>b.textContent=='Delete Saved ChatGPT Chats').click()")
-            driver.switch_to.alert.accept()
+            assert run("return document.querySelectorAll('#confirmDeletion li').length") == 2
+            run("document.querySelector('#confirmChatDeletion').click()")
             wait.until(lambda _: run("return chrome.storage.local.get('batchUrls').then(({batchUrls})=>batchUrls.some(r=>r.deletionPaused)||batchUrls.every(r=>!r.deleting)&&batchUrls.some(r=>r.deleted||r.deletionError))"))
             result = run("return chrome.storage.local.get('batchUrls')")["batchUrls"]
             print("Deletion results", result, deleted, flush=True)

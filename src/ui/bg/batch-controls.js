@@ -31,9 +31,6 @@ export function status(row, enabled) {
 		value = row.active ? "Saving..." : "Pending";
 	} else if (saved(row)) {
 		value = row.status == "archived" ? "Added to archive" : "Saved";
-		if (row.warnings?.length) {
-			value += " with warnings";
-		}
 	} else if (row.status) {
 		value = [{ canceled: "Canceled", batchRetry: "Failed" }[row.status] || browser.i18n.getMessage(row.status), row.reason].filter(Boolean).join(" · ");
 	}
@@ -155,13 +152,40 @@ export function renderControls(root, rows, send, enabled, pending = false) {
 	}
 }
 
-function confirmDeletion(rows, send) {
-	const copies = rows.filter(eligible).map(({ url, copy }) => ({ url, stamp: copy.stamp, startTime: copy.startTime }));
-	if (!copies.length) {
+async function confirmDeletion(rows, send) {
+	const targets = rows.filter(eligible);
+	if (!targets.length || document.getElementById("confirmDeletion")) {
 		return;
 	}
-	const target = copies.length == 1 ? "this chat from ChatGPT?\n" + copies[0].url : copies.length + " saved chats from ChatGPT?";
-	if (globalThis.confirm("Permanently delete " + target + "\n\nYou cannot recover deleted conversations. The downloaded files will stay on your computer. Each copy includes only the conversation branch you saved.")) {
+	const copies = targets.map(({ url, copy }) => ({ url, stamp: copy.stamp, startTime: copy.startTime }));
+	const dialog = document.createElement("dialog");
+	dialog.id = "confirmDeletion";
+	dialog.setAttribute("aria-labelledby", "deletionTitle");
+	const heading = document.createElement("h2");
+	heading.id = "deletionTitle";
+	heading.textContent = targets.length == 1 ? "Delete this chat from ChatGPT?" : "Delete " + targets.length + " chats from ChatGPT?";
+	const description = document.createElement("p");
+	description.textContent = "You cannot recover deleted conversations. Your downloaded files will stay on your computer. Each copy includes only the conversation branch you saved.";
+	const list = document.createElement("ol");
+	for (const target of targets) {
+		const item = document.createElement("li");
+		const address = document.createElement("div");
+		address.dir = "ltr";
+		address.textContent = target.url;
+		item.textContent = target.title || "ChatGPT conversation";
+		item.append(address);
+		list.append(item);
+	}
+	dialog.append(heading, description, list);
+	button(dialog, "Cancel", () => dialog.close()).autofocus = true;
+	const confirm = button(dialog, targets.length == 1 ? "Delete chat" : "Delete " + targets.length + " chats", () => dialog.close("delete"));
+	confirm.id = "confirmChatDeletion";
+	document.body.append(dialog);
+	const closed = new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
+	dialog.showModal();
+	await closed;
+	dialog.remove();
+	if (dialog.returnValue == "delete") {
 		return send("deletion", { action: "start", copies });
 	}
 }

@@ -239,6 +239,9 @@ async function init() {
 	browser.storage.onChanged.addListener((items, name) => {
 		if (name == "local" && items.chatDeletion) {
 			enabled = items.chatDeletion.newValue === true;
+			if (!enabled) {
+				document.getElementById("confirmDeletion")?.close();
+			}
 			displayRows([...records.values()]);
 		}
 		if (items.rules || items.sync) {
