@@ -233,8 +233,9 @@ def gallery(resources):
         if index == 0:
             image = ('<div data-image-preview-tile="true" style="position:relative;width:240px;height:120px">'
                      '<button data-testid="generated-image-preview" style="padding:0;border:0;display:block">' + image +
-                     '</button><div style="position:absolute;inset:auto 0 0;height:60px;background:linear-gradient(transparent,#0006)">'
-                     '<div style="display:flex;justify-content:space-between;align-items:end;height:60px">'
+                     '</button><div style="position:absolute;right:12px;top:12px;opacity:0"></div>'
+                     '<div style="position:absolute;inset:auto 0 0;height:60px;background:linear-gradient(transparent,#0006)">'
+                     '<div style="display:flex;position:absolute;inset:0;justify-content:space-between;align-items:end;padding:8px;box-sizing:border-box">'
                      '<button aria-label="Edit generated image 1">Edit</button>'
                      '<button aria-label="Share generated image 1">Share</button></div></div></div>')
         chat.append(f'<article data-testid="conversation-turn-{index}" data-turn="assistant">'

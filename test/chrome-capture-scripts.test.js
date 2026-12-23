@@ -262,4 +262,36 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.deepEqual(removed, [101, 102, 103, 104]);
 		assert.equal((await business.getTasksInfo()).tasks.length, 0);
 	});
+	await t.test("Chrome retries a disconnected chat once and leaves the second failed tab open", async t => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const { tabs } = globalThis.browser;
+		let nextId = 200;
+		const attempts = [], removed = [];
+		tabs.create = async properties => ({ id: ++nextId, ...properties });
+		tabs.get = async id => ({ id, status: "complete", url: tab.url });
+		tabs.remove = async id => { removed.push(id); };
+		tabs.sendMessage = async (id, message) => {
+			if (message.method == "content.save") {
+				attempts.push({ id, taskId: message.options.taskId });
+				if (attempts.length == 1) {
+					throw new Error("The message port closed before a response was received.");
+				}
+			}
+		};
+		await business.saveUrls([tab.url], {
+			backgroundSave: true, batch: { id: "retry", group: "test", windowId: tab.windowId, privateWindow: false }
+		});
+		await setImmediate();
+		assert.deepEqual(removed, [201]);
+		assert.equal(attempts.length, 1);
+		t.mock.timers.tick(3000);
+		await setImmediate();
+		business.onSaveEnd(attempts[0].taskId);
+		t.mock.timers.tick(3000);
+		await setImmediate();
+		assert.deepEqual(attempts.map(a => a.id), [201, 202]);
+		assert.notEqual(attempts[0].taskId, attempts[1].taskId);
+		assert.deepEqual(removed, [201]);
+		assert.equal((await business.getTasksInfo()).tasks.length, 0);
+	});
 });

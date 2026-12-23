@@ -78,6 +78,11 @@ function measureLayers(frame, picture, photo, win) {
 			continue;
 		}
 		const rect = child.getBoundingClientRect();
+		// ChatGPT leaves an empty shopping overlay next to the preview button.
+		// An absolutely positioned empty box takes no room beside the photo.
+		if (style.position == "absolute" && !rect.width && !rect.height && !child.hasChildNodes()) {
+			continue;
+		}
 		if ((grid || style.position == "absolute") && child.matches("div,span,button,a") && rect.width && rect.height &&
 			(contains(photo, rect) || coversPhoto(rect, bounds) && contains(bounds, photo))) {
 			layers.push({ child, rect });
