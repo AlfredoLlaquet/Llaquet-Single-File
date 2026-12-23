@@ -18,7 +18,7 @@ Alfredo requested focused tests for this release. The `column` case in `test/fir
 
 ### Verification for 1.48.0.6
 
-The release run is pending. Check the build, the column case in Chrome and Firefox, and all nine downloads against the build checksums. The temporary release workflow uses only the column case and collects the rebuilt content script from the tested Firefox package. Restore the regular workflow after the run. Record the results here before promotion.
+[Release check 12](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51221908722) is testing [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ed4bbeef1b3742b8429c03907d7277bc187ed24e). Check the build, the column case in Chrome and Firefox, and all nine downloads against the build checksums. The temporary release workflow uses only the column case and collects the rebuilt content script from the tested Firefox package. Restore the regular workflow after the run. Record the results here before promotion.
 
 ## Version 1.48.0.5, December 23, 2026
 
