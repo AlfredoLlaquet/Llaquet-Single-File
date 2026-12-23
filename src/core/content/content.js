@@ -579,7 +579,7 @@ async function prepareChatGPTConversation(options, output, separate) {
 		}
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
-		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon, stamp } = await collectChatGPTConversation({
+		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon } = await collectChatGPTConversation({
 			doc: document, signal, debug: conversationDebug, batchUrl: options.batch && options.originalUrl,
 			onVisibilityPause(hidden) {
 				browser.runtime.sendMessage({ method: "downloads.chatVisibility", taskId: options.taskId, hidden }).catch(() => {});
@@ -619,7 +619,7 @@ async function prepareChatGPTConversation(options, output, separate) {
 		options.worklets = [];
 		ui.onCollectConversation(turnCount, options, true);
 		conversationProgress?.finishCollection(turnCount, warnings, visualizationCounts);
-		return { warnings, stamp };
+		return { warnings };
 	} finally {
 		if (!conversationDebug) {
 			conversationController = undefined;

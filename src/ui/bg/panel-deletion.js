@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* global browser, window */
+/* global browser, document, window */
 import { createPanelSession } from "../../core/bg/batch-deletion.js";
+
+// Both browsers load the session before the first view reads its settings.
+window.batchPanel = openPanel();
+document.getElementById("view-panel").src = "options.html#side-panel";
 
 // Only the top-level panel hosts the session. Opening panel.html or a
 // #side-panel address in a browser tab must never create one.
-export async function openPanel() {
+async function openPanel() {
 	const api = browser.tabs.getCurrent ? browser : globalThis.chrome;
 	if (window.top != window || await api.tabs.getCurrent()) {
 		return;

@@ -16,17 +16,17 @@ Only the side panel that started a batch can delete chats it saved. The panel re
 
 | Files | Responsibilities |
 | --- | --- |
-| `src/ui/pages/panel.html`, `src/ui/bg/ui-panel.js`, `src/ui/bg/panel-deletion.js` | Own the queue in the panel document and end its session on closure. A browser tab loading the same address has no session. |
+| `src/ui/pages/panel.html`, `src/ui/bg/panel-deletion.js` | Own the queue in the panel document and end its session on closure. A browser tab loading the same address has no session. |
 | `src/core/bg/batch-urls.js`, `src/ui/bg/index.js` | Return the new batch identifier to its caller and record results against the matching save. The background handles no deletion commands. |
 | `src/core/bg/batch-deletion.js`, `src/core/bg/chatgpt-request.js` | Run in the panel. Group addresses by conversation, use the signed-in session and submit one DELETE per identifier. Continue after rejected or unanswered requests. |
 | `src/ui/bg/batch-controls.js`, `ui-batch-save-urls.js`, `ui-pendings.js`, `chat-deletion-setting.js`, `src/ui/pages/options.html` | Provide the local setting, confirmation, filtered selection and queue controls exclusively in the panel. Share save controls and recorded outcomes across views. |
-| `src/core/content/content-bootstrap.js`, `chatgpt-conversation.js`, `src/core/bg/business.js`, both browsers’ `downloads.js` | Remove the website deletion command and last-message record. The save process still checks the finished HTML and can recover an interrupted download. |
+| `src/core/content/content-bootstrap.js`, `content.js`, `chatgpt-conversation.js`, `src/core/bg/business.js`, both browsers’ `downloads.js` | Remove the website deletion command and last-message record. The save process still checks the finished HTML and can recover an interrupted download. |
 | `test/batch-urls.test.js`, `test/chatgpt-recovery.test.js`, `test/chat-deletion.py`, `test/batch-save.py` | Exercise batch ownership, simulated API responses, panel closure and save history. Use isolated profiles and invented conversations. |
 | `README.md`, `README-BUILD.md`, `privacy.md`, `src/ui/pages/help.html` | Explain panel lifetime, deletion results, data handling and the packaged browser checks. |
 
 The opt-in starts disabled. Confirming a selection submits it without reading the conversations, checking local files, requesting file deletion or opening website menus. The panel keeps credentials in memory for the operation. A private window without access to its own signed-in session cannot use regular cookies. An unanswered request is recorded as unknown. Do not retry it.
 
-**Package verification.** [Run 23](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51322603446) passed the build, source comparison and Firefox checks. In Chrome, Settings opened with the deletion option hidden. The panel now creates its session before loading Settings. All 21 focused Node.js tests passed locally. [Run 24](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51323258591) tests [revision 81edffe](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/81edffeb7d4d2141e0596fde4cbee0b4d746e8be) in Firefox and Chrome and checks both packages against the source ZIP.
+**Package verification.** [Run 23](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51322603446) and [run 24](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51323258591) passed the build, source comparison and Firefox checks. Chrome did not display the deletion setting. Both browsers now initialize the session in the shared panel page before loading Settings. Repeat the packaged deletion checks on both browsers.
 
 ## Version 1.48.0.10, December 23, 2026
 
