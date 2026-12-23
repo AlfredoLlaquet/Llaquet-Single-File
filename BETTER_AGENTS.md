@@ -32,6 +32,8 @@ On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering
 
 [Release check 16](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51263023645) passed all 190 Node.js tests and reproduced the packages. The Chrome gallery test expected the original bytes of SVG drawings. The extension saves these as rendered PNGs. Chromium on the Debian QEMU desktop confirmed a 25,091-byte file containing twelve messages and rendered pictures. The revised test uses twelve different 640 × 320 PNGs to exercise ordinary image capture. Wait for the download before switching to the batch list. Switching earlier paused capture on the QEMU desktop. Keep the checks for exact bytes, file size, verified message count and offline display. One Firefox installation lost its network connection and a packaged Firefox archive test timed out opening the archive. Repeat the full workflow and check both before release.
 
+[Release check 17](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51264352097) is testing [the corrected gallery](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/fe7940fb9e966636f2bc75ab993cdd988af6b8af). Check every browser job, compare the published downloads with the build checksums and verify the two branch tips after publication.
+
 ## Version 1.48.0.7, December 23, 2026
 
 Alfredo asked to retain successful batch rows, show progress accurately and share controls with Pending saves. Pause only the affected batch on a chat error and leave its tab open. Resume skips the failed chat. Retry puts it first. Both types of successful save qualify equally for removal and optional deletion. Previous notes about automatically removing successes or closing failed chats describe earlier versions.
