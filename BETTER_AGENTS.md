@@ -25,7 +25,7 @@ Alfredo reported a Chromium tab crash between saves, a detached gradient under g
 
 On December 23 the public ChatGPT web client module `412512.2fd86e7553.js` used DELETE on `/backend-api/conversation/id/{conversation_id}`. Only the separate file option supplied `delete_generated_artifacts` and `delete_uploaded_artifacts`. Omit both. Do not copy the older third-party PATCH recipe. Keep the session in the background only. Compare the downloaded record and last message before authorizing a request. Persist uncertainty before submission. Never issue another deletion if the server response is inconclusive.
 
-The sources and Firefox bundles are ready for release checks. ESLint passed. Run the manual Firefox and Chrome release workflow on the candidate branch, record its link here, inspect the browser results and compare all nine downloads with the build checksums before promotion. No deletion against a real account is part of the tests.
+[Run 19](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51279700014) caught an old assumption in `test/chrome-capture-scripts.test.js`. Its simulated clock now checks the full three-second wait and the existing assertions about closing each temporary tab once. Run the manual Firefox and Chrome release workflow on the candidate branch, record its link here, inspect the browser results and compare all nine downloads with the build checksums before promotion. No deletion against a real account is part of the tests.
 
 ## Version 1.48.0.8, December 23, 2026
 

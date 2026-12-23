@@ -206,7 +206,8 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.equal((await restarted.getTasksInfo()).tasks.length, 0);
 		assert.equal(stored.pausedTasks, undefined);
 	});
-	await t.test("Chrome closes each temporary batch tab once, including archive and canceled tasks", async () => {
+	await t.test("Chrome closes each temporary batch tab once, including archive and canceled tasks", async t => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
 		const { tabs } = globalThis.browser;
 		const removed = [], created = [];
 		tabs.create = async properties => {
@@ -229,18 +230,29 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.deepEqual(created[0], { url: tab.url, windowId: tab.windowId, active: true });
 		await business.saveUrls([tab.url], options);
 		await setImmediate();
+		assert.equal(created.length, 1);
+		t.mock.timers.tick(2999);
+		await setImmediate();
+		assert.equal(created.length, 1);
+		t.mock.timers.tick(1);
+		await setImmediate();
 		const [download] = (await business.getTasksInfo()).tasks;
 		assert.equal(download.tabId, 102);
 		assert.deepEqual(removed, [101]);
 		business.onSaveEnd(download.id);
 		business.onSaveEnd(download.id);
 		assert.deepEqual(removed, [101, 102]);
+		await setImmediate();
+		t.mock.timers.tick(3000);
+		await setImmediate();
 		tabs.get = async id => ({ id, status: "loading" });
 		await business.saveUrls([tab.url], options);
 		await setImmediate();
 		await business.cancelAllTasks();
 		await setImmediate();
 		assert.deepEqual(removed, [101, 102, 103]);
+		t.mock.timers.tick(3000);
+		await setImmediate();
 		let finishCreating;
 		tabs.create = () => new Promise(resolve => { finishCreating = resolve; });
 		await business.saveUrls([tab.url], options);
