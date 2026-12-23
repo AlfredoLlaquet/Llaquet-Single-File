@@ -21,7 +21,7 @@ Alfredo confirmed that ChatGPT deleted conversations even when the extension pau
 | `test/batch-urls.test.js`, `test/chatgpt-recovery.test.js`, `test/chat-deletion.py` | Exercise mixed results, interrupted requests, stale server data, unchanged menus and missing downloads using synthetic records. |
 | `.github/workflows/ci.yml`, `test/check-firefox.sh`, `README-BUILD.md` | Offer focused deletion checks and the complete suite. Both options rebuild the packages from the source ZIP. Choose the scope for each release. |
 
-The 21 focused Node.js checks passed locally. The GitHub release still needs to verify the packages and both browser tests. Run the manual release on the candidate branch with the deletion checks. Record the run here, verify all nine downloads and promote only after the release succeeds. Do not use real conversations for testing.
+The 21 focused Node.js checks passed locally. [Run 22](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51298915857) is checking the packages and both browsers on `4989671`. Verify all nine downloads and promote only after the release succeeds. Do not use real conversations for testing.
 
 ## Version 1.48.0.9, December 23, 2026
 
