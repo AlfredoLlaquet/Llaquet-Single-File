@@ -36,6 +36,9 @@ export function status(row, panel) {
 		value = [{ canceled: "Canceled", batchRetry: "Failed" }[row.status] || browser.i18n.getMessage(row.status), row.reason].filter(Boolean).join(" · ");
 	}
 	const id = panel?.owns(row) && chatId(row.url);
+	if (id && panel.current?.waiting.has(id)) {
+		return value + (panel.current.queue[0]?.id == id ? " · Deleting..." : " · Pending deletion");
+	}
 	const result = id && panel.results.get(id);
 	if (result || row.lastDeletion) {
 		const error = result ? deletionError(result) : row.deletionError;
@@ -45,9 +48,6 @@ export function status(row, panel) {
 		if (result?.state == "deleted" || row.deleted) {
 			return value + " · Deleted from ChatGPT";
 		}
-	}
-	if (id && panel.current?.waiting.has(id)) {
-		return value + (panel.current.queue[0]?.id == id ? " · Deleting..." : " · Pending deletion");
 	}
 	return value;
 }

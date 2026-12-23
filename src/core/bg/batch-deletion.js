@@ -122,9 +122,11 @@ export function createPanelSession(record, hasSessionAccess = true) {
 			if (headers) {
 				// Dispatch here, in the live panel, with no asynchronous handoff.
 				const response = deleteById(item.id, headers);
-				operation.sent = item;
+				// Closing a panel can destroy its scripts before any close event.
+				// Keep the outcome unknown until the API answers.
+				const receipt = record(item, { state: "unknown" });
 				result = await response;
-				delete operation.sent;
+				await receipt;
 				if (result.status == 401 || result.status == 403) {
 					headers = undefined;
 				}
@@ -135,7 +137,9 @@ export function createPanelSession(record, hasSessionAccess = true) {
 			operation.waiting.delete(item.id);
 			operation.queue.shift();
 			panel.changed?.();
-			await record(item, result);
+			if (result.state != "unknown") {
+				await record(item, result);
+			}
 		}
 	}
 	return panel;
@@ -143,7 +147,7 @@ export function createPanelSession(record, hasSessionAccess = true) {
 
 export function deletionError({ state, status }) {
 	if (state == "unknown") {
-		return "ChatGPT did not reply. The deletion result is unknown.";
+		return "No reply was recorded. The deletion result is unknown.";
 	}
 	if (state == "failed") {
 		return status ? "ChatGPT rejected the deletion (HTTP " + status + ")." :

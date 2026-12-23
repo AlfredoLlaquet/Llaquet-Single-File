@@ -23,17 +23,10 @@ async function openPanel() {
 	// A spanning extension may have only the ordinary profile's cookies
 	// even inside a private window. Never send those for a private batch.
 	const panel = createPanelSession(record, !incognito || api.extension.inIncognitoContext === true);
-	const close = () => {
-		const sent = panel.current?.sent;
-		panel.close();
-		if (sent) {
-			record(sent, { state: "unknown" });
-		}
-	};
-	window.addEventListener("pagehide", close, { once: true });
+	window.addEventListener("pagehide", panel.close, { once: true });
 	api.sidePanel?.onClosed?.addListener(event => {
 		if (event.windowId == id) {
-			close();
+			panel.close();
 		}
 	});
 	browser.storage.onChanged.addListener((changes, name) => {

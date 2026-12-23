@@ -15,8 +15,8 @@ const chats = [1, 2, 3, 4].map(number => {
 });
 
 function openPanel() {
-	const history = [];
-	const panel = createPanelSession(async (item, result) => history.push([item.id.at(-1), result]));
+	const history = new Map();
+	const panel = createPanelSession(async (item, result) => history.set(item.id.at(-1), result));
 	panel.setEnabled(true);
 	panel.launched("original");
 	panel.setRows(chats);
@@ -67,7 +67,7 @@ test("One deletion per chat. Errors, timeouts and an empty successful response d
 	const items = panel.targets(chats);
 	await Promise.all([panel.start(items), panel.start(items)]);
 	await panel.start(items);
-	assert.deepEqual(history, [["1", { state: "deleted" }], ["2", { state: "failed", status: 429 }],
+	assert.deepEqual([...history], [["1", { state: "deleted" }], ["2", { state: "failed", status: 429 }],
 		["3", { state: "unknown" }], ["4", { state: "deleted" }]]);
 	assert.deepEqual(calls.map(([url, o]) => [url, o.method]), [
 		[origin + "/api/auth/session", "GET"],
@@ -87,7 +87,7 @@ test("An unavailable session fails only the current chat. The next request can s
 	const calls = simulate(t, number => new globalThis.Response(null, { status: number == 2 ? 401 : 200 }),
 		() => ++attempts == 1 ? new globalThis.Response(null, { status: 503 }) : globalThis.Response.json({ accessToken: "test" }));
 	await panel.start(panel.targets(chats));
-	assert.deepEqual(history.map(([, result]) => result.state), ["failed", "failed", "deleted", "deleted"]);
+	assert.deepEqual([...history.values()].map(result => result.state), ["failed", "failed", "deleted", "deleted"]);
 	assert.deepEqual(calls.filter(([, options]) => options.method == "DELETE").map(([url]) => url.at(-1)), ["2", "3", "4"]);
 	assert.equal(attempts, 3);
 });
@@ -113,7 +113,7 @@ test("Closing while signing in sends no deletion, even after the session arrives
 	pending.resolve(globalThis.Response.json({ accessToken: "test" }));
 	await done;
 	assert.equal(calls.length, 1);
-	assert.deepEqual(history, []);
+	assert.equal(history.size, 0);
 });
 
 for (const action of ["close", "cancel", "disable"]) {
@@ -123,6 +123,7 @@ for (const action of ["close", "cancel", "disable"]) {
 		const calls = simulate(t, () => { sent.resolve(); return pending.promise; });
 		const done = panel.start(panel.targets(chats));
 		await sent.promise;
+		assert.deepEqual([...history], [["1", { state: "unknown" }]]);
 		if (action == "disable") {
 			panel.setEnabled(false);
 		} else {
@@ -131,7 +132,7 @@ for (const action of ["close", "cancel", "disable"]) {
 		pending.resolve(new globalThis.Response(null, { status: 204 }));
 		await done;
 		assert.equal(calls.length, 2);
-		assert.deepEqual(history, [["1", { state: "deleted" }]]);
+		assert.deepEqual([...history], [["1", { state: "deleted" }]]);
 	});
 }
 
@@ -148,11 +149,11 @@ test("Pause and Resume affect pending requests. Replacing a listed chat invalida
 	const done = panel.start(panel.targets(chats));
 	await first.promise;
 	await new Promise(resolve => globalThis.setTimeout(resolve, 0));
-	assert.equal(history.length, 1);
+	assert.equal(history.size, 1);
 	panel.setRows([chats[0], { ...chats[1], run: { group: "new" } }, chats[2]]);
 	panel.pause(false);
 	await done;
-	assert.deepEqual(history.map(entry => entry[0]), ["1", "3"]);
+	assert.deepEqual([...history.keys()], ["1", "3"]);
 });
 
 test("An interrupted tab waits for the download and checks its record before retrying", async () => {

@@ -158,6 +158,8 @@ def main():
                 assert not error, error
                 return visible == (action == "open")
             WebDriverWait(driver, 12).until(reached, "The browser did not " + action + " its side panel.")
+            if action == "open":
+                WebDriverWait(driver, 10).until(lambda _: run("return view()?.querySelector('#chatDeletion')?.disabled === false"))
 
         def batch():
             run("showBatch()")
@@ -171,7 +173,6 @@ def main():
 
         try:
             click("open")
-            WebDriverWait(driver, 10).until(lambda _: run("return view()?.querySelector('#chatDeletion')?.disabled === false"))
             assert run("const c = view().querySelector('#chatDeletion'); return !c.checked && !c.parentElement.hidden")
             run("view().querySelector('#chatDeletion').click()")
             wait.until(lambda _: run("return browser.storage.local.get('chatDeletion').then(s=>s.chatDeletion)"))
@@ -213,7 +214,7 @@ def main():
             assert run("return view().querySelectorAll('#confirmDeletion li').length") == 3
             visits = list(opened)
             run("view().querySelector('#confirmChatDeletion').click()")
-            wait.until(lambda _: all(row.get("lastDeletion") for row in rows()[1:4]))
+            wait.until(lambda _: rows()[3].get("lastDeletion") == "deleted")
             assert [r["lastDeletion"] for r in rows()[1:4]] == ["failed", "unknown", "deleted"]
             assert deleted == [endpoint + name for name in ids[:3]]
             assert not reads and visits == opened
@@ -223,13 +224,15 @@ def main():
             run("batchButton().click();view().querySelector('#confirmChatDeletion').click()")
             assert held.wait(10)
             click("close")
+            WebDriverWait(driver, 5).until(lambda _: rows()[4].get("lastDeletion") == "unknown")
             release.set()
             click("open")
             batch()
             assert not controls() and not run("return !!batchButton()")
+            assert rows()[4].get("lastDeletion") == "unknown" and "lastDeletion" not in rows()[5]
             assert deleted == [endpoint + name for name in ids[:4]]
             assert not reads and visits == opened
-            print("PASS Closing the panel prevented the fifth request. Reopening kept the list without deletion controls.", flush=True)
+            print("PASS Closing the panel prevented the fifth request. Reopening kept the fourth result unknown and the list without deletion controls.", flush=True)
         except Exception:
             print("Fixture activity", opened, sessions, reads, deleted, flush=True)
             driver.switch_to.window(original)
