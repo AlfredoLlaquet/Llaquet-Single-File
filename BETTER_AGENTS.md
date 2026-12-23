@@ -31,7 +31,17 @@ The new files extend the repository map as follows.
 
 Both browsers passed the batch checks in run 13. Chrome’s driver could not find the browser confirmation for a single deletion. The replacement dialog belongs to the extension, lists every selected title and address and focuses Cancel. Turning the setting off dismisses the dialog. The built-in help explains how the controls work. Every completed download says Saved. View warnings opens the details separately.
 
-Release checkpoint. The local browser could not create its process socket. [Run 14](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51244328974) is checking [the corrected candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/2271efc3e5b4b3e50d4757c606e1af9d4d080124). Check Chrome deletion and Firefox archive retention in particular. Verify the three versioned ZIPs and both sets of aliases before advancing the default branch. The repository distributes these files directly. Leave Mozilla submission alone.
+[Run 14](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51244328974) passed on [the corrected candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/2271efc3e5b4b3e50d4757c606e1af9d4d080124). The source package reproduced both extensions. Firefox 162.0.2 and Chrome 159.0.8154.58 reopened both 24-message chats and an ordinary page offline. A redirect paused the batch and left the failed tab open. Resume advanced to the next chat. Both Firefox builds kept the two archive rows. In Chrome, canceling a single deletion sent no request. Bulk deletion skipped a changed chat and left the file option unchecked. The site was a simulation. No live chat was deleted.
+
+The cloud computer blocked Chrome’s process socket. The real browser checks ran on GitHub’s Ubuntu machines. On the Debian 13.8 QEMU desktop, Node.js 26.15.1 passed all eight batch tests. With simulated browser data, the packaged Firefox page marked both complete rows Saved, offered deletion with and without a warning, and kept the active row out of Remove saved.
+
+The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ddcfe4290e406bb539a267ab0830cdf45fb51005) contains the three verified ZIP files. Both sets of unversioned links match their versioned packages byte for byte.
+
+| Package | SHA-256 |
+| --- | --- |
+| Firefox | `0ff4de7ccc1a303ca59e1ed1d2e2728a04ef188fd67c09fda19769db43334dd4` |
+| Chrome | `47e92e13992126756acf02d0afbf70116a0892372f99d79bff847ebb4ab84621` |
+| Source | `4e6f434d23b8f34468973439a3472e9aaee3fa71c66c1b446edb509cedd14dd6` |
 
 ## Version 1.48.0.6, December 23, 2026
 
