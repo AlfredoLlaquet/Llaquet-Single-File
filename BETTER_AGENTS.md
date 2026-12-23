@@ -26,7 +26,7 @@ Only the side panel that started a batch can delete chats it saved. The panel re
 
 The opt-in starts disabled. Confirming a selection submits it without reading the conversations, checking local files, requesting file deletion or opening website menus. The panel keeps credentials in memory for the operation. A private window without access to its own signed-in session cannot use regular cookies. An unanswered request is recorded as unknown. Do not retry it.
 
-**Package verification.** [Run 23](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51322603446) and [run 24](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51323258591) passed the build, source comparison and Firefox checks. Chrome did not display the deletion setting. Both browsers now initialize the session in the shared panel page before loading Settings. Repeat the packaged deletion checks on both browsers.
+**Package verification.** [Run 23](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51322603446) and [run 24](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51323258591) passed the build, source comparison and Firefox checks. Chrome did not display the deletion setting. Both browsers now initialize the session in the shared panel page before loading Settings. All 21 focused Node.js tests passed locally. [Run 25](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51324169776) tests [revision b500ed2](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/b500ed25042a19e7acdbc173e26a266d63ebac35) in Firefox and Chrome and checks both packages against the source ZIP.
 
 ## Version 1.48.0.10, December 23, 2026
 
