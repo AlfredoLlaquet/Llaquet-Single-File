@@ -34,7 +34,7 @@ const filterInput = document.getElementById("filterInput");
 const urlsTable = document.getElementById("urlsTable");
 
 const records = new Map();
-let enabled = false;
+let panel;
 document.getElementById("viewPending").onclick = () => window.open("pendings.html", "sf-pending");
 const removeAllButton = document.getElementById("removeAllButton");
 const addUrlForm = document.getElementById("addUrlForm");
@@ -163,7 +163,7 @@ function displayRows(rows) {
 			titles.set(row.url, row.title);
 		}
 		records.set(row.url, row);
-		const label = status(row, enabled);
+		const label = status(row, panel);
 		if (label) {
 			statuses.set(row.url, label);
 		}
@@ -178,7 +178,8 @@ function getReadyUrls() {
 async function send(action, data = {}) {
 	try {
 		const [tab] = await browser.tabs.query({ currentWindow: true, active: true });
-		const result = await browser.runtime.sendMessage({ method: "ui.batch." + action, tabId: tab.id, ...data });
+		const message = { method: "ui.batch." + action, tabId: tab.id, ...data };
+		const result = panel && action == "save" && !data.archive ? await panel.save(message) : await browser.runtime.sendMessage(message);
 		if (selectedLinks && result.addresses) {
 			result.addresses.forEach(url => selectedLinks.add(url));
 			refresh(true);
@@ -237,13 +238,6 @@ async function init() {
 	let area;
 	const changes = {};
 	browser.storage.onChanged.addListener((items, name) => {
-		if (name == "local" && items.chatDeletion) {
-			enabled = items.chatDeletion.newValue === true;
-			if (!enabled) {
-				document.getElementById("confirmDeletion")?.close();
-			}
-			displayRows([...records.values()]);
-		}
 		if (items.rules || items.sync) {
 			profileNames.clear();
 			refresh(true);
@@ -260,7 +254,23 @@ async function init() {
 			}
 		}
 	});
-	enabled = (await browser.storage.local.get("chatDeletion")).chatDeletion === true;
+	if (window.parent != window && location.hash == "#side-panel") {
+		panel = await window.parent.batchPanel;
+		if (panel) {
+			panel.changed = () => {
+				if (!panel.enabled) {
+					document.getElementById("confirmDeletion")?.close();
+				}
+				displayRows([...records.values()]);
+			};
+			const redraw = panel.changed;
+			window.addEventListener("pagehide", () => {
+				if (panel.changed == redraw) {
+					delete panel.changed;
+				}
+			}, { once: true });
+		}
+	}
 	const result = await send("get");
 	if (result?.rows) {
 		area = result.privateWindow ? "session" : "local";
@@ -321,7 +331,7 @@ function updateTable(urls) {
 			row.appendChild(cellProfile);
 			const actions = document.createElement("span");
 			actions.className = "batch-actions";
-			rowButtons(actions, item, send, enabled);
+			rowButtons(actions, item, send, panel);
 			if (actions.childElementCount) {
 				row.append(actions);
 			}
@@ -376,8 +386,8 @@ async function refresh(force) {
 	const currentState = JSON.stringify(displayedUrls);
 	if (previousState != currentState || force) {
 		previousState = currentState;
-		renderControls(document.getElementById("batchControls"), [...records.values()], send, enabled);
-		listButtons(document.getElementById("listActions"), displayedUrls.map(url => records.get(url)), send, enabled);
+		renderControls(document.getElementById("batchControls"), [...records.values()], send, panel);
+		listButtons(document.getElementById("listActions"), displayedUrls.map(url => records.get(url)), send, panel);
 		resetTable();
 		updateTable(displayedUrls);
 		if (!displayedUrls.length) {

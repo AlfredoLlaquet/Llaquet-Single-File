@@ -157,9 +157,8 @@ async function selectTab(tabId) {
 async function refresh(force) {
 	const tasksInfo = await browser.runtime.sendMessage({ method: "downloads.getInfo" });
 	const { rows = [], privateWindow } = await send("get");
-	const enabled = (await browser.storage.local.get("chatDeletion")).chatDeletion === true;
 	const results = tasksInfo.tasks.filter(task => !task.group || task.privateWindow == privateWindow);
-	const currentState = JSON.stringify([results, rows, enabled]);
+	const currentState = JSON.stringify([results, rows]);
 	paused = tasksInfo.paused;
 	pauseButton.textContent = paused ? resumeText : pauseText;
 	pauseButton.disabled = !results.length;
@@ -167,7 +166,7 @@ async function refresh(force) {
 	if (previousState != currentState || force) {
 		previousState = currentState;
 		batches = groups(rows);
-		renderControls(document.getElementById("batchControls"), rows, send, enabled, true);
+		renderControls(document.getElementById("batchControls"), rows, send, undefined, true);
 		resetTable();
 		if (URLDisplayed) {
 			URLLabel.className = "";

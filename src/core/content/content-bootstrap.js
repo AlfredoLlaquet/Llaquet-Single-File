@@ -25,7 +25,6 @@
 /* global browser, document, location, setTimeout, addEventListener, XMLHttpRequest, Node, DOMParser, Blob, URL, Image, OffscreenCanvas, CustomEvent, TextDecoder */
 
 import { isChrome, updatedResourcesForSave } from "./chatgpt-browser.js";
-import { deleteSavedChat } from "./chatgpt-deletion.js";
 import { isChatGPTConversation } from "./chatgpt-page.js";
 import { clearConversationSummary, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
@@ -59,9 +58,6 @@ browser.runtime.sendMessage({ method: "bootstrap.init" }).then(message => {
 	}
 });
 browser.runtime.onMessage.addListener(message => {
-	if (message.method == "content.deleteSavedChat") {
-		return deleteSavedChat(message);
-	}
 	if ((autoSaveEnabled && message.method == "content.autosave") ||
 		message.method == "content.batchNotice" ||
 		message.method == "content.prepareConversation" ||

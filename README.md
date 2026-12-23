@@ -20,7 +20,7 @@ Save the ChatGPT conversation you have open in desktop Firefox or Google Chrome 
   <em>The counter in the upper right shows how many messages the extension has collected.</em>
 </p>
 
-You can also [save ChatGPT conversations and other web pages in batches](#save-a-batch-of-urls). Collect addresses as you browse, add several open tabs at once, or paste a list of URLs. When you’re ready, the extension opens each page and saves it as a separate HTML file. You can pause, resume, or cancel the batch, retry unsuccessful saves, and, if you enable the option, delete saved conversations from your ChatGPT account.
+You can also [save ChatGPT conversations and other web pages in batches](#save-a-batch-of-urls). Collect addresses as you browse, add several open tabs at once, or paste a list of URLs. When you’re ready, the extension opens each page and saves it as a separate HTML file. You can pause, resume, or cancel the batch, retry unsuccessful saves, and delete saved conversations from your ChatGPT account if you start the batch in the side panel and keep that panel open.
 
 Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile for Firefox](https://github.com/gildas-lormeau/SingleFile) and [SingleFile for Chrome](https://github.com/gildas-lormeau/SingleFile-MV3).
 
@@ -57,7 +57,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.10.zip
+[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.11.zip
 
 ## Install in Firefox
 
@@ -85,7 +85,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.10.zip
+[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.11.zip
 
 ## Save a conversation
 
@@ -161,25 +161,23 @@ To add a page from the keyboard, assign a shortcut to **Add current tab to batch
 
 ### Delete saved conversations from ChatGPT
 
-**Deleting a chat permanently removes the entire conversation from your account.** The HTML copy contains the branch you saved. Other replies, linked files and interactive tools may be missing. Open your copies and check that they contain what you need before deleting the originals.
+**Deletion permanently removes the entire conversation, including other branches and messages added after the save.** The extension leaves the files on your computer alone. It does not check your copies or reopen the chats before deleting them.
 
-Deletion is off by default. In the extension’s settings, expand **Misc.** and select **Enable ChatGPT Chat Deletion**. The setting applies to this browser installation. Turning it off hides the deletion controls.
+1. Open **Llaquet Single File** in the Firefox sidebar or Chrome side panel. In the panel’s settings, expand **Misc.** and select **Enable ChatGPT Chat Deletion**. The option is off by default. The browser remembers your choice.
+2. In that same panel, open **Batch save URLs**, add the conversations you want to keep and click **Save pages**. You can also use addresses you added earlier from a tab or a context menu.
+3. When a chat says **Saved**, choose **Delete from ChatGPT** beside it. To delete several chats, filter the list as needed and choose **Delete Saved ChatGPT Chats**. The confirmation lists the titles and addresses. Saving alone never deletes a chat.
 
-In **Batch save URLs**, choose **Delete from ChatGPT** beside one conversation or **Delete Saved ChatGPT Chats** for the eligible conversations in the filtered list. Check the confirmation before proceeding. Both commands include saves with warnings. Saving never starts deletion automatically.
+**Keep the side panel open until you finish deleting.** You can switch between views inside the panel. Closing the panel or quitting the browser ends the option to delete those chats, even if a save finishes later. Reopening the panel restores the ordinary batch list alone. To make a fresh save, remove the old row and add the address again.
 
-Only verified HTML downloads qualify. Before saving, the extension compares the messages in the finished HTML with the messages it collected. Before deletion, it checks the browser’s download record, including the file size. The extension cannot tell whether you later edited the file. A missing picture can still produce a warning. A missing message in the finished HTML causes the save to fail.
+Only regular and project conversations saved from this panel qualify, including saves with warnings. Batches you start in a full tab or another window, shared links, failed saves and pages added to an archive in progress have no deletion controls here.
 
-Older entries without a verification record and recovery copies cannot authorize deletion. To replace an older entry, remove its row from the list, add the conversation address again and save a new copy.
+Use a window where the extension can access your ChatGPT sign-in. If a private window cannot provide its own session, the panel reports the problem and leaves the chats alone.
 
-The extension needs a regular or project chat at chatgpt.com, a recorded last message and a completed local download that the browser can still identify. Use **Save pages** with **Save pages in background** enabled. Shared links, remote uploads and pages in an unfinished archive do not qualify. Clearing the browser’s download history can prevent verification.
+The panel sends one deletion request per conversation to ChatGPT’s API. **Deleted from ChatGPT** means ChatGPT accepted the request. A rejection affects only that chat. If ChatGPT does not reply, the panel records the outcome as unknown. In either case, the panel continues with the remaining chats. It never repeats a deletion request or opens ChatGPT’s menus.
 
-Before deleting a chat, the extension checks that the last message still matches your saved copy. If the chat has changed or the extension cannot verify the chat or the download, it skips that conversation and explains why beside its title. The other deletions continue.
+**Pause** and **Resume** control the remaining deletions. **Cancel deletion** and closing the panel both stop further requests. A request already sent can still take effect. **Remove deleted** clears the matching rows for successful deletions.
 
-When ChatGPT accepts a deletion request, the row says **Deleted from ChatGPT**. If the extension needs to use ChatGPT’s menus instead, it opens a temporary tab. Keep the tab visible. After the extension clicks **Delete**, the row says **Deletion requested through ChatGPT’s menu**. The extension records the click and leaves the outcome up to ChatGPT.
-
-If ChatGPT returns an error or the connection closes before a reply arrives, the extension records the problem and continues. It never automatically repeats a request. The summary above the list counts each outcome separately. **Pause** and **Resume** control the remaining work. **Cancel deletion** stops further requests. It cannot undo a request already sent.
-
-Deleting a chat can pause scheduled tasks linked to it. The extension leaves downloaded copies alone. It requests deletion of the chat alone and clears the option to delete associated files when using the website. Files saved separately in Library or Space have their own [retention rules](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt). **Remove deleted** clears the rows marked **Deleted from ChatGPT**.
+Deleting a conversation can pause its scheduled tasks. The extension requests deletion of the chat alone. Files saved separately in Library or Space have their own [retention rules](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt).
 
 ## What goes into the file
 
@@ -294,7 +292,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.10** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.11** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -306,7 +304,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.10.zip).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.11.zip).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -343,11 +341,17 @@ python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
 
+#### Version 1.48.0.11
+
+The [side panel](src/ui/bg/panel-deletion.js) keeps the identifiers of batches it starts in memory. Switching between views leaves the panel open. A new panel starts with no batch identifiers, even when the browser still has the full list of saved pages. The [background process](src/core/bg/batch-urls.js) records the results. It cannot issue a deletion request.
+
+The [deletion queue](src/core/bg/batch-deletion.js) groups regular and project addresses by conversation identifier. The [API client](src/core/bg/chatgpt-request.js) obtains the signed-in session and sends a single HTTP DELETE for each selected conversation. It omits both file deletion options. A successful response completes the operation for that chat. No request reads the conversation before or after deletion.
+
+The [queue tests](test/chatgpt-recovery.test.js) cover cancellation, lost replies and closure during sign-in. The [browser tests](test/chat-deletion.py) use invented chats and a local HTTPS server.
+
 #### Version 1.48.0.10
 
-The extension accepts a successful HTTP response to the deletion request. The previous version immediately tried to read the conversation again and required a particular error response. That extra request could interrupt a batch even after ChatGPT had deleted the chat.
-
-When the extension uses the menus, it allows the website time to send the request before closing the temporary tab. It no longer waits for the sidebar, address or dialog to change. If the connection breaks after the extension authorizes deletion, the saved record prevents a second attempt, even after a browser restart.
+This version stopped requesting a second copy of the conversation after ChatGPT accepted a deletion. It still supported the website’s menus. Version 1.48.0.11 removed that method.
 
 #### Version 1.48.0.9
 
@@ -355,9 +359,7 @@ ChatGPT places the Edit and Share controls in a separate layer over a generated 
 
 When saving ordinary HTML, the extension converts up to three large downloaded pictures at a time. It encodes each picture in blocks of 384 KiB and compares equal-sized results in blocks of 256 KiB. Identical images can share storage during capture. Each occurrence in the final HTML retains its own full-resolution source so you can save the image separately. In Chrome, the extension can send the browser the original file address in memory after checking the length, without reading a second copy into the background process.
 
-ChatGPT’s internal web interface can change without notice. After you confirm deletion, the extension uses your current session to read the conversation by identifier. It checks the last message against the saved record and checks the download again before sending a single deletion request. It omits both file deletion options. Version 1.48.0.9 then checked whether the conversation was still available and paused the batch if the result was unclear. Version 1.48.0.10 removed that check. The extension never switches to the menus after sending a deletion request.
-
-The [request checks](test/chatgpt-recovery.test.js) simulate changed conversations, interrupted requests and incomplete downloads. The [browser checks](test/chat-deletion.py) use a private test server, including for the project chat and the two menu layouts. They do not delete real account data.
+This version introduced deletion through ChatGPT’s API. It checked the download and the last message before sending the request and read the conversation again afterward.
 
 #### Version 1.48.0.8
 
@@ -371,7 +373,7 @@ Verification compares the finished document with what the browser displayed duri
 
 The background process assigns each batch a group identifier and each attempt a separate identifier. This lets both views control the same work and prevents a late download from completing a later retry. The scheduler checks for a paused group before starting the next task. A conversation error pauses its own group immediately. Ordinary page failures leave other saves running.
 
-In version 1.48.0.7, the extension used ChatGPT’s visible menus in the signed-in browser. The browser checks the download identifier, start time and file availability. The extension compares the conversation address and the last message identifier, checks the file option and records that a confirmation may be in progress before clicking. Those checks cannot prove that the local file is unmodified or that the chat has no other branches. A changed website layout or language may prevent deletion. The [browser checks](test/chat-deletion.py) use invented conversations on a local server.
+Version 1.48.0.7 introduced optional chat deletion through ChatGPT’s menus.
 
 #### Version 1.48.0.6
 

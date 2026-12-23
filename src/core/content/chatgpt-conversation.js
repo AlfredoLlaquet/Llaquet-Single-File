@@ -3,7 +3,6 @@
 /* global document, URL */
 
 import { copyTabIcon, finishCitationIcons, newArchive, snapshot } from "./chatgpt-appearance.js";
-import { messageStamp } from "./chatgpt-deletion.js";
 import { trackVisibility } from "./chatgpt-visibility.js";
 import { browserName } from "./chatgpt-browser.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
@@ -1034,7 +1033,7 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 		panel.push(...mediaWarnings(totals, panel.length));
 		signal?.throwIfAborted();
 		return { content: output.prepare(archive, ordered.map(record => record.article)), url: url.href, turnCount: ordered.length,
-			stamp: messageStamp(ordered.at(-1)), warnings: panel, visualizationCounts: reportVisuals(totals), hasTabIcon };
+			warnings: panel, visualizationCounts: reportVisuals(totals), hasTabIcon };
 	} catch (error) {
 		await debug?.error(error, "Reading the conversation");
 		throw error;

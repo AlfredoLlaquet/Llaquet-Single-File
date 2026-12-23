@@ -93,12 +93,14 @@
 						to move on. Warnings never pause the batch.</li>
 					<li>If a save fails after collection, look for <strong>Save recovery copy</strong> in the conversation tab.
 						Save the available text and pictures before closing or reloading that tab or starting another save there.</li>
-					<li>To delete saved conversations from your account, turn on <strong>Enable ChatGPT Chat Deletion</strong>
-						under <strong>Misc.</strong> Only verified HTML downloads qualify. For a copy saved before version 1.48.0.8,
-						remove its row, add the address again and save a new copy. Check the downloaded files first. Each copy includes only the branch you saved.
-						Choose <strong>Delete from ChatGPT</strong> beside one chat or <strong>Delete Saved ChatGPT Chats</strong>
-						for the filtered list. Review the titles and addresses before confirming. The extension checks each chat directly with ChatGPT when possible. Keep any temporary chat tab visible.
-						You cannot restore a deleted chat. If deletion is uncertain, check ChatGPT before proceeding.</li>
+					<li>To delete saved conversations, open the extension’s side panel. In its settings, expand <strong>Misc.</strong>
+						and select <strong>Enable ChatGPT Chat Deletion</strong>. Open <strong>Batch save URLs</strong> in that panel,
+						then click <strong>Save pages</strong>. Keep the same panel open. Closing it or quitting the browser ends
+						the option to delete those chats. Batches started in a full tab never qualify.</li>
+					<li><strong>Deletion permanently removes all branches and any messages added after the save.</strong>
+						Choose <strong>Delete from ChatGPT</strong> beside a saved conversation or <strong>Delete Saved ChatGPT Chats</strong>
+						for the filtered list. Once you confirm, the panel sends one API request per chat without reading the conversation or checking
+						the downloaded file. A rejection or missing reply affects only that chat. Closing the panel stops further requests.</li>
 					<li>Sign in before saving ChatGPT conversations from the list. The extension waits for each chat to load.
 						Save temporary chats directly from the toolbar. If the browser hides the chat, return to its tab
 						to continue. If you paused the save yourself, click <strong>Resume</strong>.</li>

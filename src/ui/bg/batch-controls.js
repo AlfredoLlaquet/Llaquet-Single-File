@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* global document, browser */
-import { eligible } from "../../core/bg/batch-deletion.js";
+import { deletionError } from "../../core/bg/batch-deletion.js";
+import { chatId } from "../../core/bg/chatgpt-request.js";
 
 export function button(parent, text, action) {
 	const element = document.createElement("button");
@@ -25,7 +26,7 @@ export const saved = row => ["saved", "archived"].includes(row.status);
 export const removable = row => !row.saving && !row.pause && !row.deleting;
 export const available = row => removable(row) && !saved(row);
 
-export function status(row, enabled) {
+export function status(row, panel) {
 	let value;
 	if (row.saving) {
 		value = row.retrying ? "The tab stopped responding. Retrying in a fresh tab..." : row.active ? "Saving..." : "Pending";
@@ -34,17 +35,19 @@ export function status(row, enabled) {
 	} else if (row.status) {
 		value = [{ canceled: "Canceled", batchRetry: "Failed" }[row.status] || browser.i18n.getMessage(row.status), row.reason].filter(Boolean).join(" · ");
 	}
-	if (enabled && row.deleted) {
-		return value + " · Deleted from ChatGPT";
+	const id = panel?.owns(row) && chatId(row.url);
+	const result = id && panel.results.get(id);
+	if (result || row.lastDeletion) {
+		const error = result ? deletionError(result) : row.deletionError;
+		if (error) {
+			return value + " · " + error;
+		}
+		if (result?.state == "deleted" || row.deleted) {
+			return value + " · Deleted from ChatGPT";
+		}
 	}
-	if (enabled && row.deletionRequested) {
-		return value + " · Deletion requested through ChatGPT’s menu";
-	}
-	if (enabled && row.deletionError) {
-		return value + " · " + row.deletionError;
-	}
-	if (enabled && row.deleting) {
-		return value + (row.checking ? " · Checking the saved copy and chat..." : " · Pending deletion");
+	if (id && panel.current?.waiting.has(id)) {
+		return value + (panel.current.queue[0]?.id == id ? " · Deleting..." : " · Pending deletion");
 	}
 	return value;
 }
@@ -77,7 +80,7 @@ export function groups(rows) {
 	return result;
 }
 
-export function renderControls(root, rows, send, enabled, pending = false) {
+export function renderControls(root, rows, send, session, pending = false) {
 	root.replaceChildren();
 	const batches = groups(rows);
 	let index = 0;
@@ -140,39 +143,35 @@ export function renderControls(root, rows, send, enabled, pending = false) {
 	if (!pending && rows.length && !root.childElementCount) {
 		section(root, rows.filter(saved).length + " of " + rows.length + " saved");
 	}
-	if (!enabled) {
+	if (!session?.enabled) {
 		return;
 	}
-	const deleting = rows.filter(row => row.deleting);
-	if (deleting.length) {
-		const current = deleting.find(row => row.checking);
-		const paused = deleting.some(row => row.deletionPaused);
-		const run = action => send("deletion", { id: deleting[0].deleting, action });
-		const panel = section(root, "Chat deletion" + (paused ? " paused" : "") + " · " + deleting.length +
-			" remaining" + (current ? " · " + (current.title || current.url) : ""));
-		button(panel, paused ? "Resume" : "Pause", () => run(paused ? "resume" : "pause"));
-		button(panel, "Cancel deletion", () => run("cancel"));
-	} else {
-		const counts = { deleted: 0, requested: 0, failed: 0, unknown: 0, skipped: 0 };
-		for (const row of rows) {
-			if (row.lastDeletion) {
-				counts[row.lastDeletion]++;
-			}
+	const job = session.current;
+	if (job?.queue.length) {
+		const current = job.queue[0];
+		const state = job.cancelled ? "Stopping deletion" : job.paused ? "Chat deletion paused" : "Chat deletion";
+		const panel = section(root, state + " · " + job.queue.length + " remaining · " + (current.title || current.url));
+		if (!job.cancelled) {
+			button(panel, job.paused ? "Resume" : "Pause", () => session.pause(!job.paused));
+			button(panel, "Cancel deletion", () => session.cancel());
 		}
-		const labels = { deleted: "deleted", requested: "requested through the menu", failed: "failed", unknown: "with unknown results", skipped: "skipped" };
+	}
+	if (session.results.size) {
+		const counts = { deleted: 0, failed: 0, unknown: 0 };
+		for (const { state } of session.results.values()) {
+			counts[state]++;
+		}
+		const labels = { deleted: "deleted", failed: "failed", unknown: "with unknown results" };
 		const summary = Object.keys(counts).filter(key => counts[key]).map(key => counts[key] + " " + labels[key]);
-		if (summary.length) {
-			section(root, ["Chat deletion results", ...summary].join(" · "));
-		}
+		section(root, ["Chat deletion in this panel", ...summary].join(" · "));
 	}
 }
 
-async function confirmDeletion(rows, send) {
-	const targets = rows.filter(eligible);
+async function confirmDeletion(rows, session) {
+	const targets = session.targets(rows);
 	if (!targets.length || document.getElementById("confirmDeletion")) {
 		return;
 	}
-	const copies = targets.map(({ url, copy }) => ({ url, stamp: copy.stamp, startTime: copy.startTime }));
 	const dialog = document.createElement("dialog");
 	dialog.id = "confirmDeletion";
 	dialog.setAttribute("aria-labelledby", "deletionTitle");
@@ -180,7 +179,7 @@ async function confirmDeletion(rows, send) {
 	heading.id = "deletionTitle";
 	heading.textContent = targets.length == 1 ? "Delete this chat from ChatGPT?" : "Delete " + targets.length + " chats from ChatGPT?";
 	const description = document.createElement("p");
-	description.textContent = "You cannot recover deleted conversations. Your downloaded files will stay on your computer. Deleting a chat may pause scheduled tasks linked to it. Each copy includes only the conversation branch you saved.";
+	description.textContent = "Deletion is permanent and includes every branch and any messages added after the save. The extension sends the request immediately without checking the chat or your copy. Downloaded files stay on your computer. Linked tasks may pause.";
 	const list = document.createElement("ol");
 	for (const target of targets) {
 		const item = document.createElement("li");
@@ -201,21 +200,24 @@ async function confirmDeletion(rows, send) {
 	await closed;
 	dialog.remove();
 	if (dialog.returnValue == "delete") {
-		return send("deletion", { action: "start", copies });
+		return session.start(targets);
 	}
 }
 
-export function listButtons(root, rows, send, enabled) {
+export function listButtons(root, rows, send, session) {
 	root.replaceChildren();
 	const remove = (where, flags) => send("remove", { urls: rows.filter(where).map(row => row.url), ...flags });
 	button(root, "Remove saved", () => remove(saved, { saved: true })).disabled = !rows.some(row => saved(row) && removable(row));
-	if (enabled) {
-		button(root, "Delete Saved ChatGPT Chats", () => confirmDeletion(rows, send)).disabled = !rows.some(eligible);
-		button(root, "Remove deleted", () => remove(row => row.deleted, { deleted: true })).disabled = !rows.some(row => row.deleted);
+	if (session?.targets(rows).length) {
+		button(root, "Delete Saved ChatGPT Chats", () => confirmDeletion(rows, session));
+	}
+	const deleted = row => session?.owns(row) && row.deleted;
+	if (rows.some(deleted)) {
+		button(root, "Remove deleted", () => remove(deleted, { deleted: true }));
 	}
 }
 
-export function rowButtons(root, row, send, enabled) {
+export function rowButtons(root, row, send, session) {
 	const control = action => send("control", { group: row.run.group, action, url: row.url });
 	if (row.saving) {
 		button(root, "Cancel", () => control("cancelOne"));
@@ -225,7 +227,7 @@ export function rowButtons(root, row, send, enabled) {
 	if (row.warnings?.length) {
 		button(root, "View warnings", () => globalThis.alert(row.warnings.join("\n")));
 	}
-	if (enabled && eligible(row)) {
-		button(root, "Delete from ChatGPT", () => confirmDeletion([row], send));
+	if (session?.targets([row]).length) {
+		button(root, "Delete from ChatGPT", () => confirmDeletion([row], session));
 	}
 }

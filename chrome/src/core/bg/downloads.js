@@ -109,7 +109,7 @@ async function onMessage(message, sender) {
 	if (message.method.endsWith(".batchCapture")) {
 		const task = business.getTaskInfo(message.taskId);
 		if (task?.options.batch && task.conversation && task.tab.id == sender.tab?.id && !sender.frameId) {
-			task.capture = { stamp: message.stamp, warnings: message.warnings, verifiedMessages: message.verifiedMessages };
+			task.capture = { warnings: message.warnings, verifiedMessages: message.verifiedMessages };
 		}
 		return {};
 	}

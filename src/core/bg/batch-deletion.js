@@ -1,258 +1,168 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* global browser */
-import { conversationKey } from "../content/chatgpt-page.js";
+import { chatId, deleteById, sessionHeaders } from "./chatgpt-request.js";
 
-import { deleteById } from "./chatgpt-request.js";
-
-const jobs = new Map();
-const enabled = async () => (await browser.storage.local.get("chatDeletion")).chatDeletion === true;
-
-export function eligible(row) {
-	return row.status == "saved" && !row.deleted && !row.deletionRequested && !row.deleting && !row.uncertain &&
-		Number.isSafeInteger(row.copy?.verifiedMessages) && row.copy.verifiedMessages > 0 &&
-		Number.isSafeInteger(row.copy.bytes) && row.copy.bytes > 0 && !!row.copy.stamp && !!row.copy.startTime && Number.isInteger(row.copy.id) &&
-		conversationKey(row.url)?.startsWith("c/") && new globalThis.URL(row.url).origin == "https://chatgpt.com";
-}
-
-export function recoverDeletion(row) {
-	if (row.uncertain && !row.deleting && !row.lastDeletion) {
-		row.deletionError = "The deletion result is unknown. The extension won’t try again.";
-	}
-	if (row.deleting) {
-		row.lastDeletion = row.uncertain ? "unknown" : "skipped";
-		row.deletionError = row.uncertain ? "The browser closed before it recorded the result. The extension won’t try again." :
-			"Deletion stopped when the browser closed. Select this chat again to continue.";
-		clear(row);
-	}
-}
-
-function clear(row) {
-	delete row.deleting;
-	delete row.deletionPaused;
-	delete row.checking;
-}
-
-async function present(row) {
-	const [item] = await browser.downloads.search({ id: row.copy.id });
-	if (!item || item.startTime !== row.copy.startTime || item.state != "complete" || !item.exists || item.fileSize != row.copy.bytes) {
-		return false;
-	}
-	// A later save may have overwritten the same path.
-	const files = await browser.downloads.search({ filename: item.filename, state: "complete", exists: true });
-	return !files.some(file => file.filename == item.filename && Date.parse(file.startTime) > Date.parse(item.startTime));
-}
-
-export function stopDeletion() {
-	for (const job of jobs.values()) {
-		job.cancel = true;
-		job.continue?.();
-	}
-}
-
-export async function deletionCommand(message, tab, change) {
-	const scope = Boolean(tab.incognito);
-	if (!await enabled()) {
-		return { error: "Chat deletion is disabled." };
-	}
-	const current = jobs.get(scope);
-	if (message.action != "start") {
-		if (!current || current.id != message.id) {
-			return { error: "This operation has ended." };
-		}
-		if (message.action == "cancel") {
-			current.cancel = true;
-		}
-		current.pause = message.action == "pause";
-		await change(scope, rows => {
-			for (const row of rows.filter(row => row.deleting == current.id)) {
-				row.deletionPaused = current.pause;
+// Each instance lives in the outer side panel. Its views come and go, and
+// the browser can suspend the background worker while a batch is running.
+export function createPanelSession(record, hasSessionAccess = true) {
+	const groups = new Set();
+	const results = new Map();
+	let job, closed = false, enabled = false;
+	let rows = new Map();
+	const panel = {
+		launched(group) {
+			if (!closed && group) {
+				groups.add(group);
+				panel.changed?.();
 			}
-		});
-		if (!current.pause) {
-			current.continue?.();
-		}
-		return {};
-	}
-	if (current) {
-		return { error: "Another deletion is in progress." };
-	}
-	const job = { id: globalThis.crypto.randomUUID(), scope, tab, change };
-	jobs.set(scope, job);
-	try {
-		const rows = await change(scope, list => {
-			const copies = new Map(message.copies.map(copy => [copy.url, copy]));
-			const selected = list.filter(row => copies.has(row.url));
-			if (!selected.length || selected.length != copies.size || selected.some(row =>
-				!eligible(row) || copies.get(row.url).stamp != row.copy.stamp || copies.get(row.url).startTime != row.copy.startTime)) {
-				throw new Error("The selection changed.");
+		},
+		setRows(list) {
+			rows = new Map(list.map(row => [row.url, row]));
+		},
+		setEnabled(value) {
+			enabled = value && !closed;
+			if (!enabled) {
+				panel.cancel();
+			}
+			panel.changed?.();
+		},
+		close() {
+			closed = true;
+			groups.clear();
+			panel.setEnabled(false);
+		},
+		get enabled() {
+			return enabled;
+		},
+		get current() {
+			return job;
+		},
+		get results() {
+			return results;
+		},
+		owns(row) {
+			return enabled && row?.status == "saved" && !row.run?.archive && groups.has(row.run?.group) && !!chatId(row.url);
+		},
+		targets(list) {
+			const selection = new Map();
+			if (job) {
+				return [];
 			}
 			for (const row of list) {
-				delete row.lastDeletion;
-			}
-			for (const row of selected) {
-				delete row.deletionError;
-				row.deleting = job.id;
-			}
-			return selected;
-		});
-		process(job, rows).catch(() => {}).finally(() => jobs.delete(scope));
-		return {};
-	} catch {
-		jobs.delete(scope);
-		return { error: "Check the selected conversations and their saved copies again." };
-	}
-}
-
-// Authorize the final click only from the temporary tab that we opened.
-// Record uncertainty first. A worker restart must never repeat that click.
-export async function authorizeDeletion(message, sender) {
-	const job = jobs.get(Boolean(sender.tab?.incognito));
-	const row = job?.row;
-	if (!row || sender.frameId !== 0 || job.tabId !== sender.tab.id || job.id != message.id ||
-		job.committed || conversationKey(sender.url) != conversationKey(row.url) ||
-		new globalThis.URL(sender.url).origin != "https://chatgpt.com") {
-		return false;
-	}
-	return authorize(job, row);
-}
-
-async function authorize(job, row) {
-	if (!await present(row)) {
-		return false;
-	}
-	return job.change(job.scope, async rows => {
-		const item = rows.find(item => item.url == row.url && item.deleting == job.id);
-		if (!item || item.uncertain || item.copy.stamp != row.copy.stamp || item.copy.id != row.copy.id ||
-			item.copy.startTime != row.copy.startTime || item.copy.bytes != row.copy.bytes || !await enabled() || job.cancel || job.pause || job.committed) {
-			return false;
-		}
-		item.uncertain = job.committed = true;
-		return true;
-	});
-}
-
-async function inspect(job, row) {
-	if (!await present(row)) {
-		return { error: "The browser cannot verify the saved file. Check your downloads." };
-	}
-	// Only the temporary tab reliably uses the private window's cookie store.
-	if (!job.scope && !job.tab.cookieStoreId?.startsWith("firefox-container-")) {
-		const result = await deleteById(row, () => authorize(job, row));
-		if (result || job.committed) {
-			return result;
-		}
-	}
-	if (job.cancel || job.pause || !await enabled()) {
-		return;
-	}
-	const tab = await browser.tabs.create({ windowId: job.tab.windowId, active: true, url: row.url });
-	job.tabId = tab.id;
-	job.row = row;
-	job.committed = false;
-	try {
-		for (let attempt = 0; attempt < 120 && !job.cancel; attempt++) {
-			const current = await browser.tabs.get(tab.id);
-			if (current.status == "complete" && !current.pendingUrl) {
-				if (conversationKey(current.url) != conversationKey(row.url)) {
-					break;
-				}
-				const result = await browser.tabs.sendMessage(tab.id, {
-					method: "content.deleteSavedChat", stamp: row.copy.stamp, key: conversationKey(row.url), id: job.id
-				}, { frameId: 0 });
-				// Closing the tab immediately can cancel the website’s own request.
-				// Give the click handler time to send it without polling the page.
-				if (result?.requested) {
-					await new Promise(resolve => globalThis.setTimeout(resolve, 1500));
-				}
-				return result;
-			}
-			await new Promise(resolve => globalThis.setTimeout(resolve, 250));
-		}
-		return { error: "ChatGPT did not open the requested chat." };
-	} finally {
-		job.row = undefined;
-		const current = await browser.tabs.get(tab.id).catch(() => null);
-		if (current && (current.url == row.url || current.url == "https://chatgpt.com/")) {
-			await browser.tabs.remove(tab.id).catch(() => {});
-		}
-	}
-}
-
-async function process(job, rows) {
-	const update = (row, edit) => job.change(job.scope, items => {
-		const item = items.find(item => item.url == row.url && item.deleting == job.id);
-		if (item) {
-			edit(item);
-		}
-	});
-	const wait = async () => {
-		if (job.pause && !job.cancel) {
-			await new Promise(resolve => { job.continue = resolve; });
-			delete job.continue;
-		}
-	};
-	const watcher = (changes, area) => {
-		if (area == "local" && changes.chatDeletion && changes.chatDeletion.newValue !== true) {
-			job.cancel = true;
-			job.continue?.();
-		}
-	};
-	browser.storage.onChanged.addListener(watcher);
-	try {
-		for (const row of rows) {
-			while (true) {
-				await wait();
-				if (job.cancel || !await enabled()) {
-					return;
-				}
-				job.committed = false;
-				await update(row, item => { item.checking = true; });
-				const result = await inspect(job, row).catch(() => null);
-				// Only a manual pause before authorization can restart this row.
-				if (!job.committed && job.pause) {
-					continue;
-				}
-				if (!job.committed && job.cancel) {
-					return;
-				}
-				await update(row, item => {
-					clear(item);
-					if (!job.committed || result?.skipped) {
-						delete item.uncertain;
-						item.lastDeletion = "skipped";
-						item.deletionError = result?.error || "The extension could not check this chat. It skipped the deletion.";
-					} else if (result?.deleted) {
-						delete item.uncertain;
-						item.deleted = true;
-						item.lastDeletion = "deleted";
-					} else if (result?.requested) {
-						delete item.uncertain;
-						item.deletionRequested = true;
-						item.lastDeletion = "requested";
-					} else if (result?.failed) {
-						delete item.uncertain;
-						item.deletionError = result.error;
-						item.lastDeletion = "failed";
-					} else {
-						item.deletionError = "The deletion result is unknown. The extension won’t try again.";
-						item.lastDeletion = "unknown";
+				if (panel.owns(row)) {
+					const id = chatId(row.url);
+					if (!results.has(id) && !selection.has(id)) {
+						selection.set(id, { id, url: row.url, title: row.title, group: row.run.group });
 					}
-				});
+				}
+			}
+			return [...selection.values()];
+		},
+		pause(value) {
+			if (job && !job.cancelled) {
+				job.paused = value;
+				if (!value) {
+					job.resume?.();
+				}
+				panel.changed?.();
+			}
+		},
+		cancel() {
+			if (job) {
+				job.cancelled = true;
+				job.resume?.();
+				panel.changed?.();
+			}
+		},
+		async start(confirmed) {
+			if (job || !enabled) {
+				return;
+			}
+			// A row removed and added again belongs to a different save.
+			const selected = confirmed.map(target => rows.get(target.url)).filter((row, index) =>
+				row && row.run?.group == confirmed[index].group);
+			const queue = panel.targets(selected);
+			if (!queue.length) {
+				return;
+			}
+			job = { queue, waiting: new Set(queue.map(item => item.id)), paused: false, cancelled: false };
+			try {
+				await process(job);
+			} finally {
+				job = undefined;
+				panel.changed?.();
+			}
+		}
+	};
+
+	async function process(operation) {
+		let headers;
+		while (operation.queue.length && !operation.cancelled && enabled) {
+			const item = operation.queue[0];
+			panel.changed?.();
+			if (operation.paused) {
+				await new Promise(resolve => { operation.resume = resolve; });
+				continue;
+			}
+			if (!headers && hasSessionAccess) {
+				headers = await sessionHeaders().catch(() => undefined);
+			}
+			if (operation.cancelled || !enabled || closed) {
 				break;
 			}
-		}
-	} finally {
-		browser.storage.onChanged.removeListener(watcher);
-		await job.change(job.scope, list => {
-			for (const row of list.filter(row => row.deleting == job.id)) {
-				if (row.uncertain) {
-					recoverDeletion(row);
-				} else {
-					clear(row);
-					row.lastDeletion = "skipped";
-					row.deletionError = "Deletion stopped before the extension sent a request for this chat.";
-				}
+			if (operation.paused) {
+				continue;
 			}
-		});
+			const row = rows.get(item.url);
+			if (!panel.owns(row) || row.run.group != item.group) {
+				operation.waiting.delete(item.id);
+				operation.queue.shift();
+				continue;
+			}
+			let result;
+			if (headers) {
+				// Dispatch here, in the live panel, with no asynchronous handoff.
+				const response = deleteById(item.id, headers);
+				operation.sent = item;
+				result = await response;
+				delete operation.sent;
+				if (result.status == 401 || result.status == 403) {
+					headers = undefined;
+				}
+			} else {
+				result = { state: "failed" };
+			}
+			results.set(item.id, result);
+			operation.waiting.delete(item.id);
+			operation.queue.shift();
+			panel.changed?.();
+			await record(item, result);
+		}
+	}
+	return panel;
+}
+
+export function deletionError({ state, status }) {
+	if (state == "unknown") {
+		return "ChatGPT did not reply. The deletion result is unknown.";
+	}
+	if (state == "failed") {
+		return status ? "ChatGPT rejected the deletion (HTTP " + status + ")." :
+			"The extension could not sign in to ChatGPT. No deletion request was sent.";
+	}
+}
+
+// Keep historical results. An interrupted operation from an older version
+// never becomes a new deletion job.
+export function recoverDeletion(row) {
+	delete row.copy;
+	if (row.deleting || row.uncertain) {
+		if (row.uncertain) {
+			row.lastDeletion = "unknown";
+			row.deletionError = "The deletion result is unknown.";
+		}
+		delete row.deleting;
+		delete row.deletionPaused;
+		delete row.checking;
+		delete row.uncertain;
 	}
 }

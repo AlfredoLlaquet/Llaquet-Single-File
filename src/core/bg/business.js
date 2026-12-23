@@ -523,7 +523,7 @@ function addTask(info) {
 					const stop = this.conversation && !saved && !this.cancelled;
 					const reason = this.failureReason || (stop ? (this.downloadFailed ? "The browser could not save the conversation file." : "The extension could not finish saving this conversation.") : undefined);
 					finishBatchUrl(this.options, saved && !this.cancelled, this.tab, reason, {
-						stop, cancelled: this.cancelled, capture: this.capture, download: this.download
+						stop, cancelled: this.cancelled, capture: this.capture
 					})
 						.catch(() => ui.onError(this.tab.id, browser.i18n.getMessage("batchChangeFailed")));
 					// Leave failed conversations open for inspection. All attempts finish

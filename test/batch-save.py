@@ -266,7 +266,7 @@ def check_gallery(driver, origin, downloads, pictures):
     assert len(content) > 8 * 1024 * 1024, (len(content), row)
     for index, picture in enumerate(pictures):
         assert content.count(picture) == 1, index
-    assert row["copy"]["verifiedMessages"] == len(pictures) and row["copy"]["bytes"] == len(content), row
+    assert "copy" not in row, row
     driver.execute_script("document.querySelector('#listActions button').click()")
     wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
     print("PASS All twelve pictures match the original bytes in one verified HTML download.", flush=True)

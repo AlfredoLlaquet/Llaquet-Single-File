@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* global browser */
-import { deletionCommand, stopDeletion, recoverDeletion } from "./batch-deletion.js";
+import { deletionError, recoverDeletion } from "./batch-deletion.js";
 
 // Only the background writes the list. A panel may close at any point, and
 // two windows can submit changes before either sees a storage notification.
@@ -202,9 +202,6 @@ export function finishBatchUrl({ batch, originalUrl }, success, tab, reason, res
 		if (success) {
 			row.status = batch.archive ? "archived" : "saved";
 			row.warnings = result.capture?.warnings || [];
-			if (!batch.archive && result.download && result.capture?.stamp) {
-				row.copy = { ...result.download, stamp: result.capture.stamp, verifiedMessages: result.capture.verifiedMessages };
-			}
 		} else {
 			row.status = result.cancelled ? "canceled" : "batchRetry";
 			if (reason) {
@@ -304,8 +301,22 @@ async function control(message, tab, business) {
 }
 
 export async function onBatchMessage(message, sender, business) {
+	// A receipt updates history only. No background message can delete a chat.
+	const fromPanel = sender.url == browser.runtime.getURL("src/ui/pages/panel.html");
+	if (fromPanel && message.method == "ui.batch.recordDeletion") {
+		const { group, url, result } = message;
+		return change(message.privateWindow, rows => {
+			const row = rows.find(item => item.url == url && group && item.run?.group == group);
+			if (row?.status == "saved" && ["deleted", "failed", "unknown"].includes(result.state)) {
+				row.lastDeletion = result.state;
+				row.deleted = result.state == "deleted";
+				row.deletionError = deletionError(result);
+			}
+			return {};
+		});
+	}
 	const allowed = ["batch-save-urls", "pendings"].map(name => browser.runtime.getURL("src/ui/pages/" + name + ".html"));
-	if (!allowed.includes(sender.url?.split("#")[0])) {
+	if (!(fromPanel && message.method == "ui.batch.save") && !allowed.includes(sender.url?.split("#")[0])) {
 		return;
 	}
 	try {
@@ -315,8 +326,6 @@ export async function onBatchMessage(message, sender, business) {
 		switch (message.method) {
 			case "ui.batch.control":
 				return await control(message, tab, business);
-			case "ui.batch.deletion":
-				return await deletionCommand(message, tab, change);
 			case "ui.batch.get":
 				return await change(privateWindow, async rows => {
 					await fillMissingTitles(rows, privateWindow);
@@ -347,7 +356,6 @@ export async function onBatchMessage(message, sender, business) {
 
 export function clearBatchPauses() {
 	held.clear();
-	stopDeletion();
 	return Promise.all([false, true].map(privateWindow => change(privateWindow, rows => {
 		for (const row of rows) {
 			delete row.pause;
@@ -383,7 +391,7 @@ async function submit(business, tab, privateWindow, selected, { profileName, arc
 		const options = { batch, batchTitles: new Map(ready.map(row => [row.url, row.title])) };
 		result = await (archive ? business.addUrlsToArchive(urls, profileName, tab, options) :
 			business.saveUrls(urls, options, profileName));
-		return result;
+		return result && !archive && !group ? { ...result, group: run.group, privateWindow } : result;
 	} finally {
 		const skipped = new Set(result?.skippedUrls);
 		await change(privateWindow, rows => {

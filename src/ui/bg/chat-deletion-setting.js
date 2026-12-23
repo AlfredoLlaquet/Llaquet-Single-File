@@ -3,6 +3,13 @@
 // Consent belongs to this installation. Changing profiles or importing
 // someone else's settings must never turn on conversation deletion.
 const input = document.getElementById("chatDeletion");
+if (globalThis.frameElement?.id == "view-panel") {
+	globalThis.parent.batchPanel?.then(panel => {
+		if (panel) {
+			input.parentElement.hidden = false;
+		}
+	});
+}
 browser.storage.local.get("chatDeletion").then(settings => {
 	input.checked = settings.chatDeletion === true;
 	input.disabled = false;

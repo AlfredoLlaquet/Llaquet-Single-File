@@ -215,18 +215,14 @@ test("Only the active URL says Saving. Retry goes first. A warning does not stop
 	assert.ok(!batchHeld({ options }));
 	const retry = { ...submissions[1].options, originalUrl: chat };
 	await finishBatchUrl(retry, true, {}, undefined, {
-		capture: { warnings: ["Two icons could not be saved."], stamp: "message/123", verifiedMessages: 12 }, download: { bytes: 19042, id: 8, startTime: "today" }
+		capture: { warnings: ["Two icons could not be saved."] }
 	});
 	const [saved, waiting] = (await send("get")).rows;
-	const { eligible } = await import("../src/core/bg/batch-deletion.js");
-	assert.ok(eligible(saved));
-	assert.ok(!eligible({ ...saved, copy: { ...saved.copy, verifiedMessages: undefined } }));
-	assert.ok(!eligible({ ...saved, copy: { ...saved.copy, verifiedMessages: 0 } }));
-	assert.ok(!eligible({ ...saved, copy: { ...saved.copy, bytes: undefined } }));
-	assert.ok(!eligible(waiting));
-	assert.ok(!eligible({ ...saved, url: "https://chatgpt.com/share/abc" }));
-	assert.ok(!eligible({ ...saved, uncertain: true }));
-	assert.ok(!eligible({ ...saved, copy: undefined }));
+	assert.equal(saved.status, "saved");
+	assert.deepEqual(saved.warnings, ["Two icons could not be saved."]);
+	assert.equal(saved.run.group, group);
+	assert.equal(saved.copy, undefined);
+	assert.equal(waiting.status, undefined);
 	assert.ok(!batchHeld({ options }));
 	await send("control", { action: "pause", group }, business);
 	assert.ok(batchHeld({ options }));
@@ -234,51 +230,40 @@ test("Only the active URL says Saving. Retry goes first. A warning does not stop
 	assert.ok(!batchHeld({ options }));
 });
 
-test("Skipped, rejected and unanswered deletions do not interrupt the next chat", async t => {
+test("The launch reply identifies only the new batch. Historical results cannot start a deletion.", async () => {
 	const send = setup();
-	const { eligible, recoverDeletion } = await import("../src/core/bg/batch-deletion.js");
-	const list = [1, 2, 3, 4].map(id => ({
-		url: "https://chatgpt.com/c/00000000-0000-4000-8000-00000000000" + id,
-		title: "Same title", status: "saved",
-		copy: { id, stamp: "message/final", verifiedMessages: 3, startTime: "today", bytes: 500 }
-	}));
-	await browser.storage.local.set({ chatDeletion: true, batchUrls: list });
-	browser.storage.onChanged = { addListener() {}, removeListener() {} };
-	browser.downloads = { search: async ({ id }) => id && id != 1 ?
-		[{ id, startTime: "today", state: "complete", exists: true, fileSize: 500, filename: id + ".html" }] : [] };
-	const requests = [];
-	t.mock.method(globalThis, "fetch", async (url, options) => {
-		if (url.endsWith("/session")) {
-			return globalThis.Response.json({ accessToken: "synthetic" });
-		}
-		if (options.method == "GET") {
-			return globalThis.Response.json({ id: url.split("/").pop(), current_node: "final",
-				mapping: { final: { message: { id: "final", status: "finished_successfully" } } } });
-		}
-		requests.push(url.at(-1));
-		if (url.endsWith("3")) {
-			throw new Error("Connection closed");
-		}
-		return new globalThis.Response(null, { status: url.endsWith("2") ? 403 : 204 });
+	await addToBatch([chat]);
+	let options;
+	const panel = { url: browser.runtime.getURL("src/ui/pages/panel.html") };
+	const reply = await onBatchMessage({ method: "ui.batch.save", tabId: 8, urls: [chat] }, panel, {
+		async saveUrls(urls, saved) { options = saved; return { skippedUrls: [] }; }
 	});
-	const copies = list.map(row => ({ url: row.url, ...row.copy }));
-	assert.deepEqual(await send("deletion", { action: "start", copies }), {});
-	let rows;
-	for (let attempt = 0; attempt < 50; attempt++) {
-		({ rows } = await send("get"));
-		if (!rows.some(row => row.deleting)) {
-			break;
-		}
-		assert.ok(!rows.some(row => row.deletionPaused));
-	}
-	assert.deepEqual(requests, ["2", "3", "4"]);
-	assert.deepEqual(rows.map(row => row.lastDeletion), ["skipped", "failed", "unknown", "deleted"]);
-	assert.match(rows[1].deletionError, /403/);
-	assert.equal(eligible(rows[1]), true);
-	assert.equal(eligible(rows[2]), false);
-	assert.equal(rows[3].deleted, true);
-	const interrupted = { ...list[0], deleting: "old", uncertain: true };
-	recoverDeletion(interrupted);
-	assert.equal(interrupted.lastDeletion, "unknown");
-	assert.equal(eligible(interrupted), false);
+	const { group } = reply;
+	assert.equal(group, options.batch.group);
+	assert.equal(reply.privateWindow, false);
+	await finishBatchUrl({ ...options, originalUrl: chat }, true);
+	const receipt = { method: "ui.batch.recordDeletion", group, url: chat, result: { state: "unknown" } };
+	await onBatchMessage(receipt, { url: page });
+	assert.equal((await send("get")).rows[0].lastDeletion, undefined);
+	await onBatchMessage(receipt, panel);
+	assert.equal((await send("get")).rows[0].lastDeletion, "unknown");
+	assert.equal(await send("deletion", { action: "start" }), undefined);
+	await send("remove", { urls: [chat] });
+	await addToBatch([chat]);
+	await send("save", { urls: [chat] }, {
+		async saveUrls(urls, saved) { options = saved; return {}; }
+	});
+	await finishBatchUrl({ ...options, originalUrl: chat }, true);
+	await onBatchMessage(receipt, panel);
+	assert.equal((await send("get")).rows[0].lastDeletion, undefined);
+});
+
+test("Existing copies and interrupted deletions retain no permission after a restart", async () => {
+	const send = setup();
+	await browser.storage.local.set({ batchUrls: [{ url: chat, status: "saved", deleting: "old", uncertain: true, copy: { stamp: "message/old" } }] });
+	await recoverBatch([]);
+	const [row] = (await send("get")).rows;
+	assert.equal(row.lastDeletion, "unknown");
+	assert.equal(row.copy, undefined);
+	assert.equal(row.deleting, undefined);
 });
