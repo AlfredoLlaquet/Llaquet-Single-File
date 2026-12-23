@@ -26,6 +26,8 @@ The new files extend the repository map as follows.
 | `src/ui/bg/batch-controls.js`, `src/ui/pages/batch-controls.css` | Share progress, pause, recovery and deletion controls across views. |
 | `test/chat-deletion.py` | Tests the packaged Chrome extension against an isolated server, including a changed conversation and an initially checked file option. |
 
+[Release check 13](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51242956630) started from [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ea4bca6a5e8ffe657a1ffcb0d5ab642760b89fdf). All 185 local tests and the JavaScript style checks passed.
+
 Release checkpoint. The local browser could not create its process socket. Run the existing manual release checks for both browsers on the candidate. Verify the three versioned ZIPs and both sets of aliases before advancing the default branch. The repository distributes these files directly. Leave Mozilla submission alone.
 
 ## Version 1.48.0.6, December 23, 2026
