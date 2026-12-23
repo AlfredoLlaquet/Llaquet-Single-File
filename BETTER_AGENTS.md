@@ -10,6 +10,22 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.13, December 23, 2026
+
+Both browsers keep **Add current project** in the side panel. Only Firefox offers **Add project to batch** on a ChatGPT sidebar row. Chrome could not reliably display the command when the menu opened, so its extension leaves right-clicks on project rows to the page and the browser.
+
+| Files | Responsibilities |
+| --- | --- |
+| `src/core/common/project-menu.js` and `chrome/src/core/common/project-menu.js` | Select the Firefox or Chrome behavior at build time. |
+| `src/core/content/content-bootstrap.js`, `src/core/content/chatgpt-project.js`, `src/ui/bg/index.js`, `src/ui/bg/ui-menus.js`, `chrome/assemble.mjs` | Keep sidebar listeners, menu messages, menu commands and the corresponding label out of the compiled Chrome extension. |
+| `README.md`, `README-BUILD.md`, `src/ui/pages/help.html` | Explain where each browser offers project import and how the browser tests exercise it. |
+| `screenshots/Llaquet-SingleFile-` with the names `FirefoxAddChatsInProject`, `BatchDeleteChats` and `BatchDeletingChats` | Each WebP is the original screenshot. The corresponding SVG adds a border for the README. |
+| `test/browser-packages.test.js`, `test/check-firefox.sh`, `test/chat-deletion.py` | Check the packaged commands and test the side panel in both browsers, the native Firefox menu and the page’s own right-click handler in Chrome. |
+
+All 210 local Node.js tests and the JavaScript style checks passed. The README preview kept the three screenshots at 550, 360 and 360 pixels on a wide page and reduced each to 312 pixels on a 360-pixel screen.
+
+**Pending verification.** Run the manual workflow on development with the deletion tests. Verify both browsers, the source rebuild and the nine download paths before advancing main.
+
 ## Version 1.48.0.12, December 23, 2026
 
 The side panel adds the active ChatGPT project. The browser’s context menu adds the project whose sidebar row received the right-click. Both commands collect conversations without launching a save or granting deletion permission.

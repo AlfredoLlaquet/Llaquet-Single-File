@@ -58,7 +58,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.12.zip
+[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.13.zip
 
 ## Install in Firefox
 
@@ -86,7 +86,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.12.zip
+[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.13.zip
 
 ## Save a conversation
 
@@ -142,10 +142,14 @@ Choose a profile or keep the current rules. Click **Save pages** to save each pa
 
 ### Add a ChatGPT project to a batch
 
-Sign in to ChatGPT and choose either method.
+In **Chrome and Firefox**, sign in to ChatGPT and open the project’s home page in the current tab. In the extension’s side panel, select **Batch save URLs** and click **Add current project**. If you’re reading a chat in the project, return to the project’s home page to enable the button.
 
-- **From the side panel**, open the project in the current browser tab. In the extension’s side panel, select **Batch save URLs** and click **Add current project**. The button is available on the project’s home page. If you’re reading a conversation, return to the project’s home page first.
-- **From ChatGPT’s sidebar**, right-click the project’s name or icon and choose **Llaquet Single File → Add project to batch**. You can leave the project collapsed, even while you’re reading a chat in another project.
+In **Firefox only**, you can also add a project without opening it. Right-click the project’s name or icon in ChatGPT’s sidebar and choose **Llaquet Single File → Add project to batch**.
+
+<p align="center">
+  <a href="screenshots/Llaquet-SingleFile-FirefoxAddChatsInProject.webp"><img src="screenshots/Llaquet-SingleFile-FirefoxAddChatsInProject.svg" width="550" alt="The Firefox context menu with Add project to batch highlighted in the Llaquet Single File submenu."></a><br>
+  <em>Firefox adds the project you right-clicked, even if its list of chats is collapsed.</em>
+</p>
 
 The extension adds the titles and addresses to **Batch save URLs** and reports how many conversations it added. If ChatGPT stops responding partway through, the conversations already listed stay in the batch. Add the project again to pick up the rest. The extension skips chats already on the list.
 
@@ -179,6 +183,11 @@ To add a page from the keyboard, assign a shortcut to **Add current tab to batch
 2. In that same panel, open **Batch save URLs**, add the conversations you want to keep and click **Save pages**. You can also use addresses you added earlier from a tab or a context menu.
 3. When a chat says **Saved**, choose **Delete from ChatGPT** beside it. To delete several chats, filter the list as needed and choose **Delete Saved ChatGPT Chats**. The confirmation lists the titles and addresses. Saving alone never deletes a chat.
 
+<p align="center">
+  <a href="screenshots/Llaquet-SingleFile-BatchDeleteChats.webp"><img src="screenshots/Llaquet-SingleFile-BatchDeleteChats.svg" width="360" alt="The side panel shows 64 of 64 saved, with the pointer on Delete Saved ChatGPT Chats."></a><br>
+  <em>The button above the list lets you review several chats at once. Each saved chat also has its own delete button.</em>
+</p>
+
 **Keep the side panel open until you finish deleting.** You can switch between views inside the panel. Closing the panel or quitting the browser ends the option to delete those chats, even if a save finishes later. Reopening the panel restores the ordinary batch list alone. To make a fresh save, remove the old row and add the address again.
 
 Only regular and project conversations saved from this panel qualify, including saves with warnings. Batches you start in a full tab or another window, shared links, failed saves and pages added to an archive in progress have no deletion controls here.
@@ -188,6 +197,11 @@ Use a window where the extension can access your ChatGPT sign-in. If a private w
 The panel sends one deletion request per conversation to ChatGPT’s API. **Deleted from ChatGPT** means ChatGPT accepted the request. A rejection affects only that chat. If ChatGPT does not reply, the panel records the outcome as unknown. In either case, the panel continues with the remaining chats. It never repeats a deletion request or opens ChatGPT’s menus.
 
 **Pause** and **Resume** control the remaining deletions. **Cancel deletion** and closing the panel both stop further requests. A request already sent can still take effect. **Remove deleted** clears the matching rows for successful deletions.
+
+<p align="center">
+  <a href="screenshots/Llaquet-SingleFile-BatchDeletingChats.webp"><img src="screenshots/Llaquet-SingleFile-BatchDeletingChats.svg" width="360" alt="The side panel shows Pause and Cancel deletion above the chats marked Deleted from ChatGPT."></a><br>
+  <em>The panel shows how many chats have been deleted (9) and how many remain (55).</em>
+</p>
 
 Deleting a conversation can pause its scheduled tasks. The extension requests deletion of the chat alone. Files saved separately in Library or Space have their own [retention rules](https://help.openai.com/en/articles/8983778-chat-and-file-retention-in-chatgpt).
 
@@ -304,7 +318,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.12** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.13** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -316,7 +330,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.12.zip).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.13.zip).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -353,9 +367,13 @@ python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
 
+#### Version 1.48.0.13
+
+Both browsers use the active tab’s address for **Add current project**. Only Firefox registers **Add project to batch** and listens for right-clicks on project rows. The [Chrome build](chrome/assemble.mjs) leaves ChatGPT’s sidebar controls alone.
+
 #### Version 1.48.0.12
 
-The [project commands](src/core/content/chatgpt-project.js) identify a project from its home address or the sidebar row you right-clicked. The [extension](src/core/bg/chatgpt-request.js) requests the list from ChatGPT’s internal `/backend-api/gizmos/{project_id}/conversations` endpoint. It starts with `cursor=0` and uses the cursor in each response to request the next page. OpenAI may change this endpoint. The [batch list](src/core/bg/batch-urls.js) compares conversation IDs so a chat already listed under a project address keeps its original entry and save history.
+The [project commands](src/core/content/chatgpt-project.js) identify a project from its home address or, in Firefox, the sidebar row you right-clicked. The [extension](src/core/bg/chatgpt-request.js) requests the list from ChatGPT’s internal `/backend-api/gizmos/{project_id}/conversations` endpoint. It starts with `cursor=0` and uses the cursor in each response to request the next page. OpenAI may change this endpoint. The [batch list](src/core/bg/batch-urls.js) compares conversation IDs so a chat already listed under a project address keeps its original entry and save history.
 
 #### Version 1.48.0.11
 

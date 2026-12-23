@@ -30,6 +30,7 @@ const firefoxShortcut = firefox.commands["save-selected-tabs"].suggested_key.def
 for (const locale of readdirSync(join(target, "_locales"))) {
 	const path = join(target, "_locales", locale, "messages.json");
 	const labels = JSON.parse(readFileSync(path));
+	delete labels.menuBatchProject;
 	for (const entry of Object.values(labels)) {
 		entry.message = entry.message.replaceAll("Firefox", "Chrome").replaceAll(firefoxShortcut, shortcut);
 		if (entry.description) {

@@ -4,7 +4,6 @@ import runpy
 import select
 import socket
 import socketserver
-import subprocess
 import sys
 import tempfile
 import threading
@@ -31,7 +30,7 @@ home = "/g/" + current_project + "/project"
 project_requests = []
 project_html = f"""<!doctype html><title>Project fixture</title>
 <div data-app-action-sidebar-project-id="{sidebar_project}" data-app-action-sidebar-project-row
-     data-app-action-sidebar-project-label="Sidebar project" oncontextmenu="return false">
+     data-app-action-sidebar-project-label="Sidebar project" oncontextmenu="this.dataset.clicked = true; return false">
     <button aria-expanded="false"><span><span id="nested">Sidebar project</span></span></button>
 </div><main>Current project</main>""".encode()
 
@@ -221,7 +220,7 @@ def main():
                 WebDriverWait(driver, 10).until(lambda _: len(project_requests) == 3)
             else:
                 common["ActionChains"](driver).context_click(target).perform()
-                subprocess.run(["xdotool", "key", "Escape"], check=True, timeout=5)
+                assert run("return document.querySelector('[data-app-action-sidebar-project-row]').dataset.clicked") == "true"
             assert driver.current_url == "https://chatgpt.com" + home
             driver.switch_to.window(original)
             if firefox:
@@ -229,11 +228,8 @@ def main():
                 assert rows()[-1] == {"url": "https://chatgpt.com/c/third", "title": "Third chat"}
                 print("PASS The Firefox menu added the other project once without expanding it.", flush=True)
             else:
-                clicked = run("""
-                    return browser.tabs.sendMessage(arguments[0], {method:"content.projectTarget", consume:true}, {frameId:0});
-                """, project_tab)
-                assert clicked["id"] == sidebar_project, clicked
-                print("PASS Chrome identified the collapsed project from a right-click on its nested label.", flush=True)
+                assert len(project_requests) == 2 and len(rows()) == 3
+                print("PASS Chrome left the sidebar right-click to the page and added no extra chats.", flush=True)
             assert not opened and not reads and not deleted and not controls() and not list(downloads.glob("*.html"))
             run("return browser.tabs.remove(arguments[0])", project_tab)
             wait.until(lambda _: run("return view().querySelector('#addCurrentProject').disabled"))

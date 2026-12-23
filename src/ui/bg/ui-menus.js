@@ -24,6 +24,7 @@
 
 /* global browser, URL, setTimeout, clearTimeout */
 
+import { projectMenuEnabled } from "../../core/common/project-menu.js";
 import { addProject, queueFromTab } from "../../core/bg/batch-urls.js";
 import * as config from "./../../core/bg/config.js";
 import { queryTabs } from "./../../core/bg/tabs-util.js";
@@ -87,7 +88,7 @@ function init(businessApi) {
 }
 
 function onMessage(message, sender) {
-	if (message.method == "ui.projectMenu") {
+	if (projectMenuEnabled && message.method == "ui.projectMenu") {
 		if (sender.frameId == 0 && sender.tab?.active && sender.url?.startsWith("https://chatgpt.com/")) {
 			return setProjectVisible(message.visible === true);
 		}
@@ -138,8 +139,10 @@ async function buildMenus(tab) {
 		};
 		if (options.contextMenuEnabled) {
 			createEntries("page", layout.page, state);
-			menus.create({ id: PROJECT_MENU, contexts: ["page", "link", "image", "selection"], visible: false,
-				title: browser.i18n.getMessage("menuBatchProject"), documentUrlPatterns: ["https://chatgpt.com/*"] });
+			if (projectMenuEnabled) {
+				menus.create({ id: PROJECT_MENU, contexts: ["page", "link", "image", "selection"], visible: false,
+					title: browser.i18n.getMessage("menuBatchProject"), documentUrlPatterns: ["https://chatgpt.com/*"] });
+			}
 			menus.create({ id: DEBUG_CONVERSATION_MENU, contexts: ["page"], title: browser.i18n.getMessage("chatDebugMenu"),
 				documentUrlPatterns: ["https://chatgpt.com/*", "https://chat.openai.com/*"] });
 		}
@@ -352,15 +355,17 @@ async function initialize() {
 		// Register the click listener as the worker starts. Profiles and menu
 		// entries can finish loading after the browser delivers the first click.
 		createMenusPromise = Promise.resolve().then(() => buildMenus());
-		// Firefox can refresh a menu that opened before the pointer update arrived.
-		menus.onShown?.addListener(async (event, tab) => {
-			if (event.pageUrl?.startsWith("https://chatgpt.com/") && !event.frameId) {
-				await setProjectVisible(!!await projectTarget(tab, false));
-				await menus.refresh();
-			}
-		});
+		if (projectMenuEnabled) {
+			// Firefox can refresh a menu that opened before the pointer update arrived.
+			menus.onShown?.addListener(async (event, tab) => {
+				if (event.pageUrl?.startsWith("https://chatgpt.com/") && !event.frameId) {
+					await setProjectVisible(!!await projectTarget(tab, false));
+					await menus.refresh();
+				}
+			});
+		}
 		menus.onClicked.addListener(async (event, tab) => {
-			if (event.menuItemId == PROJECT_MENU) {
+			if (projectMenuEnabled && event.menuItemId == PROJECT_MENU) {
 				const id = !event.frameId && await projectTarget(tab, true);
 				const result = await addProject(tab, id);
 				await browser.tabs.sendMessage(tab.id, { method: "content.batchNotice", text: result.error || result.notice }, { frameId: 0 }).catch(() => {});

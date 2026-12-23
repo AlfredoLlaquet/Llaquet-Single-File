@@ -44,11 +44,29 @@ test("Chrome uses the shared collector and declares every script it needs", { sk
 			assert.equal(read(chrome, directory + name), read(firefox, directory + name));
 		}
 	}
-	for (const path of ["lib/single-file-chatgpt-renderer.js", "lib/single-file-extension.js", "lib/single-file-extension-bootstrap.js", "lib/single-file-extension-frames.js"]) {
+	for (const path of ["lib/single-file-chatgpt-renderer.js", "lib/single-file-extension.js", "src/core/content/content-bootstrap.js", "lib/single-file-extension-frames.js"]) {
 		assert.equal(read(chrome, path), read(firefox, path), "Different conversation scripts in " + path);
 	}
 	for (const path of ["src/ui/pages/help.html", "src/ui/pages/help_zh_CN.html"]) {
 		assert.ok(read(chrome, path).includes("Ctrl+Shift+E") && !read(chrome, path).includes("Ctrl+Alt+E"));
 	}
 	assert.ok(!read(chrome, "lib/single-file-extension-background.js").includes("moz-extension://singlefile"));
+});
+
+test("Both browsers include the panel button. Only Firefox installs the project menu and watches sidebar clicks.", { skip: !built }, () => {
+	for (const root of [firefox, chrome]) {
+		const firefoxMenu = root == firefox;
+		const labels = JSON.parse(read(root, "_locales/en/messages.json"));
+		assert.equal(labels.batchCurrentProject.message, "Add current project");
+		assert.match(read(root, "src/ui/pages/batch-save-urls.html"), /id="addCurrentProject"/);
+		assert.equal(!!labels.menuBatchProject, firefoxMenu);
+		const background = read(root, "lib/single-file-extension-background.js");
+		const bootstrap = read(root, firefoxMenu ? "lib/single-file-extension-bootstrap.js" : "lib/single-file-bootstrap.bundle.js");
+		assert.equal(background.includes("add-project-to-batch"), firefoxMenu);
+		assert.equal(background.includes("ui.projectMenu"), firefoxMenu);
+		assert.equal(bootstrap.includes("data-app-action-sidebar-project-id"), firefoxMenu);
+		assert.equal(bootstrap.includes("content.projectTarget"), firefoxMenu);
+		assert.ok(background.includes("ui.batch.project"));
+		assert.ok(background.includes("save-conversation-in-debug-mode"));
+	}
 });

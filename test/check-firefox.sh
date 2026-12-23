@@ -10,7 +10,7 @@ case ${1:-all} in
         git diff --exit-code HEAD -- lib
         npx --no-install eslint .
         if [[ ${2:-all} == deletion ]]; then
-            node --test test/batch-urls.test.js test/chatgpt-recovery.test.js
+            node --test test/batch-urls.test.js test/chatgpt-recovery.test.js test/browser-packages.test.js
         else
             npm test
             python3 -B test/upstream-sync.py

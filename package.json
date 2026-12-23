@@ -1,6 +1,6 @@
 {
 	"name": "llaquet-single-file",
-	"version": "1.48.0-llaquet.12",
+	"version": "1.48.0-llaquet.13",
 	"private": true,
 	"description": "SingleFile fork for saving ChatGPT conversations in Firefox and Chrome",
 	"author": "Gildas Lormeau (SingleFile), Alfredo Llaquet-Alsina (Llaquet Single File)",

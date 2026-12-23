@@ -19,8 +19,7 @@ export function projectRowId(target) {
 	}
 }
 
-// Chrome builds the native menu before an extension can answer a right-click.
-// Prepare visibility on entry, but take the ID only from the actual click.
+// Prepare the Firefox menu on entry. Only the right-click selects a project.
 export function watchProjectRows(win, runtime) {
 	let visible = false, clicked;
 	function prepare(event) {

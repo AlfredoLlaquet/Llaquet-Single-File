@@ -26,6 +26,7 @@ import * as menus from "./ui-menus.js";
 import * as command from "./ui-commands.js";
 import { sendMessage } from "./../../core/bg/tabs-util.js";
 
+import { projectMenuEnabled } from "../../core/common/project-menu.js";
 import { onBatchMessage } from "../../core/bg/batch-urls.js";
 
 let business;
@@ -59,7 +60,7 @@ function onMessage(message, sender) {
 	if (message.method.startsWith("ui.batch.")) {
 		return business.tasksRestored.then(() => onBatchMessage(message, sender, business));
 	}
-	if (message.method == "ui.projectMenu" || message.method.endsWith(".refreshMenu")) {
+	if ((projectMenuEnabled && message.method == "ui.projectMenu") || message.method.endsWith(".refreshMenu")) {
 		return menus.onMessage(message, sender);
 	} else {
 		return button.onMessage(message, sender);
