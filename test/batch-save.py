@@ -229,9 +229,17 @@ def gallery(resources):
         picture = gallery_picture(index)
         pictures.append(base64.b64encode(picture))
         resources[address] = ("image/png", picture)
+        image = f'<img width="240" height="120" alt="View {index}" src="{address}" style="display:block">'
+        if index == 0:
+            image = ('<div data-image-preview-tile="true" style="position:relative;width:240px;height:120px">'
+                     '<button data-testid="generated-image-preview" style="padding:0;border:0;display:block">' + image +
+                     '</button><div style="position:absolute;inset:auto 0 0;height:60px;background:linear-gradient(transparent,#0006)">'
+                     '<div style="display:flex;justify-content:space-between;align-items:end;height:60px">'
+                     '<button aria-label="Edit generated image 1">Edit</button>'
+                     '<button aria-label="Share generated image 1">Share</button></div></div></div>')
         chat.append(f'<article data-testid="conversation-turn-{index}" data-turn="assistant">'
                     f'<div data-message-author-role="assistant" data-message-id="gallery-{index}">'
-                    f'Picture {index}<img width="240" height="120" alt="View {index}" src="{address}"></div></article>')
+                    f'Picture {index}{image}</div></article>')
     resources["/c/gallery"] = ("text/html", ("".join(chat) + "</main>").encode())
     return pictures
 
@@ -317,7 +325,15 @@ def main():
                 if path == gallery_path:
                     assert driver.execute_script("""
                         const rows = [...document.querySelectorAll("body > article")];
-                        return rows.length == 12 && rows.every((row, i) => row.innerText.includes("Picture " + i)
+                        const photo = rows[0].querySelector("img").getBoundingClientRect();
+                        const edit = rows[0].querySelector('[aria-label="Edit generated image 1"]');
+                        const share = rows[0].querySelector('[aria-label="Share generated image 1"]');
+                        const layer = edit.parentElement.parentElement;
+                        const rect = layer.getBoundingClientRect();
+                        return Math.abs(photo.bottom - rect.bottom) < 2 && Math.abs(photo.width - rect.width) < 2
+                            && getComputedStyle(layer).backgroundImage.includes("gradient")
+                            && [edit, share].every(b => b.tagName == "SPAN" && b.getBoundingClientRect().bottom <= photo.bottom + 1)
+                            && rows.length == 12 && rows.every((row, i) => row.innerText.includes("Picture " + i)
                             && row.querySelector("img")?.naturalWidth == 640 && row.querySelector("img")?.naturalHeight == 320);
                     """)
                     continue

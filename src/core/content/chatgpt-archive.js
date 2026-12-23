@@ -20,6 +20,40 @@ export function storeImage(data) {
 	return data;
 }
 
+// Keep one copy in memory even when the preview and thumbnail have different
+// addresses. Never equate two pictures merely because they have the same size.
+export async function shareImage(pool, image) {
+	if (!image?.bytes) {
+		return image;
+	}
+	const { bytes } = image;
+	const matches = pool.get(bytes.size) || [];
+	pool.set(bytes.size, matches);
+	// Register first so simultaneous completions also find their predecessors.
+	const index = matches.push(image) - 1;
+	for (const candidate of matches.slice(0, index)) {
+		if (await identical(candidate.bytes, bytes)) {
+			matches.splice(matches.indexOf(image), 1);
+			return candidate;
+		}
+	}
+	return image;
+}
+
+async function identical(left, right) {
+	const block = 256 * 1024;
+	for (let start = 0; start < left.size; start += block) {
+		const a = new Uint8Array(await left.slice(start, start + block).arrayBuffer());
+		const b = new Uint8Array(await right.slice(start, start + block).arrayBuffer());
+		for (let i = 0; i < a.length; i++) {
+			if (a[i] != b[i]) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 function escapeText(text) {
 	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
@@ -137,6 +171,7 @@ export function conversationArchive(separate) {
 			}
 		}
 		page.content = assemble(page.content, page.mimeType);
+		parts.clear();
 		return expected.length;
 	}
 	function recoveryCopy() {

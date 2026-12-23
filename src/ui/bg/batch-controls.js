@@ -28,7 +28,7 @@ export const available = row => removable(row) && !saved(row);
 export function status(row, enabled) {
 	let value;
 	if (row.saving) {
-		value = row.active ? "Saving..." : "Pending";
+		value = row.retrying ? "The tab stopped responding. Retrying in a fresh tab..." : row.active ? "Saving..." : "Pending";
 	} else if (saved(row)) {
 		value = row.status == "archived" ? "Added to archive" : "Saved";
 	} else if (row.status) {
@@ -165,7 +165,7 @@ async function confirmDeletion(rows, send) {
 	heading.id = "deletionTitle";
 	heading.textContent = targets.length == 1 ? "Delete this chat from ChatGPT?" : "Delete " + targets.length + " chats from ChatGPT?";
 	const description = document.createElement("p");
-	description.textContent = "You cannot recover deleted conversations. Your downloaded files will stay on your computer. Each copy includes only the conversation branch you saved.";
+	description.textContent = "You cannot recover deleted conversations. Your downloaded files will stay on your computer. Deleting a chat may pause scheduled tasks linked to it. Each copy includes only the conversation branch you saved.";
 	const list = document.createElement("ol");
 	for (const target of targets) {
 		const item = document.createElement("li");

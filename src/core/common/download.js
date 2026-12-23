@@ -103,6 +103,7 @@ async function savePage(pageData, options, onTransferFailure) {
 	const embeddedImage = options.embeddedImage;
 	const message = {
 		method: "downloads.download",
+		batchChat: !!(options.batch && pageData.content instanceof Blob && !options.compressContent),
 		conversationDebug: options.conversationDebug,
 		taskId: options.taskId,
 		addProof: options.addProof,
@@ -227,12 +228,12 @@ async function savePage(pageData, options, onTransferFailure) {
 			}
 			if (filename) {
 				message.filename = pageData.filename = filename;
-				const blob = new Blob([pageData.content], { type: pageData.mimeType });
+				const blob = pageData.content instanceof Blob ? pageData.content : new Blob([pageData.content], { type: pageData.mimeType });
 				message.expectedBytes = blob.size;
 				let result = await sendBlob(message, blob);
 				if (result.error) {
 					await onTransferFailure?.();
-					for await (const part of htmlChunks(blob, MAX_CONTENT_SIZE)) {
+					for await (const part of htmlChunks(blob, isChrome && message.batchChat ? 1024 * 1024 : MAX_CONTENT_SIZE)) {
 						result = await browser.runtime.sendMessage({ ...message, ...part });
 						if (result?.error) {
 							throw new Error("The browser could not receive the complete HTML file.");

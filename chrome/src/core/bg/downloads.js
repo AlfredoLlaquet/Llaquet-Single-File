@@ -85,7 +85,15 @@ function markFailedDownload(taskId) {
 
 async function onMessage(message, sender) {
 	if (message.method.endsWith(".download")) {
-		return downloadTabPage(message, sender.tab);
+		const task = business.getTaskInfo(message.taskId);
+		if (message.batchChat && (!task || task.tab.id != sender.tab.id || task.cancelled || sender.frameId)) {
+			return { saveError: "This conversation save is no longer active." };
+		}
+		const transfer = downloadTabPage(message, sender.tab);
+		if (task?.conversation && task.options.batch) {
+			task.transfer = transfer;
+		}
+		return transfer;
 	}
 	if (message.method.endsWith(".end")) {
 		if (message.hash) {
@@ -154,7 +162,17 @@ async function downloadTabPage(message, tab) {
 				message.pageData = await yabson.parse(new Uint8Array(await (await fetch(message.blobURL)).arrayBuffer()));
 				await downloadCompressedContent(message, tab);
 			} else {
-				const blob = await (await fetch(message.blobURL)).blob();
+				const response = await fetch(message.blobURL);
+				// For an ordinary local save the downloads API reads the original
+				// Blob URL. Avoid materializing a second copy in the worker.
+				if (message.batchChat && !message.openSavedPage && !message.openEditor && !message.saveToClipboard &&
+					!message.saveWithWebDAV && !message.saveWithMCP && !message.saveToGitHub && !message.saveWithCompanion &&
+					!message.saveToRestFormApi && !message.saveToS3 && response.ok &&
+					Number(response.headers.get("content-length")) === message.expectedBytes && message.expectedBytes > 0) {
+					await response.body?.cancel();
+					return await downloadContent(null, message, tab);
+				}
+				const blob = await response.blob();
 				checkTransfer(blob, message.expectedBytes);
 				return await downloadContent(blob, message, tab);
 			}
@@ -670,7 +688,19 @@ async function downloadPage(pageData, options) {
 	if (options.incognito) {
 		downloadInfo.incognito = true;
 	}
-	const downloadData = await download(downloadInfo, options);
+	const active = business.getTaskInfo(pageData.taskId);
+	if (pageData.batchChat && (!active || active.cancelled)) {
+		throw new Error("This conversation save is no longer active.");
+	}
+	if (active?.conversation && active.options.batch) {
+		active.downloadStarted = true;
+	}
+	const downloadData = await download(downloadInfo, options).catch(error => {
+		if (active && error.message == "interrupted") {
+			active.interrupted = true;
+		}
+		throw error;
+	});
 	if (downloadData.filename) {
 		if (pageData.expectedBytes && downloadData.fileSize >= 0 && downloadData.fileSize != pageData.expectedBytes) {
 			throw new Error("The downloaded file size does not match the complete HTML file. Check the download before trying again.");

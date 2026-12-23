@@ -2,6 +2,8 @@
 /* global browser */
 import { conversationKey } from "../content/chatgpt-page.js";
 
+import { deleteById } from "./chatgpt-request.js";
+
 const jobs = new Map();
 const enabled = async () => (await browser.storage.local.get("chatDeletion")).chatDeletion === true;
 
@@ -102,12 +104,20 @@ export async function authorizeDeletion(message, sender) {
 	const row = job?.row;
 	if (!row || sender.frameId !== 0 || job.tabId !== sender.tab.id || job.id != message.id ||
 		job.committed || conversationKey(sender.url) != conversationKey(row.url) ||
-		new globalThis.URL(sender.url).origin != "https://chatgpt.com" || !await present(row)) {
+		new globalThis.URL(sender.url).origin != "https://chatgpt.com") {
+		return false;
+	}
+	return authorize(job, row);
+}
+
+async function authorize(job, row) {
+	if (!await present(row)) {
 		return false;
 	}
 	return job.change(job.scope, async rows => {
 		const item = rows.find(item => item.url == row.url && item.deleting == job.id);
-		if (!item || item.copy.stamp != row.copy.stamp || !await enabled() || job.cancel || job.pause || job.committed) {
+		if (!item || item.uncertain || item.copy.stamp != row.copy.stamp || item.copy.id != row.copy.id ||
+			item.copy.startTime != row.copy.startTime || item.copy.bytes != row.copy.bytes || !await enabled() || job.cancel || job.pause || job.committed) {
 			return false;
 		}
 		item.uncertain = job.committed = true;
@@ -118,6 +128,16 @@ export async function authorizeDeletion(message, sender) {
 async function inspect(job, row) {
 	if (!await present(row)) {
 		return { error: "The browser cannot verify the saved file. Check your downloads." };
+	}
+	// Only the temporary tab reliably uses the private window's cookie store.
+	if (!job.scope && !job.tab.cookieStoreId?.startsWith("firefox-container-")) {
+		const result = await deleteById(row, () => authorize(job, row));
+		if (result || job.committed) {
+			return result;
+		}
+	}
+	if (job.cancel || job.pause || !await enabled()) {
+		return;
 	}
 	const tab = await browser.tabs.create({ windowId: job.tab.windowId, active: true, url: row.url });
 	job.tabId = tab.id;

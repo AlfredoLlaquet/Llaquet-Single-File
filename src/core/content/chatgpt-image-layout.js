@@ -95,7 +95,13 @@ function measureLayers(frame, picture, photo, win) {
 export function prepareImageFrames({ turn, win, omitted, layoutStyles }) {
 	const checked = new Set();
 	for (const image of turn.querySelectorAll("img")) {
-		const picture = image.parentElement.matches("picture") ? image.parentElement : image;
+		// ChatGPT puts Edit and Share beside the button containing the image.
+		// Its parent is the positioning frame for the gradient and both controls.
+		const preview = image.closest("button[data-testid='generated-image-preview']");
+		const tile = preview?.parentElement;
+		const generated = tile?.matches("[data-image-preview-tile],[data-web-image-tile]") &&
+			preview.querySelectorAll("img").length == 1;
+		const picture = generated ? preview : image.parentElement.matches("picture") ? image.parentElement : image;
 		const frame = picture.parentElement;
 		if (!frame?.matches(FRAME) || frame == turn || checked.has(frame) || omitted.has(image) || isReferenceIcon(image)) {
 			continue;
@@ -129,10 +135,23 @@ export function prepareImageFrames({ turn, win, omitted, layoutStyles }) {
 			layoutStyles.set(frame, { position: "relative" });
 		}
 		layoutStyles.set(image, { ...FIT, display: "block", ...(picture == image ? cell : {}) });
+		if (generated && isolated) {
+			layoutStyles.set(picture, { ...FIT, display: "block", width: "100%", position: "relative", inset: "auto" });
+			layoutStyles.set(frame, { ...layoutStyles.get(frame), "flex-shrink": "1" });
+			layoutStyles.set(image, { ...layoutStyles.get(image), width: "100%" });
+		}
 		const box = isolated || caption ? photo : bounds;
 		for (const { child, rect } of layers) {
 			if (!visibleContent(child, win)) {
 				omitted.add(child);
+			} else if (generated && isolated && Math.abs(rect.width - box.width) <= 2 && Math.abs(rect.bottom - box.bottom) <= 2) {
+				layoutStyles.set(child, { ...FIT, [ON_PHOTO]: true, position: "absolute", inset: "auto 0 0", margin: "0",
+					width: "auto", height: rect.height + "px", "min-height": "0", "max-height": "100%", overflow: "hidden" });
+				for (const bar of child.children) {
+					if (coversPhoto(bar.getBoundingClientRect(), rect)) {
+						layoutStyles.set(bar, { height: "100%", "box-sizing": "border-box" });
+					}
+				}
 			} else if (coversPhoto(rect, box) || coversPhoto(rect, bounds)) {
 				layoutStyles.set(child, { ...FIT, ...cell, [ON_PHOTO]: true, position: "absolute", inset: "0", width: "auto" });
 				for (const button of child.querySelectorAll("button,[role='button']")) {

@@ -10,6 +10,23 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.9, December 23, 2026
+
+Alfredo reported a Chromium tab crash between saves, a detached gradient under generated pictures and a deletion failure. The supplied archive matched the size and checksum of all four parts together. The overlay sat beside a preview button rather than beside the image itself. The crash code does not establish a memory shortage. Preserve the controls, original bytes and independent offline image sources. Keep personal samples out of the repository.
+
+| Files | What they do |
+| --- | --- |
+| `src/core/content/chatgpt-image-layout.js`, `test/batch-save.py` | Measure the preview button’s outer frame and anchor the gradient, Edit and Share inside it. Check the reopened gallery. |
+| `src/core/content/chatgpt-attachments.js`, `chatgpt-archive.js` | Limit concurrent large decodes, encode blocks, share byte-identical image data in memory and release the assembly table after verification. |
+| `src/core/bg/business.js`, `chatgpt-tasks.js`, `batch-urls.js`, `src/ui/bg/batch-controls.js` | Wait for the previous temporary tab and three more seconds in Chrome. Check a disconnected save before opening one replacement tab with its own attempt identifier. Keep cancellation, pause and ordinary page work independent. |
+| `src/core/content/chatgpt-conversation.js`, `src/core/common/download.js`, `chrome/src/core/bg/downloads.js` | Wait for two seconds of stable message identity on Chrome, transfer smaller fallback blocks and avoid a second large Blob when the browser can read the original. |
+| `src/core/bg/chatgpt-request.js`, `batch-deletion.js`, `src/core/content/chatgpt-deletion.js` | Verify direct deletion by chat identifier, or locate the current chat title or its exact sidebar row before using the menus. Never select by title. |
+| `test/chatgpt-recovery.test.js`, `test/chat-deletion.py` | Check interruptions, exact image comparisons, refusal cases, a local project chat request, two menu layouts and file retention. |
+
+On December 23 the public ChatGPT web client module `412512.2fd86e7553.js` used DELETE on `/backend-api/conversation/id/{conversation_id}`. Only the separate file option supplied `delete_generated_artifacts` and `delete_uploaded_artifacts`. Omit both. Do not copy the older third-party PATCH recipe. Keep the session in the background only. Compare the downloaded record and last message before authorizing a request. Persist uncertainty before submission. Never issue another deletion if the server response is inconclusive.
+
+The sources and Firefox bundles are ready for release checks. ESLint passed. Run the manual Firefox and Chrome release workflow on the candidate branch, record its link here, inspect the browser results and compare all nine downloads with the build checksums before promotion. No deletion against a real account is part of the tests.
+
 ## Version 1.48.0.8, December 23, 2026
 
 A Chromium batch finished with an image warning but wrote only 730 bytes of metadata. The same chat crashed a tab during a manual save. The exact cause is unknown. A single string containing all the embedded pictures can exceed a browser limit. A completed download alone cannot establish that the messages survived.

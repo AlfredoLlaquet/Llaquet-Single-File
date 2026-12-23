@@ -157,6 +157,7 @@ export function recoverBatch(tasks) {
 			if (row.saving && active.get(row.url) != row.saving) {
 				delete row.saving;
 				delete row.active;
+				delete row.retrying;
 				row.status = row.run ? "canceled" : "batchRetry";
 				row.reason = "The browser interrupted this save.";
 			}
@@ -170,11 +171,12 @@ export function recoverBatch(tasks) {
 	})));
 }
 
-export function startBatchUrl({ batch, originalUrl }) {
+export function startBatchUrl({ batch, originalUrl }, retrying) {
 	return change(batch.privateWindow, rows => {
 		const row = rows.find(item => item.url == originalUrl && item.saving == batch.id);
 		if (row) {
 			row.active = true;
+			row.retrying = !!retrying;
 		}
 	});
 }
@@ -191,6 +193,7 @@ export function finishBatchUrl({ batch, originalUrl }, success, tab, reason, res
 		}
 		delete row.saving;
 		delete row.active;
+		delete row.retrying;
 		row.title ||= tabTitle(tab, originalUrl);
 		if (!row.title) {
 			delete row.title;

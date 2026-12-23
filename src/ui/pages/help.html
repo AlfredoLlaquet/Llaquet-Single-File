@@ -88,7 +88,7 @@
 						Your original tabs stay open. Saved rows stay in the list until you remove them.
 						<strong>Remove saved</strong> clears completed rows that match your filter. It leaves the downloaded files alone.</li>
 					<li>Use <strong>Pause</strong>, <strong>Resume</strong> and <strong>Cancel batch</strong> in either
-						<strong>Batch save URLs</strong> or <strong>Pending saves</strong>. A ChatGPT error pauses the batch
+						<strong>Batch save URLs</strong> or <strong>Pending saves</strong>. If a Chrome tab stops responding, the extension checks the download and can retry once in a fresh tab. An unresolved ChatGPT error pauses the batch
 						and leaves the failed tab open. Choose <strong>Retry</strong> to try that chat again or <strong>Resume</strong>
 						to move on. Warnings never pause the batch.</li>
 					<li>If a save fails after collection, look for <strong>Save recovery copy</strong> in the conversation tab.
@@ -97,7 +97,8 @@
 						under <strong>Misc.</strong> Only verified HTML downloads qualify. For a copy saved before version 1.48.0.8,
 						remove its row, add the address again and save a new copy. Check the downloaded files first. Each copy includes only the branch you saved.
 						Choose <strong>Delete from ChatGPT</strong> beside one chat or <strong>Delete Saved ChatGPT Chats</strong>
-						for the filtered list. Review the titles and addresses before confirming. You cannot restore a deleted chat.</li>
+						for the filtered list. Review the titles and addresses before confirming. The extension checks each chat directly with ChatGPT when possible. Keep any temporary chat tab visible.
+						You cannot restore a deleted chat. If deletion is uncertain, check ChatGPT before proceeding.</li>
 					<li>Sign in before saving ChatGPT conversations from the list. The extension waits for each chat to load.
 						Save temporary chats directly from the toolbar. If the browser hides the chat, return to its tab
 						to continue. If you paused the save yourself, click <strong>Resume</strong>.</li>

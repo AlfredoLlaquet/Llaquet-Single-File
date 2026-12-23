@@ -26,7 +26,8 @@
 
 import { configureCapture, injectScript, isPDFDocument, prepareConversation, showDebugStartupError } from "./capture-scripts.js";
 import { canCaptureConversation } from "../content/chatgpt-page.js";
-import { needsConversationTab, nextSave } from "./chatgpt-tasks.js";
+import { isChrome } from "../content/chatgpt-browser.js";
+import { needsConversationTab, nextSave, interruptedSave } from "./chatgpt-tasks.js";
 import { openSelectedLinks, recoverBatch, finishBatchUrl, startBatchUrl, clearBatchPauses, batchHeld } from "./batch-urls.js";
 import * as config from "./config.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
@@ -528,7 +529,7 @@ function addTask(info) {
 					// Leave failed conversations open for inspection. All attempts finish
 					// here. Never close the original tab used to collect an address.
 					if (this.ownsBatchTab && !stop) {
-						browser.tabs.remove(this.tab.id).catch(() => {});
+						closeTemporaryTab(this);
 					}
 				}
 				if (!this.cancelled) {
@@ -568,10 +569,64 @@ async function initMaxParallelWorkers() {
 	maxParallelWorkers = processInForeground ? 1 : configData.maxParallelWorkers;
 }
 
+let closingChats = 0;
+async function closeTemporaryTab(task) {
+	const wait = task.conversation && isChrome;
+	if (wait) {
+		closingChats++;
+	}
+	const id = task.tab.id;
+	task.ownsBatchTab = false;
+	delete task.tab.id;
+	await browser.tabs.remove(id).catch(() => {});
+	if (wait) {
+		await new Promise(resolve => globalThis.setTimeout(resolve, 3000));
+		closingChats--;
+		runTasks();
+	}
+}
+
+function waiting(task) {
+	return (closingChats && task.conversation && task.options.batch) || batchHeld(task);
+}
+
+async function lostTab(task) {
+	if (!isChrome || !task.ownsBatchTab || !task.conversation || task.archive || task.cancelled ||
+		!task.options.backgroundSave || task.options.compressContent || task.options.sharePage ||
+		task.options.openEditor || task.options.saveToClipboard || ARCHIVE_SAVE_OPTION_NAMES.some(name =>
+		name.startsWith("save") && task.options[name])) {
+		return false;
+	}
+	const action = await interruptedSave(task, query => browser.downloads.search(query));
+	if (action == "finished" || task.cancelled || !tasks.includes(task)) {
+		return true;
+	}
+	if (action == "saved") {
+		task.completed = true;
+		task.done();
+	} else if (action == "retry") {
+		closeTemporaryTab(task);
+		task.id = globalThis.crypto.randomUUID();
+		task.retried = true;
+		task.status = TASK_PENDING_STATE;
+		for (const field of ["capture", "transfer", "downloadStarted", "downloadFailed", "interrupted", "waitingForVisibility", "saving", "cancel"]) {
+			delete task[field];
+		}
+		startBatchUrl(task.options, true).catch(() => {});
+		runTasks();
+	} else {
+		task.failureReason = action == "unknown" ?
+			"The tab stopped responding. Check your downloads before retrying. The extension could not verify the file." :
+			"The tab stopped responding again after the extension opened a fresh tab. The batch is paused.";
+		task.done();
+	}
+	return true;
+}
+
 function runTasks() {
 	if (!paused) {
 		let next;
-		while ((next = nextSave(tasks, maxParallelWorkers, batchHeld))) {
+		while ((next = nextSave(tasks, maxParallelWorkers, waiting))) {
 			runTask(next);
 		}
 	}
@@ -675,7 +730,7 @@ async function runTask(taskInfo) {
 	const taskId = taskInfo.id;
 	taskInfo.status = TASK_PROCESSING_STATE;
 	if (taskInfo.options.batch) {
-		startBatchUrl(taskInfo.options).catch(() => {});
+		startBatchUrl(taskInfo.options, taskInfo.retried).catch(() => {});
 	}
 	if (!taskInfo.tab.id) {
 		let scriptsInjected;
@@ -718,6 +773,9 @@ async function runTask(taskInfo) {
 		const response = await browser.tabs.sendMessage(taskInfo.tab.id, {
 			method: taskInfo.method, options: taskInfo.options, preparationId: taskInfo.preparationId
 		});
+		if (!response && await lostTab(taskInfo)) {
+			return;
+		}
 		if (taskInfo.options.batch) {
 			taskInfo.failureReason = response?.batchFailure;
 		}
@@ -736,6 +794,9 @@ async function runTask(taskInfo) {
 		}
 	} catch (error) {
 		dismissPreparation(taskInfo.tab.id, taskInfo.preparationId);
+		if ((isIgnoredError(error) || /message (port|channel) closed|frame was removed/i.test(error?.message)) && await lostTab(taskInfo)) {
+			return;
+		}
 		// the caller is waiting for a result, it must always be settled
 		if (taskInfo.reject) {
 			if (!taskInfo.cancelled) {

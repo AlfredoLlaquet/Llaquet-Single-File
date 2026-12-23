@@ -23,3 +23,25 @@ export function nextSave(tasks, limit, held = () => false) {
 		return tasks.find(task => task.status == "pending" && !held(task) && !(readingChat && task.conversation));
 	}
 }
+
+// A missing response does not tell us whether the browser finished writing.
+// A late reply from the old attempt must not complete the replacement.
+export async function interruptedSave(task, search) {
+	await task.transfer?.catch(() => {});
+	if (task.cancelled || task.completed) {
+		return "finished";
+	}
+	const download = task.download;
+	if (download && task.capture?.verifiedMessages > 0 && download.bytes > 0) {
+		const [item] = await search({ id: download.id }).catch(() => []);
+		if (!task.downloadFailed && item?.id == download.id && item.startTime === download.startTime &&
+			item.state == "complete" && item.exists && item.fileSize === download.bytes) {
+			return "saved";
+		}
+		return "unknown";
+	}
+	if (task.downloadStarted && !task.interrupted) {
+		return "unknown";
+	}
+	return task.retried ? "failed" : "retry";
+}

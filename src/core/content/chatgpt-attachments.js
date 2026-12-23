@@ -2,7 +2,7 @@
 // Llaquet Single File, 2026-12-15.
 /* global URL */
 
-import { storeImage } from "./chatgpt-archive.js";
+import { shareImage, storeImage } from "./chatgpt-archive.js";
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { deletedImage, generatedImageStatus, REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
 import { collapseEmptyFrame, replaceWithNotice } from "./chatgpt-image-layout.js";
@@ -98,7 +98,7 @@ function findUploads(turn) {
 
 // A message picture and a tab icon both need bytes that Firefox can display offline.
 // The caller decides how long to wait, whether to retry and whether a failure affects the conversation.
-export async function readImageData(doc, url, label, { signal, cache, onStatus, onExcluded, maximumBytes = Infinity }) {
+export async function readImageData(doc, url, label, { signal, cache, onStatus, onExcluded, maximumBytes = Infinity, pool }) {
 	const win = doc.defaultView;
 	const response = await win.fetch(url, { signal, cache });
 	onStatus?.(response.status, response.ok && response.headers.get("Content-Type"));
@@ -132,19 +132,60 @@ export async function readImageData(doc, url, label, { signal, cache, onStatus, 
 	}
 	// Some signed file URLs return a login page or non-image bytes. Check the browser can
 	// actually display the result before substituting it for an available preview.
-	const probe = doc.createElement("img");
-	const objectURL = win.URL.createObjectURL(blob);
+	if (!pool || blob.size < 64 * 1024) {
+		return decode();
+	}
+	// Fetch while the link still works. Limit only the simultaneous large
+	// decodes and conversions, so a gallery cannot allocate fifty canvases.
+	if (pool.active >= 3) {
+		await new Promise(resolve => pool.waiters.push(resolve));
+	} else {
+		pool.active++;
+	}
 	try {
-		probe.src = objectURL;
-		await probe.decode();
 		signal?.throwIfAborted();
-		if (!/^image\//i.test(blob.type)) {
-			return mountedPixels(probe);
+		return await shareImage(pool.images, await decode());
+	} finally {
+		const next = pool.waiters.shift();
+		if (next) {
+			next();
+		} else {
+			pool.active--;
 		}
-		return await blobDataURL(blob, win);
-	} catch {
-		// An invalid picture is a completed failure. Another request for the same bytes will not help.
-	} finally { win.URL.revokeObjectURL(objectURL); }
+	}
+
+	async function decode() {
+		const probe = doc.createElement("img");
+		const objectURL = win.URL.createObjectURL(blob);
+		try {
+			probe.src = objectURL;
+			await probe.decode();
+			signal?.throwIfAborted();
+			if (!/^image\//i.test(blob.type)) {
+				return mountedPixels(probe);
+			}
+			if (pool && blob.size >= 64 * 1024 && /^image\/[a-z0-9.+-]+$/i.test(blob.type)) {
+				return await encodeImage(blob, win, signal);
+			}
+			return await blobDataURL(blob, win);
+		} catch {
+			// A failed decode is a completed failure.
+		} finally {
+			probe.removeAttribute("src");
+			win.URL.revokeObjectURL(objectURL);
+		}
+	}
+}
+
+// A multiple of three bytes keeps Base64 padding on the final block only.
+export async function encodeImage(blob, win, signal) {
+	const pieces = ["data:" + blob.type + ";base64,"], block = 384 * 1024;
+	for (let start = 0; start < blob.size; start += block) {
+		signal?.throwIfAborted();
+		const data = await blobDataURL(blob.slice(start, start + block), win);
+		pieces.push(new win.Blob([data.slice(data.indexOf(",") + 1)]));
+	}
+	return { bytes: new win.Blob(pieces), svg: blob.type == "image/svg+xml" };
 }
 
 function blobDataURL(blob, win) {
@@ -165,6 +206,7 @@ export function mountedPixels(source) {
 			canvas.getContext("2d").drawImage(source, 0, 0);
 			return canvas.toDataURL();
 		} catch { /* The browser may allow display while restricting access to the pixels. */ }
+		finally { canvas.width = canvas.height = 0; }
 	}
 }
 
@@ -226,6 +268,7 @@ function startRead(url, label, source, item, state) {
 			try {
 				const data = await readImageData(doc, url, label, {
 					signal: item.signal, cache, maximumBytes: imageByteLimit,
+					pool: state.separate && (state.pool ||= { active: 0, waiters: [], images: new Map() }),
 					onExcluded() { read.excluded = true; },
 					onStatus(status, type) {
 						read.httpStatus = status;

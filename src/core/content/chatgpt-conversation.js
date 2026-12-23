@@ -27,7 +27,7 @@ const HISTORY_RETRY_LIMIT = 5;
 const HISTORY_RETRY_DELAY = 4000;
 const READY_WAIT = 15000;
 const BATCH_START_WAIT = 45000;
-const BATCH_STABLE_TIME = 600;
+const BATCH_STABLE_TIME = browserName == "Chrome" ? 2000 : 600;
 const REPEATED_EMPTY_WAIT = 4500;
 // Allow newly mounted text a short time to settle. Pictures elsewhere in
 // the conversation and empty margins never extend this interval.
