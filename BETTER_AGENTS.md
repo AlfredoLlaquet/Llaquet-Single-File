@@ -22,7 +22,15 @@ The side panel adds the active ChatGPT project. The browser’s context menu add
 | `src/core/bg/chatgpt-request.js`, `batch-urls.js` | Request each page with the signed-in session. Merge titles and addresses by conversation ID while preserving saved rows. Stop on repeated cursors, retain partial results and allow another import. |
 | `test/batch-urls.test.js`, `test/chat-deletion.py` | Check pagination, aliases, interrupted imports and both ways to choose a project against invented data. |
 
-**Release verification in progress.** The 31 focused Node.js checks passed locally. Run the manual release workflow on the candidate branch with the deletion option for the shared project and deletion checks. Verify the browser results, package checksums and download commit before promotion. The project endpoint has not been tested with a live account.
+**Verification.** All 209 local Node.js checks passed after rebuilding the Chrome package. [Release run 27](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51416511084) passed on [revision 9ba7e75](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/9ba7e75077b36cd4cabc14acaeca58a1255d2811). The source ZIP reproduced both browser packages. Firefox 162.0.2 and Chrome 159.0.8154.58 each read two pages from a simulated project through the side panel without opening or saving a chat. Firefox selected the menu command on a collapsed second project and skipped the duplicate conversation. Chrome verified which project the nested label identified without activating the menu command. Both browsers passed the separate save and deletion checks. The tests used a local HTTPS server and no live account.
+
+All nine paths in the [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/2228afebbc08635f280f6ca6a598eba399bd3a82) matched the release checksums. The versioned downloads contain the project commands and the new README section.
+
+| Package | SHA-256 |
+| --- | --- |
+| firefox | `32cacc62ca84306b8b5d5880df5ad59a6b04c0285269c23fdba48b233dd59c44` |
+| chrome | `1b9b9be813f0b8c7711a36e64f3111684621b1560d5387d2391923bad63c17b8` |
+| source | `29ca6f0bd480b8f055430a2d5960519f08872aa53892eeedf7ce861f98eb4d20` |
 
 ## Version 1.48.0.11, December 23, 2026
 
