@@ -23,6 +23,7 @@
 
 /* global browser, TextEncoder */
 
+import { htmlChunks } from "../common/html-transfer.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
 
 const OFFSCREEN_DOCUMENT_URL = "/src/ui/pages/offscreen-document.html";
@@ -78,6 +79,25 @@ async function processPage(options) {
 async function revokeObjectURL(url) {
 	await createOffscreenDocument();
 	return browser.runtime.sendMessage({ method: "revokeObjectURL", url });
+}
+
+export async function getHTMLURL(blob) {
+	await createOffscreenDocument();
+	const requestId = globalThis.crypto.randomUUID();
+	try {
+		for await (const { content, finished } of htmlChunks(blob, MAX_CONTENT_SIZE)) {
+			const result = await browser.runtime.sendMessage({
+				method: "htmlPart", requestId, data: content, finished, mimeType: blob.type, expectedBytes: blob.size
+			});
+			if (finished && typeof result == "string") {
+				return result;
+			}
+		}
+		throw new Error("Chrome could not assemble the HTML file.");
+	} catch (error) {
+		await browser.runtime.sendMessage({ method: "htmlPart", requestId, discard: true }).catch(() => {});
+		throw error;
+	}
 }
 
 async function getBlobURL(data, mimeType) {

@@ -10,6 +10,24 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.8, December 23, 2026
+
+A Chromium batch finished with an image warning but wrote only 730 bytes of metadata. The same chat crashed a tab during a manual save. The exact cause is unknown. A single string containing all the embedded pictures can exceed a browser limit. A completed download alone cannot establish that the messages survived.
+
+Keep large images separate from the layout during ordinary HTML saves. Validate the ordered articles after SingleFile finishes and before granting a verified message count. Preserve the count and the byte length with the download record, including for successful saves with warnings. Never infer either value for an old row. When the saved document lacks collected messages, fail the save, pause the affected batch and keep the tab open. In a surviving tab, offer a simple recovery copy. Keep recovery data out of extension storage and never treat a recovery copy as a verified download.
+
+Alfredo requested the full BSD first banner above the title, two levels of navigation, the capture illustration after the opening paragraph and centered illustrations with a gray border. Keep the menu at 550 pixels. The three SVG frames embed the original WebP data. Each illustration links to its original.
+
+| File | Purpose |
+| --- | --- |
+| `src/core/content/chatgpt-archive.js` | Keeps picture data and long text blocks separate, verifies the processed messages, assembles one HTML file and retains a temporary recovery copy. |
+| `src/core/common/html-transfer.js` | Decodes bounded UTF-8 fragments across character boundaries and checks the byte count at each handoff. |
+| `test/chatgpt-archive.test.js` | Checks rejected documents, recovery, Unicode and an assembly larger than a single V8 string. |
+| `bsd-first.svg` | Original public domain badge from [BSD first](https://github.com/AlfredoLlaquet/bsd-first). Include it in all three packages. |
+| `screenshots/Llaquet-SingleFile-Capturing.svg`, `screenshots/Llaquet-SingleFile-AddCurrentToBatch.svg`, `screenshots/Llaquet-SingleFile-BatchSave.svg` | Frame the progress panel, context menu and batch list for GitHub. |
+
+On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering the collector, archive, Chrome transfer and batch controls. The large assembly used 513 references to a one-megabyte synthetic payload. The separate browser test in `test/batch-save.py` compares twelve distinct embedded images byte for byte and opens the file offline. The release workflow must pass in both browsers before publication. Review the browser jobs, verify all nine download paths and record the results here.
+
 ## Version 1.48.0.7, December 23, 2026
 
 Alfredo asked to retain successful batch rows, show progress accurately and share controls with Pending saves. Pause only the affected batch on a chat error and leave its tab open. Resume skips the failed chat. Retry puts it first. Both types of successful save qualify equally for removal and optional deletion. Previous notes about automatically removing successes or closing failed chats describe earlier versions.

@@ -2,6 +2,7 @@
 // Llaquet Single File, 2026-12-15.
 /* global URL */
 
+import { storeImage } from "./chatgpt-archive.js";
 import { isReferenceIcon } from "./chatgpt-controls.js";
 import { deletedImage, generatedImageStatus, REPLY_IMAGE_COMPONENT } from "./chatgpt-generated-images.js";
 import { collapseEmptyFrame, replaceWithNotice } from "./chatgpt-image-layout.js";
@@ -205,7 +206,7 @@ function startRead(url, label, source, item, state) {
 		return read;
 	}
 	if (url.startsWith("data:image/") && imageByteLimit == Infinity && source.currentSrc == url && source.naturalWidth) {
-		read.data = url;
+		read.data = state.separate ? storeImage(url) : url;
 		return read;
 	}
 	read.pending = true;
@@ -232,8 +233,8 @@ function startRead(url, label, source, item, state) {
 					}
 				});
 				if (data && !item.stopped) {
-					read.data = data;
-					attachmentData.set(url, data);
+					read.data = state.separate ? storeImage(data) : data;
+					attachmentData.set(url, read.data);
 				}
 				return;
 			} catch (error) {
@@ -403,7 +404,7 @@ export function copyUserAttachments(turn, context, previous) {
 
 function outcome(slot) {
 	const displayed = slot.reads.find(read => read.data || read.pending) || slot.reads[0];
-	if (slot.large !== undefined && (slot.svg || displayed?.svg || displayed?.data?.startsWith("data:image/svg+xml"))) {
+	if (slot.large !== undefined && (slot.svg || displayed?.svg || displayed?.data?.svg || displayed?.data?.startsWith?.("data:image/svg+xml"))) {
 		slot.item.kind = slot.large ? "visualization" : "icon";
 	}
 	if (slot.item.skipped) {
@@ -506,7 +507,7 @@ function replacePicture(slot, result) {
 
 // Count the actual copies in the chosen messages, even after revisiting a
 // response or moving an attachment to the beginning of a prompt.
-export function finishImages(record, totals = {}) {
+export function finishImages(record, totals = {}, assign = (target, data) => target.src = data) {
 	const counts = { failed: 0, deleted: 0, skipped: 0 };
 	record.missingReplyPictures = record.missingAttachments = 0;
 	for (const slot of record.imageSlots || []) {
@@ -525,7 +526,7 @@ export function finishImages(record, totals = {}) {
 			}
 		}
 		if (result == "saved" || slot.remote) {
-			slot.target.src = slot.data || slot.remote;
+			assign(slot.target, slot.data || slot.remote);
 			slot.target.removeAttribute("data-chatgpt-image");
 			continue;
 		}

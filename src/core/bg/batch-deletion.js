@@ -7,7 +7,8 @@ const enabled = async () => (await browser.storage.local.get("chatDeletion")).ch
 
 export function eligible(row) {
 	return row.status == "saved" && !row.deleted && !row.deleting && !row.uncertain &&
-		!!row.copy?.stamp && !!row.copy.startTime && Number.isInteger(row.copy.id) &&
+		Number.isSafeInteger(row.copy?.verifiedMessages) && row.copy.verifiedMessages > 0 &&
+		Number.isSafeInteger(row.copy.bytes) && row.copy.bytes > 0 && !!row.copy.stamp && !!row.copy.startTime && Number.isInteger(row.copy.id) &&
 		conversationKey(row.url)?.startsWith("c/") && new globalThis.URL(row.url).origin == "https://chatgpt.com";
 }
 
@@ -27,7 +28,7 @@ function clear(row) {
 
 async function present(row) {
 	const [item] = await browser.downloads.search({ id: row.copy.id });
-	if (!item || item.startTime !== row.copy.startTime || item.state != "complete" || !item.exists) {
+	if (!item || item.startTime !== row.copy.startTime || item.state != "complete" || !item.exists || item.fileSize != row.copy.bytes) {
 		return false;
 	}
 	// A later save may have overwritten the same path.

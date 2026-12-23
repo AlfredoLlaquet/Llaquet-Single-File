@@ -35,6 +35,15 @@ if (existsSync(chrome)) {
 			await offscreen.revokeObjectURL(url);
 			assert.equal(resolveObjectURL(url), undefined);
 		});
+		await t.test("Chrome assembles a split HTML download without joining the text", async () => {
+			const content = new globalThis.Blob(["a".repeat(8 * 1024 * 1024 - 1), "𐀀é"], { type: "text/html" });
+			const url = await offscreen.getHTMLURL(content);
+			const file = resolveObjectURL(url);
+			assert.equal(file.size, content.size);
+			assert.equal(await file.slice(-6).text(), "𐀀é");
+			assert.equal(file.type, "text/html");
+			await offscreen.revokeObjectURL(url);
+		});
 		await t.test("binary data and empty text both produce usable URLs", async () => {
 			const bytes = [0, 1, 127, 128, 255];
 			const url = await offscreen.getBlobURL(bytes, "application/octet-stream");

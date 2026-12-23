@@ -18,7 +18,7 @@ npm ci --no-fund --no-audit
 node chrome/assemble.mjs
 node --test test/removed-destinations.test.js
 
-documentation=(screenshots LICENSE THIRD_PARTY_NOTICES.txt README.md README-BUILD.md privacy.md contributors.md AGENTS.md BETTER_AGENTS.md)
+documentation=(screenshots bsd-first.svg LICENSE THIRD_PARTY_NOTICES.txt README.md README-BUILD.md privacy.md contributors.md AGENTS.md BETTER_AGENTS.md)
 source_zip=singlefile-extension-source.zip
 firefox_zip=singlefile-extension-firefox.zip
 chrome_zip=singlefile-extension-chrome.zip

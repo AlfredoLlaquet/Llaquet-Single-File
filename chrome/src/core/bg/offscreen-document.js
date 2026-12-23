@@ -24,6 +24,7 @@
 /* global browser, Blob, URL, XMLHttpRequest, Image, document, TextDecoder */
 
 import "./../../../lib/chrome-browser-polyfill.js";
+import { checkTransfer } from "../common/html-transfer.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
 import * as archiveStore from "./archive-store.js";
 
@@ -34,7 +35,7 @@ const ARCHIVE_MIME_TYPE = "application/zip";
 const BOM = "\ufeff";
 
 const singlefile = globalThis.singlefile;
-const METHODS = ["processPage", "compressPage", "createPagesArchive", "getBlobURL", "revokeObjectURL", "getImageData", "saveToClipboard"];
+const METHODS = ["htmlPart", "processPage", "compressPage", "createPagesArchive", "getBlobURL", "revokeObjectURL", "getImageData", "saveToClipboard"];
 const parsers = new Map(), pendingData = new Map();
 
 browser.runtime.onMessage.addListener(message => {
@@ -47,7 +48,7 @@ browser.runtime.onMessage.addListener(message => {
 	}
 });
 
-async function onMessage({ method, truncated, finished, requestId, url, data, mimeType, options, width, height, tabId, pages }) {
+async function onMessage({ method, expectedBytes, discard, truncated, finished, requestId, url, data, mimeType, options, width, height, tabId, pages }) {
 	if (method == "processPage") {
 		if (options.visitDate) {
 			options.visitDate = new Date(options.visitDate);
@@ -111,6 +112,19 @@ async function onMessage({ method, truncated, finished, requestId, url, data, mi
 		} finally {
 			pages.filter(page => page.blobURL).forEach(page => URL.revokeObjectURL(page.blobURL));
 		}
+	}
+	if (method == "htmlPart") {
+		if (discard) {
+			pendingData.delete(requestId);
+			return {};
+		}
+		const parts = handleDataRequest({ requestId, truncated: true, finished, data: new Blob([data]) });
+		if (parts) {
+			const blob = new Blob(parts, { type: mimeType });
+			checkTransfer(blob, expectedBytes);
+			return URL.createObjectURL(blob);
+		}
+		return {};
 	}
 	if (method == "getBlobURL") {
 		const options = {};
@@ -205,7 +219,7 @@ function fetch(url, options = {}) {
 
 function handleDataRequest({ requestId, truncated, finished, data }) {
 	let dataArray;
-	const part = typeof data == "string" ? data : new Uint8Array(data);
+	const part = typeof data == "string" || data instanceof Blob ? data : new Uint8Array(data);
 	if (truncated) {
 		dataArray = pendingData.get(requestId);
 		if (!dataArray) {

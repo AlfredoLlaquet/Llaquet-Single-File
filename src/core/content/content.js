@@ -33,9 +33,10 @@ import * as yabson from "./../../lib/yabson/yabson.js";
 import { browserName, updatedResourcesForSave } from "./chatgpt-browser.js";
 import { collectChatGPTConversation, ConversationLoadError, isChatGPTConversation } from "./chatgpt-conversation.js";
 import { canCaptureConversation, conversationKey } from "./chatgpt-page.js";
+import { conversationArchive, separateImages } from "./chatgpt-archive.js";
 import { createConversationDebug } from "./chatgpt-debug.js";
 import { conversationFrameId } from "./chatgpt-visualizations.js";
-import { clearConversationSummary, showConversationDebugStop, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
+import { clearConversationSummary, showRecoveryCopy, showConversationDebugStop, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
 const singlefile = globalThis.singlefile;
 const bootstrap = globalThis.singlefileBootstrap;
@@ -223,6 +224,7 @@ async function savePage(message) {
 		browser.runtime.sendMessage({ method: "ping" }).then(() => { });
 	}, 15000);
 	const options = message.options;
+	const checkpoint = {};
 	let selectionFound, batchFailure, taskEnded = true;
 	if (options.selected || options.optionallySelected) {
 		selectionFound = await ui.markSelection(options.optionallySelected);
@@ -257,7 +259,7 @@ async function savePage(message) {
 				if (conversationDebug && options.debugFrameError) {
 					await conversationDebug.stop("starting-frames", browserName + " could not start the capture script in every frame.", { details: options.debugFrameError });
 				}
-				const pageData = await processPage(options);
+				const pageData = await processPage(options, checkpoint);
 				if (pageData) {
 					const savedPageURL = getSavedPageURL();
 					if (savedPageURL) {
@@ -277,11 +279,14 @@ async function savePage(message) {
 						console.error(error); // eslint-disable-line no-console
 						const errorMessage = error && (error.message || error.toString());
 						const errorDetails = getErrorDetails(error);
-						if (options.batch && error instanceof ConversationLoadError) {
+						if (options.batch && (checkpoint.output || error instanceof ConversationLoadError)) {
 							batchFailure = errorMessage;
 						}
 						browser.runtime.sendMessage({ method: "ui.processError", error: errorMessage, details: errorDetails });
 						onError(errorMessage, undefined, errorDetails);
+						if (checkpoint.output?.recovery && !options.silent) {
+							showRecoveryCopy(checkpoint.output.recovery);
+						}
 					}
 				}
 			} finally {
@@ -406,10 +411,10 @@ async function capturePage(message) {
 	}
 }
 
-async function processPage(options) {
+async function processPage(options, checkpoint) {
 	try {
 		clearConversationSummary();
-		return await getPage(options);
+		return await getPage(options, checkpoint);
 	} finally {
 		if (options.selected || options.optionallySelected) {
 			ui.unmarkSelection();
@@ -417,7 +422,7 @@ async function processPage(options) {
 	}
 }
 
-async function getPage(options) {
+async function getPage(options, checkpoint) {
 	const frames = singlefile.processors.frameTree;
 	const captureConversation = canCaptureConversation(options, location.href) && isChatGPTConversation(location.href, document);
 	const requestedChat = options.batch && canCaptureConversation(options, options.originalUrl) && conversationKey(options.originalUrl);
@@ -506,9 +511,15 @@ async function getPage(options) {
 		}
 		ui.onInsertEmbeddedImage(options);
 	}
+	let output, collected;
 	if (captureConversation) {
 		if (!processor.cancelled) {
-			await prepareChatGPTConversation(options);
+			const separate = !!checkpoint && separateImages(options);
+			output = conversationArchive(separate);
+			if (checkpoint) {
+				checkpoint.output = output;
+			}
+			collected = await prepareChatGPTConversation(options, output, separate);
 		}
 	} else {
 		await prepareLivePage(options, frames);
@@ -536,6 +547,12 @@ async function getPage(options) {
 			options.infobarContent = await ui.promptInfobarContent(options.infobarContent) || "";
 		}
 		page = await processor.getPageData();
+		if (output) {
+			const verifiedMessages = output.verify(page);
+			if (options.batch) {
+				await sendMessage({ method: "downloads.batchCapture", taskId: options.taskId, ...collected, verifiedMessages });
+			}
+		}
 		ui.onEndPage();
 		if (options.displayStats) {
 			console.log("SingleFile stats"); // eslint-disable-line no-console
@@ -548,7 +565,7 @@ async function getPage(options) {
 	return page;
 }
 
-async function prepareChatGPTConversation(options) {
+async function prepareChatGPTConversation(options, output, separate) {
 	conversationController ||= new globalThis.AbortController();
 	const { signal } = conversationController;
 	try {
@@ -562,7 +579,7 @@ async function prepareChatGPTConversation(options) {
 			onVisibilityPause(hidden) {
 				browser.runtime.sendMessage({ method: "downloads.chatVisibility", taskId: options.taskId, hidden }).catch(() => {});
 			},
-			citationIcons: { imageByteLimit, linkBlockedImages: options.blockImages && options.linkBlockedImages },
+			output, citationIcons: { separate, imageByteLimit, linkBlockedImages: options.blockImages && options.linkBlockedImages },
 			tabIconByteLimit: options.saveFavicon ? imageByteLimit : 0,
 			async captureSurface(node, waitForOpacity) {
 				if (node.localName == "iframe") {
@@ -590,9 +607,6 @@ async function prepareChatGPTConversation(options) {
 			onVisualProgress: conversationProgress?.onVisualProgress,
 			waitIfPaused: conversationProgress?.waitIfPaused
 		});
-		if (options.batch) {
-			await browser.runtime.sendMessage({ method: "downloads.batchCapture", taskId: options.taskId, warnings, stamp });
-		}
 		options.content = content;
 		options.url = url;
 		// With no usable icon, only this conversation save should skip the default site-icon request.
@@ -600,6 +614,7 @@ async function prepareChatGPTConversation(options) {
 		options.worklets = [];
 		ui.onCollectConversation(turnCount, options, true);
 		conversationProgress?.finishCollection(turnCount, warnings, visualizationCounts);
+		return { warnings, stamp };
 	} finally {
 		if (!conversationDebug) {
 			conversationController = undefined;

@@ -215,11 +215,14 @@ test("Only the active URL says Saving. Retry goes first. A warning does not stop
 	assert.ok(!batchHeld({ options }));
 	const retry = { ...submissions[1].options, originalUrl: chat };
 	await finishBatchUrl(retry, true, {}, undefined, {
-		capture: { warnings: ["Two icons could not be saved."], stamp: "message/123" }, download: { id: 8, startTime: "today" }
+		capture: { warnings: ["Two icons could not be saved."], stamp: "message/123", verifiedMessages: 12 }, download: { bytes: 19042, id: 8, startTime: "today" }
 	});
 	const [saved, waiting] = (await send("get")).rows;
 	const { eligible } = await import("../src/core/bg/batch-deletion.js");
 	assert.ok(eligible(saved));
+	assert.ok(!eligible({ ...saved, copy: { ...saved.copy, verifiedMessages: undefined } }));
+	assert.ok(!eligible({ ...saved, copy: { ...saved.copy, verifiedMessages: 0 } }));
+	assert.ok(!eligible({ ...saved, copy: { ...saved.copy, bytes: undefined } }));
 	assert.ok(!eligible(waiting));
 	assert.ok(!eligible({ ...saved, url: "https://chatgpt.com/share/abc" }));
 	assert.ok(!eligible({ ...saved, uncertain: true }));

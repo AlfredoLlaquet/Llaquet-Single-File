@@ -26,6 +26,7 @@
 import * as yabson from "./../../lib/yabson/yabson.js";
 import * as ui from "./../../ui/content/content-ui.js";
 import { getSharePageBar, setLabels } from "./../../ui/common/common-content-ui.js";
+import { htmlChunks } from "./html-transfer.js";
 import { isChrome } from "../content/chatgpt-browser.js";
 
 const singlefile = globalThis.singlefile;
@@ -86,7 +87,14 @@ async function sendBlob(message, blob) {
 }
 
 async function savePage(pageData, options, onTransferFailure) {
-	if (options.includeBOM && typeof pageData.content == "string") {
+	if (pageData.content instanceof Blob) {
+		if (options.includeBOM) {
+			pageData.content = new Blob(["\ufeff", pageData.content], { type: pageData.mimeType });
+		}
+		if (options.addProof) {
+			pageData.hash = await singlefile.helper.digest("SHA-256", await pageData.content.arrayBuffer());
+		}
+	} else if (options.includeBOM && typeof pageData.content == "string") {
 		pageData.content = "\ufeff" + pageData.content;
 		if (pageData.hash) {
 			pageData.hash = await singlefile.helper.digest("SHA-256", pageData.content);
@@ -220,19 +228,19 @@ async function savePage(pageData, options, onTransferFailure) {
 			if (filename) {
 				message.filename = pageData.filename = filename;
 				const blob = new Blob([pageData.content], { type: pageData.mimeType });
-				const result = await sendBlob(message, blob);
+				message.expectedBytes = blob.size;
+				let result = await sendBlob(message, blob);
 				if (result.error) {
 					await onTransferFailure?.();
-					for (let blockIndex = 0; blockIndex * MAX_CONTENT_SIZE < pageData.content.length; blockIndex++) {
-						message.truncated = pageData.content.length > MAX_CONTENT_SIZE;
-						if (message.truncated) {
-							message.finished = (blockIndex + 1) * MAX_CONTENT_SIZE >= pageData.content.length;
-							message.content = pageData.content.substring(blockIndex * MAX_CONTENT_SIZE, (blockIndex + 1) * MAX_CONTENT_SIZE);
-						} else {
-							message.content = pageData.content;
+					for await (const part of htmlChunks(blob, MAX_CONTENT_SIZE)) {
+						result = await browser.runtime.sendMessage({ ...message, ...part });
+						if (result?.error) {
+							throw new Error("The browser could not receive the complete HTML file.");
 						}
-						await browser.runtime.sendMessage(message);
 					}
+				}
+				if (result?.saveError) {
+					throw new Error(result.saveError);
 				}
 			} else {
 				browser.runtime.sendMessage({ method: "downloads.cancel" });

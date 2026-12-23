@@ -178,7 +178,7 @@ function mainQueryRegion(surface, win) {
 	}
 }
 
-export function newArchive(doc, first, { imageByteLimit = Infinity, linkBlockedImages = false } = {}) {
+export function newArchive(doc, first, { separate, imageByteLimit = Infinity, linkBlockedImages = false } = {}) {
 	const archive = doc.implementation.createHTMLDocument(doc.title || "ChatGPT conversation");
 	archive.documentElement.lang = doc.documentElement.lang || "en";
 	const base = archive.createElement("base");
@@ -191,7 +191,7 @@ export function newArchive(doc, first, { imageByteLimit = Infinity, linkBlockedI
 	const sheet = archive.createElement("style");
 	archive.head.prepend(charset, base, viewport);
 	archive.head.append(sheet);
-	const state = { doc, sheet, classes: new Map(), attachmentData: new Map(), ...stylesheetResources(doc),
+	const state = { doc, sheet, separate, classes: new Map(), attachmentData: new Map(), ...stylesheetResources(doc),
 		imageByteLimit, linkBlockedImages };
 	startIcons(doc, archive, imageByteLimit, linkBlockedImages);
 	ARCHIVES.set(archive, state);

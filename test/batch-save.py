@@ -3,6 +3,7 @@
 The browser maps chatgpt.com to the local test server in a temporary profile.
 No real conversations or accounts take part in the test.
 """
+import base64
 import runpy
 import sys
 import tempfile
@@ -202,6 +203,51 @@ def check_unsaved(driver, origin, before):
     print("PASS A redirect paused the batch and kept the failed chat open. Resume advanced to the next chat. Cancel kept both entries.", flush=True)
 
 
+# Large, independently identifiable images exercise a Chrome transfer over
+# the single-message limit without putting a large binary fixture in Git.
+def gallery(resources):
+    chat = ["<!doctype html><title>Gallery</title><main data-conversation-id='gallery'>"]
+    pictures = []
+    for index in range(12):
+        address = f"/drawing-{index}.svg"
+        picture = (f'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">'
+                   f'<metadata>{index}{"A" * 600000}</metadata><rect width="240" height="120"/></svg>').encode()
+        pictures.append(base64.b64encode(picture))
+        resources[address] = ("image/svg+xml", picture)
+        chat.append(f'<article data-testid="conversation-turn-{index}" data-turn="assistant">'
+                    f'<div data-message-author-role="assistant" data-message-id="gallery-{index}">'
+                    f'Picture {index}<img width="240" height="120" alt="View {index}" src="{address}"></div></article>')
+    resources["/c/gallery"] = ("text/html", ("".join(chat) + "</main>").encode())
+    return pictures
+
+
+def check_gallery(driver, origin, downloads, pictures):
+    existing = set(downloads.glob("*.html"))
+    original = driver.current_window_handle
+    driver.execute_script("""
+        document.getElementById("addUrlInput").value = arguments[0];
+        document.getElementById("addUrlForm").onsubmit();
+    """, origin + "/c/gallery")
+    wait = WebDriverWait(driver, 120)
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('.result-url-title')"))
+    driver.execute_script("document.querySelector('#saveUrlsButton').click()")
+    wait.until(lambda d: len(set(downloads.glob("*.html")) - existing) == 1 or len(d.window_handles) > 1)
+    driver.switch_to.window(original)
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('.result-status.saved, .result-status.failed')"))
+    row = driver.execute_script("return (globalThis.browser || chrome).storage.local.get('batchUrls').then(s=>s.batchUrls[0])")
+    assert row["status"] == "saved", row
+    path, = set(downloads.glob("*.html")) - existing
+    content = path.read_bytes()
+    assert len(content) > 8 * 1024 * 1024
+    for index, picture in enumerate(pictures):
+        assert content.count(picture) == 1, index
+    assert row["copy"]["verifiedMessages"] == len(pictures) and row["copy"]["bytes"] == len(content), row
+    driver.execute_script("document.querySelector('#listActions button').click()")
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
+    print("PASS All twelve pictures match the original bytes in one verified HTML download.", flush=True)
+    return path
+
+
 def main():
     package = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory() as work:
@@ -214,6 +260,7 @@ def main():
             "/c/wrong-chat": (mime, b"<title>Wrong conversation</title><script>history.replaceState(null,'','/c/other')</script>"),
             "/c/cancel": (mime, b"<title>Loading</title><main>Loading conversation</main>"),
         }
+        pictures = gallery(resources)
         with common["start_server"](root, resources=resources) as server, common["start_browser"](downloads) as driver:
             extension = common["install_extension"](driver, package).id
             print(driver.name, driver.capabilities["browserVersion"], package.name, flush=True)
@@ -241,8 +288,9 @@ def main():
             wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
             wait.until(lambda d: set(d.window_handles) == before)
             print("PASS All three temporary tabs closed and an existing tab at the same address stayed open.", flush=True)
+            gallery_path = check_gallery(driver, origin, downloads, pictures)
             check_unsaved(driver, origin, before)
-            assert len(list(downloads.glob("*.html"))) == 3
+            assert len(list(downloads.glob("*.html"))) == 4
             assert driver.execute_script("""
                 return (globalThis.browser || chrome).runtime.sendMessage({method: "config.get"}).then(c => c.processInForeground);
             """) is False
@@ -250,6 +298,13 @@ def main():
             saved = 0
             for path in downloads.glob("*.html"):
                 driver.get(path.as_uri())
+                if path == gallery_path:
+                    assert driver.execute_script("""
+                        const rows = [...document.querySelectorAll("body > article")];
+                        return rows.length == 12 && rows.every((row, i) => row.innerText.includes("Picture " + i)
+                            && row.querySelector("img")?.naturalWidth == 240);
+                    """)
+                    continue
                 if "First ordinary paragraph" in driver.execute_script("return document.body.innerText"):
                     continue
                 common["verify_archive"](driver, path, origin, 24, "window", [])

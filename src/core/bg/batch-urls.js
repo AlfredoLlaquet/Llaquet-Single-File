@@ -195,11 +195,12 @@ export function finishBatchUrl({ batch, originalUrl }, success, tab, reason, res
 		if (!row.title) {
 			delete row.title;
 		}
+		delete row.copy;
 		if (success) {
 			row.status = batch.archive ? "archived" : "saved";
 			row.warnings = result.capture?.warnings || [];
 			if (!batch.archive && result.download && result.capture?.stamp) {
-				row.copy = { ...result.download, stamp: result.capture.stamp };
+				row.copy = { ...result.download, stamp: result.capture.stamp, verifiedMessages: result.capture.verifiedMessages };
 			}
 		} else {
 			row.status = result.cancelled ? "canceled" : "batchRetry";

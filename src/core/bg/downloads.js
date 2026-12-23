@@ -35,6 +35,7 @@ import { WebDAV } from "./../../lib/webdav/webdav.js";
 import { GitHub } from "./../../lib/github/github.js";
 import { S3 } from "./../../lib/s3/s3.js";
 import { MCP } from "./../../lib/mcp/mcp.js";
+import { checkTransfer } from "../common/html-transfer.js";
 import { download } from "./download-util.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
 import { RestFormApi } from "../../lib/../lib/rest-form-api/index.js";
@@ -53,6 +54,7 @@ const ARCHIVE_MIME_TYPE = "application/zip";
 const ARCHIVE_FAILURE_COUNT_MESSAGE = " tab(s) could not be saved in the archive: ";
 const ARCHIVE_FAILURE_SEPARATOR = ", ";
 browser.tabs.onRemoved.addListener(tabId => {
+	partialContents.delete(tabId);
 	const blobURL = viewerBlobURLs.get(tabId);
 	if (blobURL) {
 		viewerBlobURLs.delete(tabId);
@@ -100,7 +102,7 @@ async function onMessage(message, sender) {
 	if (message.method.endsWith(".batchCapture")) {
 		const task = business.getTaskInfo(message.taskId);
 		if (task?.options.batch && task.conversation && task.tab.id == sender.tab?.id && !sender.frameId) {
-			task.capture = { stamp: message.stamp, warnings: message.warnings };
+			task.capture = { stamp: message.stamp, warnings: message.warnings, verifiedMessages: message.verifiedMessages };
 		}
 		return {};
 	}
@@ -142,6 +144,9 @@ async function onMessage(message, sender) {
 async function downloadTabPage(message, tab) {
 	const tabId = tab.id;
 	let contents;
+	if (message.blob || message.blobURL) {
+		partialContents.delete(tabId);
+	}
 	const messageBlob = message.blob instanceof Blob && message.blob.size ? message.blob : null;
 	if (messageBlob || message.blobURL) {
 		try {
@@ -154,7 +159,8 @@ async function downloadTabPage(message, tab) {
 				if (!messageBlob) {
 					message.url = message.blobURL;
 				}
-				await downloadContent(blob, tab, tab.incognito, message);
+				checkTransfer(blob, message.expectedBytes);
+				return await downloadContent(blob, tab, tab.incognito, message);
 			}
 			// eslint-disable-next-line no-unused-vars
 		} catch (error) {
@@ -181,7 +187,7 @@ async function downloadTabPage(message, tab) {
 				contents = [];
 				partialContents.set(tabId, contents);
 			}
-			contents.push(message.content);
+			contents.push(new Blob([message.content]));
 			if (message.finished) {
 				partialContents.delete(tabId);
 			}
@@ -189,7 +195,9 @@ async function downloadTabPage(message, tab) {
 			contents = [message.content];
 		}
 		if (!message.truncated || message.finished) {
-			await downloadContent(new Blob(contents, { type: message.mimeType }), tab, tab.incognito, message);
+			const blob = new Blob(contents, { type: message.mimeType });
+			checkTransfer(blob, message.expectedBytes);
+			return downloadContent(blob, tab, tab.incognito, message);
 		}
 	}
 	return {};
@@ -296,12 +304,14 @@ async function downloadContent(blob, tab, incognito, message) {
 		if (!error.message || error.message != "upload_cancelled") {
 			console.error(error); // eslint-disable-line no-console
 			ui.onError(tabId, error.message, error.link, error.stack);
+			return { saveError: error.message || "The browser could not save the file." };
 		}
 	} finally {
 		if (message.url) {
 			URL.revokeObjectURL(message.url);
 		}
 	}
+	return {};
 }
 
 async function downloadCompressedContent(message, tab) {
@@ -668,9 +678,12 @@ async function downloadPage(pageData, options) {
 	}
 	const downloadData = await download(downloadInfo, options);
 	if (downloadData.filename) {
+		if (pageData.expectedBytes && downloadData.fileSize >= 0 && downloadData.fileSize != pageData.expectedBytes) {
+			throw new Error("The downloaded file size does not match the complete HTML file. Check the download before trying again.");
+		}
 		const task = business.getTaskInfo(pageData.taskId);
 		if (task?.options.batch && downloadData.startTime) {
-			task.download = { id: downloadData.downloadId, startTime: downloadData.startTime };
+			task.download = { id: downloadData.downloadId, startTime: downloadData.startTime, bytes: pageData.expectedBytes };
 		}
 		let url = downloadData.filename;
 		if (!url.startsWith("file:")) {

@@ -1,6 +1,6 @@
 # Building Llaquet Single File
 
-Version 1.48.0.5, December 23, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
+Version 1.48.0.8, December 23, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
@@ -56,7 +56,7 @@ xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
 
 For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `batch`, `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `frames`, `delayed`, `controls`, `history` and `layout`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
 
-To check the batch list alone after building, run `bash test/check-firefox.sh batch` and `xvfb-run -a bash test/check-chrome.sh batch`. Both commands use the same local test pages. The test adds two tabs with the same title and checks that their addresses stay distinct. It replaces the loading screen of a project chat, switches tabs, checks the waiting conversation and reopens the downloads offline. It also checks that the extension closes its own tabs after success, a redirect to another chat or a cancellation.
+To check the batch list alone after building, run `bash test/check-firefox.sh batch` and `xvfb-run -a bash test/check-chrome.sh batch`. Both commands use the same local test pages. The test adds two tabs with the same title and checks that their addresses stay distinct. It replaces the loading screen of a project chat, switches tabs, checks the waiting conversation and reopens the downloads offline. The test also saves twelve pictures in one HTML file, compares each picture with the original and opens the file offline. A redirect pauses the batch and leaves the failed tab open. Successful saves and cancellations close the temporary tabs.
 
 ## Check the conversation column
 

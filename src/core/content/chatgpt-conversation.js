@@ -194,7 +194,7 @@ export async function collectChatGPTConversation(options = {}) {
 }
 
 async function readConversation(doc, visibility, { signal, onProgress, onVisualProgress, onPhase, onWarning, onWait,
-	waitIfPaused, pausedDuration, captureRegion, captureSurface, citationIcons, tabIconByteLimit = 0, debug, batchUrl }, deadline) {
+	waitIfPaused, pausedDuration, captureRegion, captureSurface, output, citationIcons, tabIconByteLimit = 0, debug, batchUrl }, deadline) {
 	const win = doc.defaultView, requestedChat = batchUrl && conversationKey(batchUrl);
 	let url = new URL(doc.location.href);
 	const wallTime = visibility.now;
@@ -996,7 +996,7 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 		const ordered = await orderedMessages(records, ordinals, warn, debug);
 		const totals = { icons: 0, captured: 0, detected: 0, images: 0, deleted: 0, skippedImages: 0, visualizations: 0, skippedVisualizations: 0, graphics: 0, skippedGraphics: 0 };
 		for (const record of ordered) {
-			const images = finishImages(record, totals);
+			const images = finishImages(record, totals, output.assign);
 			const drawings = visuals.finish(record);
 			totals.images += images.failed + (drawings.imageFailed || 0);
 			totals.deleted += images.deleted;
@@ -1033,7 +1033,7 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 		const hasTabIcon = !!tabIconReady?.ready;
 		panel.push(...mediaWarnings(totals, panel.length));
 		signal?.throwIfAborted();
-		return { content: "<!DOCTYPE html>\n" + archive.documentElement.outerHTML, url: url.href, turnCount: ordered.length,
+		return { content: output.prepare(archive, ordered.map(record => record.article)), url: url.href, turnCount: ordered.length,
 			stamp: messageStamp(ordered.at(-1)), warnings: panel, visualizationCounts: reportVisuals(totals), hasTabIcon };
 	} catch (error) {
 		await debug?.error(error, "Reading the conversation");

@@ -34,6 +34,7 @@ import { WebDAV } from "./../../lib/webdav/webdav.js";
 import { GitHub } from "./../../lib/github/github.js";
 import { S3 } from "./../../lib/s3/s3.js";
 import { MCP } from "./../../lib/mcp/mcp.js";
+import { checkTransfer } from "../common/html-transfer.js";
 import { download } from "./download-util.js";
 import * as yabson from "./../../lib/yabson/yabson.js";
 import { RestFormApi } from "../../lib/../lib/rest-form-api/index.js";
@@ -100,7 +101,7 @@ async function onMessage(message, sender) {
 	if (message.method.endsWith(".batchCapture")) {
 		const task = business.getTaskInfo(message.taskId);
 		if (task?.options.batch && task.conversation && task.tab.id == sender.tab?.id && !sender.frameId) {
-			task.capture = { stamp: message.stamp, warnings: message.warnings };
+			task.capture = { stamp: message.stamp, warnings: message.warnings, verifiedMessages: message.verifiedMessages };
 		}
 		return {};
 	}
@@ -154,7 +155,8 @@ async function downloadTabPage(message, tab) {
 				await downloadCompressedContent(message, tab);
 			} else {
 				const blob = await (await fetch(message.blobURL)).blob();
-				await downloadContent(blob, message, tab);
+				checkTransfer(blob, message.expectedBytes);
+				return await downloadContent(blob, message, tab);
 			}
 		} catch {
 			return { error: true };
@@ -180,7 +182,7 @@ async function downloadTabPage(message, tab) {
 				contents = [];
 				partialContents.set(tabId, contents);
 			}
-			contents.push(message.content);
+			contents.push(new Blob([message.content]));
 			if (message.finished) {
 				partialContents.delete(tabId);
 			}
@@ -188,9 +190,10 @@ async function downloadTabPage(message, tab) {
 			contents = [message.content];
 		}
 		if (!message.truncated || message.finished) {
-			message.content = contents.join("");
-			message.url = await offscreen.getBlobURL(message.content, message.mimeType);
-			await downloadContent(new Blob([message.content], { type: message.mimeType }), message, tab);
+			const blob = new Blob(contents, { type: message.mimeType });
+			checkTransfer(blob, message.expectedBytes);
+			message.url = await offscreen.getHTMLURL(blob);
+			return downloadContent(blob, message, tab);
 		}
 	}
 	return {};
@@ -281,7 +284,7 @@ async function downloadContent(blob, message, tab) {
 			if (uploadedPageURL) {
 				await openTab(tab, uploadedPageURL);
 			} else {
-				const viewerBlobURL = await offscreen.getBlobURL(Array.from(new Uint8Array(await blob.arrayBuffer())), message.mimeType);
+				const viewerBlobURL = await offscreen.getHTMLURL(blob);
 				await openViewerTab(tab, viewerBlobURL);
 			}
 		}
@@ -293,6 +296,7 @@ async function downloadContent(blob, message, tab) {
 		if (!error.message || error.message != "upload_cancelled") {
 			console.error(error); // eslint-disable-line no-console
 			ui.onError(tabId, error.message, error.link, error.stack);
+			return { saveError: error.message || "The browser could not save the file." };
 		}
 	} finally {
 		// The sender revokes its own temporary URL. Only the fallback URL
@@ -306,6 +310,7 @@ async function downloadContent(blob, message, tab) {
 			}
 		}
 	}
+	return {};
 }
 
 async function downloadCompressedContent(message, tab) {
@@ -667,9 +672,12 @@ async function downloadPage(pageData, options) {
 	}
 	const downloadData = await download(downloadInfo, options);
 	if (downloadData.filename) {
+		if (pageData.expectedBytes && downloadData.fileSize >= 0 && downloadData.fileSize != pageData.expectedBytes) {
+			throw new Error("The downloaded file size does not match the complete HTML file. Check the download before trying again.");
+		}
 		const task = business.getTaskInfo(pageData.taskId);
 		if (task?.options.batch && downloadData.startTime) {
-			task.download = { id: downloadData.downloadId, startTime: downloadData.startTime };
+			task.download = { id: downloadData.downloadId, startTime: downloadData.startTime, bytes: pageData.expectedBytes };
 		}
 		let url = downloadData.filename;
 		if (!url.startsWith("file:")) {

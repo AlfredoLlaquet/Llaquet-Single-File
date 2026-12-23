@@ -80,6 +80,25 @@ function createPanel(tagName, mode = "open") {
 	return { host, panel };
 }
 
+// Keep the fallback in the failed tab. It never gives a batch permission to delete.
+export function showRecoveryCopy(copy) {
+	const { host, panel } = createPanel("singlefile-conversation-summary", "closed");
+	globalThis.singlefileBootstrap.conversationSummary = host;
+	panel.textContent = "The extension kept the collected text and available pictures in this tab. Save a simpler HTML copy before closing the tab or trying again.";
+	const save = document.createElement("button");
+	save.textContent = "Save recovery copy";
+	save.onclick = event => {
+		if (event.isTrusted) {
+			const link = document.createElement("a");
+			link.href = globalThis.URL.createObjectURL(copy());
+			link.download = "Recovered ChatGPT conversation.html";
+			link.click();
+			globalThis.setTimeout(() => globalThis.URL.revokeObjectURL(link.href), 60000);
+		}
+	};
+	panel.append(document.createElement("br"), save, makeButton("chatCaptureDismiss", clearConversationSummary));
+}
+
 function makeButton(labelKey, action) {
 	const button = document.createElement("button");
 	button.type = "button";
