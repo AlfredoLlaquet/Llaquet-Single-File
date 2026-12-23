@@ -28,6 +28,8 @@ Alfredo requested the full BSD first banner above the title, two levels of navig
 
 On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering the collector, archive, Chrome transfer and batch controls. The large assembly used 513 references to a one-megabyte synthetic payload. The separate browser test in `test/batch-save.py` compares twelve distinct embedded images byte for byte and opens the file offline. The release workflow must pass in both browsers before publication. Review the browser jobs, verify all nine download paths and record the results here.
 
+[Release check 15](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51262647787) caught an obsolete simulation in `test/download-proof-bom.test.js`. Its substitute for a Blob had neither a byte count nor a slice method. The revised test uses the real Blob implementation, checks the retry byte count and retains the original proof and debug assertions. All twelve tests in that group passed on the Debian QEMU desktop. Repeat the release workflow on the corrected commit.
+
 ## Version 1.48.0.7, December 23, 2026
 
 Alfredo asked to retain successful batch rows, show progress accurately and share controls with Pending saves. Pause only the affected batch on a chat error and leave its tab open. Resume skips the failed chat. Retry puts it first. Both types of successful save qualify equally for removal and optional deletion. Previous notes about automatically removing successes or closing failed chats describe earlier versions.

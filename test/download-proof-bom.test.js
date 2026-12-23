@@ -38,12 +38,11 @@ globalThis.browser = {
 };
 globalThis.document = { documentElement: {} };
 globalThis.getComputedStyle = () => [];
-globalThis.Blob = class {
-	constructor(parts) {
-		blobs.push(parts.join(""));
-	}
+// Keep real Blob sizes, slices and UTF-8 bytes when the transfer retries.
+URL.createObjectURL = blob => {
+	blobs.push(blob);
+	return "blob:test";
 };
-URL.createObjectURL = () => "blob:test";
 URL.revokeObjectURL = () => { };
 
 function sha256(text) {
@@ -64,7 +63,7 @@ async function checkBuild(t, name, root) {
 		sentMessages.length = 0;
 		blobs.length = 0;
 		await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html", hash: sha256(CONTENT) }, { backgroundSave: true, addProof: true, ...options }, onTransferFailure);
-		return { hash: sentMessages.find(message => message.method == "downloads.end").hash, content: blobs[0] };
+		return { hash: sentMessages.find(message => message.method == "downloads.end").hash, content: new globalThis.TextDecoder("utf-8", { ignoreBOM: true }).decode(await blobs[0].arrayBuffer()) };
 	}
 
 	await t.test("the proof of a page saved with a BOM is the hash of the file with its BOM", async () => {
@@ -101,6 +100,7 @@ async function checkBuild(t, name, root) {
 			assert.equal(first.blobURL, "blob:test");
 			assert.equal("blob" in first, name == "Firefox");
 			assert.equal(retry.content, CONTENT);
+			assert.equal(retry.expectedBytes, new globalThis.TextEncoder().encode(CONTENT).length);
 			assert.ok(!retry.blobURL && !retry.blob);
 			assert.equal(end.method, "downloads.end");
 			for (const message of [first, retry, end]) {
