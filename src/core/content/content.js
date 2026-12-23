@@ -557,7 +557,7 @@ async function prepareChatGPTConversation(options) {
 		}
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
-		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon } = await collectChatGPTConversation({
+		const { content, url, turnCount, warnings, visualizationCounts, hasTabIcon, stamp } = await collectChatGPTConversation({
 			doc: document, signal, debug: conversationDebug, batchUrl: options.batch && options.originalUrl,
 			onVisibilityPause(hidden) {
 				browser.runtime.sendMessage({ method: "downloads.chatVisibility", taskId: options.taskId, hidden }).catch(() => {});
@@ -590,6 +590,9 @@ async function prepareChatGPTConversation(options) {
 			onVisualProgress: conversationProgress?.onVisualProgress,
 			waitIfPaused: conversationProgress?.waitIfPaused
 		});
+		if (options.batch) {
+			await browser.runtime.sendMessage({ method: "downloads.batchCapture", taskId: options.taskId, warnings, stamp });
+		}
 		options.content = content;
 		options.url = url;
 		// With no usable icon, only this conversation save should skip the default site-icon request.

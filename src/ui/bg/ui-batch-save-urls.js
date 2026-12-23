@@ -22,6 +22,7 @@
  */
 
 /* global browser, window, document, location, localStorage */
+import { renderControls, listButtons, rowButtons, status, saved, available, removable } from "./batch-controls.js";
 
 document.documentElement.dir = browser.i18n.getMessage("@@bidi_dir");
 
@@ -31,6 +32,10 @@ const filterButton = document.getElementById("filterButton");
 const filterPanel = document.getElementById("filterPanel");
 const filterInput = document.getElementById("filterInput");
 const urlsTable = document.getElementById("urlsTable");
+
+const records = new Map();
+let enabled = false;
+document.getElementById("viewPending").onclick = () => window.open("pendings.html", "sf-pending");
 const removeAllButton = document.getElementById("removeAllButton");
 const addUrlForm = document.getElementById("addUrlForm");
 const addUrlInput = document.getElementById("addUrlInput");
@@ -83,7 +88,7 @@ addUrlForm.onsubmit = () => {
 	});
 	return false;
 };
-removeAllButton.onclick = () => send("remove", { urls: getReadyUrls() });
+removeAllButton.onclick = () => send("remove", { urls: getDisplayedUrls().filter(url => removable(records.get(url))) });
 addUrlsButton.onclick = displayAddUrlsPopup;
 if (location.hash == "#side-panel") {
 	document.documentElement.classList.add("side-panel");
@@ -112,7 +117,7 @@ let DEFAULT_PROFILE_NAME, DISABLED_PROFILE_NAME;
 const statuses = new Map();
 const titles = new Map();
 const profileNames = new Map();
-const saving = new Set();
+
 
 filterButton.onclick = () => {
 	filterPanel.hidden = !filterPanel.hidden;
@@ -150,25 +155,24 @@ function displayRows(rows) {
 			profileNames.delete(url);
 		}
 	}
-	saving.clear();
+	records.clear();
 	statuses.clear();
 	titles.clear();
 	for (const row of rows) {
 		if (row.title) {
 			titles.set(row.url, row.title);
 		}
-		if (row.saving) {
-			saving.add(row.url);
-			statuses.set(row.url, browser.i18n.getMessage("batchSaving"));
-		} else if (row.status) {
-			statuses.set(row.url, [browser.i18n.getMessage(row.status), row.reason].filter(Boolean).join(" "));
+		records.set(row.url, row);
+		const label = status(row, enabled);
+		if (label) {
+			statuses.set(row.url, label);
 		}
 	}
 	refresh(true);
 }
 
 function getReadyUrls() {
-	return getDisplayedUrls().filter(url => !saving.has(url));
+	return getDisplayedUrls().filter(url => available(records.get(url)));
 }
 
 async function send(action, data = {}) {
@@ -233,6 +237,10 @@ async function init() {
 	let area;
 	const changes = {};
 	browser.storage.onChanged.addListener((items, name) => {
+		if (name == "local" && items.chatDeletion) {
+			enabled = items.chatDeletion.newValue === true;
+			displayRows([...records.values()]);
+		}
 		if (items.rules || items.sync) {
 			profileNames.clear();
 			refresh(true);
@@ -249,6 +257,7 @@ async function init() {
 			}
 		}
 	});
+	enabled = (await browser.storage.local.get("chatDeletion")).chatDeletion === true;
 	const result = await send("get");
 	if (result?.rows) {
 		area = result.privateWindow ? "session" : "local";
@@ -290,7 +299,8 @@ function updateTable(urls) {
 			cellProfile.className = "result-profile";
 			displayProfile(url, cellProfile);
 			buttonCancel.textContent = "×";
-			buttonCancel.disabled = saving.has(url);
+			const item = records.get(url);
+			buttonCancel.disabled = !removable(item);
 			buttonCancel.setAttribute("aria-label", browser.i18n.getMessage("batchRemove", title || url));
 			buttonCancel.onclick = () => send("remove", { urls: [url] });
 			cellCancel.appendChild(buttonCancel);
@@ -300,10 +310,18 @@ function updateTable(urls) {
 				const cellStatus = document.createElement("span");
 				cellStatus.className = "result-status";
 				cellStatus.textContent = cellStatus.title = statuses.get(url);
-				cellStatus.classList.toggle("saving", saving.has(url));
+				cellStatus.classList.toggle("saving", !!item.active);
+				cellStatus.classList.toggle("saved", saved(item));
+				cellStatus.classList.toggle("failed", item.status == "batchRetry");
 				row.appendChild(cellStatus);
 			}
 			row.appendChild(cellProfile);
+			const actions = document.createElement("span");
+			actions.className = "batch-actions";
+			rowButtons(actions, item, send, enabled);
+			if (actions.childElementCount) {
+				row.append(actions);
+			}
 			row.appendChild(cellCancel);
 			urlsTable.appendChild(row);
 		});
@@ -355,6 +373,8 @@ async function refresh(force) {
 	const currentState = JSON.stringify(displayedUrls);
 	if (previousState != currentState || force) {
 		previousState = currentState;
+		renderControls(document.getElementById("batchControls"), [...records.values()], send, enabled);
+		listButtons(document.getElementById("listActions"), displayedUrls.map(url => records.get(url)), send, enabled);
 		resetTable();
 		updateTable(displayedUrls);
 		if (!displayedUrls.length) {
@@ -369,7 +389,8 @@ async function refresh(force) {
 			urlsTable.appendChild(row);
 		}
 	}
-	saveUrlsButton.disabled = addToArchiveButton.disabled = removeAllButton.disabled = !displayedUrls.some(url => !saving.has(url));
+	saveUrlsButton.disabled = addToArchiveButton.disabled = !getReadyUrls().length;
+	removeAllButton.disabled = !displayedUrls.some(url => removable(records.get(url)));
 }
 
 function getDisplayedUrls() {

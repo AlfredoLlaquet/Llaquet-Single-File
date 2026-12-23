@@ -26,6 +26,7 @@ import * as menus from "./ui-menus.js";
 import * as command from "./ui-commands.js";
 import { sendMessage } from "./../../core/bg/tabs-util.js";
 
+import { authorizeDeletion } from "../../core/bg/batch-deletion.js";
 import { onBatchMessage } from "../../core/bg/batch-urls.js";
 
 let business;
@@ -56,6 +57,9 @@ function init(businessApi) {
 }
 
 function onMessage(message, sender) {
+	if (message.method == "ui.batch.authorizeDeletion") {
+		return authorizeDeletion(message, sender);
+	}
 	if (message.method.startsWith("ui.batch.")) {
 		return business.tasksRestored.then(() => onBatchMessage(message, sender, business));
 	}

@@ -97,6 +97,13 @@ async function onMessage(message, sender) {
 		business.onSaveEnd(message.taskId);
 		return {};
 	}
+	if (message.method.endsWith(".batchCapture")) {
+		const task = business.getTaskInfo(message.taskId);
+		if (task?.options.batch && task.conversation && task.tab.id == sender.tab?.id && !sender.frameId) {
+			task.capture = { stamp: message.stamp, warnings: message.warnings };
+		}
+		return {};
+	}
 	if (message.method.endsWith(".chatVisibility")) {
 		const task = business.getTaskInfo(message.taskId);
 		if (task && task.tab.id == sender.tab?.id) {
@@ -237,6 +244,9 @@ async function downloadContent(blob, message, tab) {
 		} else {
 			const testSkip = await testSkipSave(message.filename, message);
 			skipped = testSkip.skipped;
+			if (skipped && business.getTaskInfo(message.taskId)?.options.batch) {
+				markFailedDownload(message.taskId);
+			}
 			if (!skipped) {
 				message.filenameConflictAction = testSkip.filenameConflictAction;
 				response = await downloadPage(message, {
@@ -478,6 +488,9 @@ async function saveCompressedContent(message, tab, mimeType, compress) {
 			if (message.backgroundSave) {
 				const testSkip = await testSkipSave(message.filename, message);
 				skipped = testSkip.skipped;
+				if (skipped && business.getTaskInfo(message.taskId)?.options.batch) {
+					markFailedDownload(message.taskId);
+				}
 				if (!skipped) {
 					message.filenameConflictAction = testSkip.filenameConflictAction;
 					message.url = blobURI;
@@ -654,6 +667,10 @@ async function downloadPage(pageData, options) {
 	}
 	const downloadData = await download(downloadInfo, options);
 	if (downloadData.filename) {
+		const task = business.getTaskInfo(pageData.taskId);
+		if (task?.options.batch && downloadData.startTime) {
+			task.download = { id: downloadData.downloadId, startTime: downloadData.startTime };
+		}
 		let url = downloadData.filename;
 		if (!url.startsWith("file:")) {
 			if (url.startsWith("/")) {

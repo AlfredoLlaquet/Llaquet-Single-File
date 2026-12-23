@@ -27,7 +27,7 @@
 import { configureCapture, injectScript, isPDFDocument, prepareConversation, showDebugStartupError } from "./capture-scripts.js";
 import { canCaptureConversation } from "../content/chatgpt-page.js";
 import { needsConversationTab, nextSave } from "./chatgpt-tasks.js";
-import { openSelectedLinks, recoverBatch, finishBatchUrl } from "./batch-urls.js";
+import { openSelectedLinks, recoverBatch, finishBatchUrl, startBatchUrl, clearBatchPauses, batchHeld } from "./batch-urls.js";
 import * as config from "./config.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
 import * as editor from "./editor.js";
@@ -95,7 +95,7 @@ const ARCHIVE_PAGE_OPTIONS = {
 const tasks = [];
 let maxParallelWorkers, processInForeground, onArchiveEnd, paused = false, endedTasksCount = 0, tasksStored = false, tasksStorePending = false;
 const tasksRestored = restoreTasks().then(() => recoverBatch(tasks)).catch(() => {});
-ui.init({ tasksRestored, showDebugStartupError, isSavingTab, saveTabs, saveTabGroup, saveTabsInArchive, saveTabGroupInArchive, addTabsToArchive, addTabGroupToArchive, addUrlsToArchive, saveUrls, cancelTab, openEditor, saveSelectedLinks, batchSaveUrls });
+ui.init({ tasksRestored, cancelBatch, runTasks, showDebugStartupError, isSavingTab, saveTabs, saveTabGroup, saveTabsInArchive, saveTabGroupInArchive, addTabsToArchive, addTabGroupToArchive, addUrlsToArchive, saveUrls, cancelTab, openEditor, saveSelectedLinks, batchSaveUrls });
 
 export {
 	saveTabs,
@@ -185,7 +185,13 @@ async function saveUrls(urls, { batchTitles, ...options } = {}, profileName, arc
 			}
 		});
 	}
-	addedTasks.forEach(addTask);
+	const added = addedTasks.map(addTask);
+	// A retry takes the failed chat's place ahead of the waiting URLs.
+	if (added.length && options.batch && options.batch.group != options.batch.id) {
+		tasks.splice(-added.length);
+		const first = tasks.findIndex(task => task.options.batch?.group == options.batch.group);
+		tasks.splice(first == -1 ? tasks.length : first, 0, ...added);
+	}
 	storeTasks();
 	runTasks();
 	return { skippedUrls };
@@ -513,11 +519,15 @@ function addTask(info) {
 				tasks.splice(index, 1);
 				if (this.options.batch) {
 					const saved = this.archive ? isArchivePageSaved(this) : this.completed && !this.downloadFailed;
-					finishBatchUrl(this.options, saved && !this.cancelled, this.tab, this.failureReason)
+					const stop = this.conversation && !saved && !this.cancelled;
+					const reason = this.failureReason || (stop ? (this.downloadFailed ? "The browser could not save the conversation file." : "The extension could not finish saving this conversation.") : undefined);
+					finishBatchUrl(this.options, saved && !this.cancelled, this.tab, reason, {
+						stop, cancelled: this.cancelled, capture: this.capture, download: this.download
+					})
 						.catch(() => ui.onError(this.tab.id, browser.i18n.getMessage("batchChangeFailed")));
-					// Downloads, archive additions, errors and cancellations all finish
+					// Leave failed conversations open for inspection. All attempts finish
 					// here. Never close the original tab used to collect an address.
-					if (this.ownsBatchTab) {
+					if (this.ownsBatchTab && !stop) {
 						browser.tabs.remove(this.tab.id).catch(() => {});
 					}
 				}
@@ -561,7 +571,7 @@ async function initMaxParallelWorkers() {
 function runTasks() {
 	if (!paused) {
 		let next;
-		while ((next = nextSave(tasks, maxParallelWorkers))) {
+		while ((next = nextSave(tasks, maxParallelWorkers, batchHeld))) {
 			runTask(next);
 		}
 	}
@@ -664,6 +674,9 @@ async function restoreTasks() {
 async function runTask(taskInfo) {
 	const taskId = taskInfo.id;
 	taskInfo.status = TASK_PROCESSING_STATE;
+	if (taskInfo.options.batch) {
+		startBatchUrl(taskInfo.options).catch(() => {});
+	}
 	if (!taskInfo.tab.id) {
 		let scriptsInjected;
 		try {
@@ -928,9 +941,20 @@ async function cancelTask(taskId) {
 	}
 }
 
+function cancelBatch(group, urls) {
+	const selected = new Set(urls);
+	for (const task of [...tasks]) {
+		if (task.options.batch?.group == group && selected.has(task.options.originalUrl)) {
+			cancel(task, false);
+		}
+	}
+	runTasks();
+}
+
 async function cancelAllTasks() {
 	await tasksRestored;
 	Array.from(tasks).forEach(taskInfo => cancel(taskInfo, false));
+	await clearBatchPauses();
 }
 
 async function getTasksInfo() {
@@ -970,5 +994,5 @@ function cancel(taskInfo, runNextTasks) {
 }
 
 function mapTaskInfo(taskInfo) {
-	return { id: taskInfo.id, tabId: taskInfo.tab.id, index: taskInfo.tab.index, url: taskInfo.tab.url, title: taskInfo.tab.title, cancelled: taskInfo.cancelled, status: taskInfo.waitingForVisibility ? "hidden" : taskInfo.status };
+	return { id: taskInfo.id, group: taskInfo.options.batch?.group, privateWindow: taskInfo.options.batch?.privateWindow, tabId: taskInfo.tab.id, index: taskInfo.tab.index, url: taskInfo.tab.url, title: taskInfo.tab.title, cancelled: taskInfo.cancelled, status: taskInfo.waitingForVisibility ? "hidden" : taskInfo.status };
 }

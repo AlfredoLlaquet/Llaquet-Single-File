@@ -4,9 +4,11 @@ Llaquet Single File processes pages in Firefox or Chrome. By default your browse
 
 For a drawing the extension cannot read directly, Chrome can take a screenshot of the visible tab. The extension crops the screenshot in memory and returns only the drawing to the conversation. It checks which tab is active before and after the capture. The extension does not write the whole screenshot to disk or send it to a remote service.
 
-## Addresses waiting to be saved
+## The batch list and chat deletion
 
-The batch list can contain private conversation titles and addresses. The extension can fill in missing titles from open tabs in the same browsing mode. If ChatGPT fails to load a conversation, the list can include a brief explanation. Ordinary windows share a list in the browser profile’s local storage. The list survives a restart. A successful save or removal deletes the entry from the list. The extension excludes the entire list from exported and synchronized settings. Private windows keep their own list in memory for the browser session. Adding an address does not open the page. When you start a batch, the browser visits each address using your current sign-in.
+The batch list can contain private conversation titles and addresses. The extension can fill in missing titles from open tabs in the same browsing mode. If ChatGPT fails to load a conversation, the list can include a brief explanation. Ordinary windows share a list in the browser profile’s local storage. The list survives a restart. Saved entries stay until you remove them. They can include warnings, the selected profile, the identifier of the last message, the browser’s download identifier and start time, and the outcome of an attempted deletion. The extension excludes the entire list from exported and synchronized settings. Private windows keep their own list in memory for the browser session. Adding an address does not open the page. When you start a batch, the browser visits each address using your current sign-in.
+
+**Enable ChatGPT Chat Deletion** is off by default. The browser keeps this choice locally. Deletion requires a separate confirmation in the batch list. The extension opens the selected conversations in your signed-in account, compares their identifiers with the saved records and operates ChatGPT’s own deletion controls. Removing an entry from the list does not send a deletion request.
 
 ## What leaves your computer
 

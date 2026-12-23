@@ -4,6 +4,8 @@ Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
 Save the ChatGPT conversation you have open in desktop Firefox or Google Chrome as **one HTML file you can read and search offline**. ChatGPT may show only a handful of messages at a time, even in a chat with hundreds. The extension scrolls to the beginning, then works its way down and copies each message while the browser can see it. It keeps the appearance of the conversation, including the buttons beside each message, and leaves out the sidebar and the box where you type a new message.
 
+You can also [save ChatGPT conversations and other web pages in batches](#save-a-batch-of-urls). Collect addresses as you browse, add several open tabs at once, or paste a list of URLs. When you’re ready, the extension opens each page and saves it as a separate HTML file. You can pause, resume, or cancel the batch, retry unsuccessful saves, and, if you enable the option, delete saved conversations from your ChatGPT account.
+
 Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile for Firefox](https://github.com/gildas-lormeau/SingleFile) and [SingleFile for Chrome](https://github.com/gildas-lormeau/SingleFile-MV3).
 
 ## Contents
@@ -14,6 +16,8 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
 - [Update in Firefox](#update-in-firefox)
 - [Save a conversation](#save-a-conversation)
 - [Save a batch of URLs](#save-a-batch-of-urls)
+  - [Control a batch](#control-a-batch)
+  - [Delete saved conversations from ChatGPT](#delete-saved-conversations-from-chatgpt)
 - [What goes into the file](#what-goes-into-the-file)
 - [Investigate a capture problem](#investigate-a-capture-problem)
 - [About the Author](#about-the-author)
@@ -26,6 +30,7 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
     - [Building from source](#building-from-source)
     - [Running the Chrome tests](#running-the-chrome-tests)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.48.0.7](#version-14807)
     - [Version 1.48.0.6](#version-14806)
     - [Version 1.48.0.5](#version-14805)
     - [Version 1.48.0.3](#version-14803)
@@ -69,7 +74,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.6.zip
+[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.7.zip
 
 ## Install in Firefox
 
@@ -97,7 +102,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.6.zip
+[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.7.zip
 
 ## Save a conversation
 
@@ -139,7 +144,7 @@ You can collect pages as you browse and save them later. Right-click a page and 
 
 To collect several links from a page, highlight the text containing the links, right-click the selection and choose **Save selected links**. The tab that opens shows just those links in their order on the page. Click **Show all URLs** to include the rest of your batch.
 
-Open **Batch save URLs** to review the list. The side panel has **Add current tab** and **Add selected tabs**. When the list fills a browser tab, the only new button is **Add selected tabs**. Leave the list open and hold **Ctrl** (**Command** on a Mac) while clicking the other tabs you want to include. The extension skips its own pages and browser settings. You can also paste one address or click **Add URLs…** to paste several, one per line.
+Open **Batch save URLs** to review the list. The side panel has **Add current tab** and **Add selected tabs**. In a full browser tab, use **Add selected tabs**. Leave the list open and hold **Ctrl** (**Command** on a Mac) while clicking the other tabs you want to include. The extension skips its own pages and browser settings. You can also paste one address or click **Add URLs…** to paste several, one per line.
 
 The list shows each tab’s title. Hold the pointer over a title to see the full address. If you paste a link or the extension has no title for a page, the list can show the address until a title is available. You can search the full list by title or address.
 
@@ -147,17 +152,41 @@ The list shows each tab’s title. Hold the pointer over a title to see the full
 
 *Review the titles, remove any pages you don’t need, then click **Save pages**.*
 
-The panel and the full tab share one list across ordinary windows in the same browser profile. Closing the list or restarting the browser preserves unsaved addresses and titles. Adding the same URL twice leaves one copy. Private windows use a separate list that expires when the browser session ends.
+The panel and the full tab share one list across ordinary windows in the same browser profile. Closing the list or restarting the browser preserves the addresses, titles and save results. Adding the same URL twice leaves one copy. Private windows use a separate list that expires when the browser session ends.
 
-Choose a profile or keep the current rules. Click **Save pages** to save each page separately. To combine several pages in an archive, click **Add to the archive in progress**. A filter limits the pages you save or remove to the matching rows. A successful save removes that address. If you cancel, a rule skips the page or a save fails, the address stays in the list for another attempt.
+Choose a profile or keep the current rules. Click **Save pages** to save each page separately. To combine several pages in an archive, click **Add to the archive in progress**. A filter limits the pages you save or remove to the matching rows. The extension leaves each address in place. **Pending** means the page is waiting its turn. **Saving...** appears only while the extension works on that page. Several ordinary pages can be in progress at once.
 
-The extension opens a new tab for each page it saves. It closes that tab when the save finishes, fails or is canceled. The tabs you added to the list stay open.
+### Control a batch
+
+**View pending saves** shows all the work in progress, grouped by batch. **View batch** takes you back to the list of addresses. Both views have the same batch controls at the top, in the side panel and in a full tab.
+
+- **Pause** lets active saves finish and prevents the batch from starting another page. **Resume** continues with the waiting pages.
+- **Cancel** beside a page stops that save. **Cancel batch** stops all the remaining work in that batch. The list keeps the results. **Resume** restarts unfinished pages in their original order with the same profile selection. **Cancel all** in **Pending saves** also stops unrelated saves.
+- **Retry** attempts one failed page again. **Retry failed** attempts all the failures in that batch. If a browser restart interrupts the work, reopen the list to see what remains.
+- **Saved** and **Saved with warnings** both count as successful. **View warnings** explains what the extension could not capture. Warnings never pause the batch. **Save pages** skips completed entries, including pages already added to the archive in progress. To make another copy, remove the entry and add the address again.
+- **Remove saved** clears completed rows that match the current filter. Removing a row leaves your downloaded files and online conversations alone.
+
+The extension closes its temporary tabs after successful saves and cancellations. The tabs you collected the addresses from stay open.
 
 **For ChatGPT**, add a conversation you can reopen in the same browser profile. A temporary chat that exists only in an open tab needs a direct toolbar save. Sign in before starting a batch of private chats.
 
-The extension opens one chat at a time in the foreground of the window where you started the batch. It waits for the requested messages to appear. If ChatGPT replaces the page layout while loading, the extension looks for the messages again. If a chat fails to load, the extension leaves it in the list and moves on. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Return to the chat to continue. You can also select its address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
+The extension opens one chat at a time in the foreground of the window where you started the batch. It waits for the requested messages to appear. If ChatGPT replaces the page layout while loading, the extension looks for the messages again. If a chat fails to load or save, the extension pauses that batch, keeps the failed tab open for inspection and shows the reason in both views. **Retry** tries the failed chat again and continues if the save succeeds. **Resume** leaves that chat marked **Failed** and proceeds to the next address. **Cancel batch** stops the remaining saves. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Return to the chat to continue. You can also select its address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
 
 To add a page from the keyboard, assign a shortcut to **Add current tab to batch**. In Firefox, open `about:addons` and choose **Manage Extension Shortcuts** from the gear menu. In Chrome, open `chrome://extensions/shortcuts`. This command starts without a shortcut, so your usual save shortcut keeps working.
+
+### Delete saved conversations from ChatGPT
+
+**Deleting a chat permanently removes the entire conversation from your account.** The HTML copy contains the branch you saved. Other replies, linked files and interactive tools may be missing. Open your copies and check that they contain what you need before deleting the originals.
+
+Deletion is off by default. In the extension’s settings, expand **Misc.** and select **Enable ChatGPT Chat Deletion**. The setting applies to this browser installation. Turning it off hides the deletion controls.
+
+In **Batch save URLs**, choose **Delete from ChatGPT** beside one conversation or **Delete Saved ChatGPT Chats** for the eligible conversations in the filtered list. Check the confirmation before proceeding. Both commands include saves with warnings. Saving never starts deletion automatically.
+
+The extension needs a regular or project chat at chatgpt.com, a recorded last message and a completed local download that the browser can still identify. Use **Save pages** with **Save pages in background** enabled. Shared links, remote uploads and pages in an unfinished archive do not qualify. Clearing the browser’s download history can prevent verification.
+
+The extension opens each chat in turn. Keep the tab visible. If the last message has changed, the extension skips that chat. If it cannot identify the controls or verify the download, it pauses. **Retry** repeats the check. **Resume** skips the problem chat. **Cancel deletion** stops further deletions. A deletion already submitted cannot be undone. If ChatGPT’s answer is unclear, check your account. The extension will not repeat an unconfirmed deletion.
+
+The extension leaves downloaded copies alone and clears the option to delete associated files when ChatGPT offers it. **Remove deleted** clears the rows marked **Deleted from ChatGPT**.
 
 ## What goes into the file
 
@@ -272,7 +301,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.6** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.7** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -284,7 +313,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.6.zip).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.7.zip).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -320,6 +349,12 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.48.0.7
+
+The background process assigns each batch a group identifier and each attempt a separate identifier. This lets both views control the same work and prevents a late download from completing a later retry. The scheduler checks for a paused group before starting the next task. A conversation error pauses its own group immediately. Ordinary page failures leave other saves running.
+
+For deletion, the extension uses ChatGPT’s visible menus in the signed-in browser. The browser checks the download identifier, start time and file availability. The extension compares the conversation address and the last message identifier, checks the file option and records that a confirmation may be in progress before clicking. Those checks cannot prove that the local file is unmodified or that the chat has no other branches. A changed website layout or language may prevent deletion. The [browser checks](test/chat-deletion.py) use invented conversations on a local server.
 
 #### Version 1.48.0.6
 

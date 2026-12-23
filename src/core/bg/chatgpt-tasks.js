@@ -11,7 +11,7 @@ export function needsConversationTab(task) {
 
 // Keep the foreground preference intact. A waiting chat may occupy one slot,
 // but another worker can still save a regular page further down the list.
-export function nextSave(tasks, limit) {
+export function nextSave(tasks, limit, held = () => false) {
 	let running = 0, readingChat = false;
 	for (const task of tasks) {
 		if (task.status == "processing") {
@@ -20,6 +20,6 @@ export function nextSave(tasks, limit) {
 		}
 	}
 	if (running < limit) {
-		return tasks.find(task => task.status == "pending" && !(readingChat && task.conversation));
+		return tasks.find(task => task.status == "pending" && !held(task) && !(readingChat && task.conversation));
 	}
 }

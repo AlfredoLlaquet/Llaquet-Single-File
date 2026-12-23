@@ -165,11 +165,24 @@ def check_unsaved(driver, origin, before):
             const urls = ["/c/wrong-chat", "/c/cancel"].map(path => origin + path);
             await send({method:"ui.batch.add", tabId:start.id, urls});
             await send({method:"ui.batch.save", tabId:start.id, urls});
+            let resumed = false;
             const deadline = Date.now() + 90000;
             while (Date.now() < deadline) {
                 const {tasks} = await send({method:"downloads.getInfo"});
                 const second = tasks.find(task => task.url == urls[1]);
+                if (!resumed && document.querySelector("#batchControls strong")) {
+                    if (second?.tabId || second?.status != "pending") throw Error("The next chat started before Resume.");
+                    const tabs = await api.tabs.query({currentWindow:true});
+                    const failed = tabs.find(tab => tab.url == origin + "/c/other");
+                    if (!failed) throw Error("The failed chat was closed.");
+                    await api.tabs.remove(failed.id);
+                    const controls = [...document.querySelectorAll("#batchControls button")];
+                    if (!controls.some(b => b.textContent == "Retry")) throw Error("Missing Retry");
+                    controls.find(b => b.textContent == "Resume").click();
+                    resumed = true;
+                }
                 if (second?.tabId) {
+                    if (!resumed) throw Error("The batch did not pause.");
                     await send({method:"downloads.cancel", taskId:second.id});
                     return urls;
                 }
@@ -186,7 +199,7 @@ def check_unsaved(driver, origin, before):
             document.querySelector(".result-status").textContent.includes("did not open the requested conversation");
     """))
     assert [url for title, url in entries(driver)] == result
-    print("PASS A redirect and a cancellation left both entries ready for retry and closed only the temporary tabs.", flush=True)
+    print("PASS A redirect paused the batch and kept the failed chat open. Resume advanced to the next chat. Cancel kept both entries.", flush=True)
 
 
 def main():
@@ -220,6 +233,11 @@ def main():
             wait.until(lambda _: len(list(downloads.glob("*.html"))) == 3 and not list(downloads.glob("*.part")))
             print("All three downloads arrived. Checking the list and the offline files.", flush=True)
             driver.switch_to.window(original)
+            wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-status.saved').length == 3"))
+            assert driver.execute_script("return document.querySelector('#saveUrlsButton').disabled")
+            driver.refresh()
+            wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-status.saved').length == 3"))
+            driver.execute_script("document.querySelector('#listActions button').click()")
             wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
             wait.until(lambda d: set(d.window_handles) == before)
             print("PASS All three temporary tabs closed and an existing tab at the same address stayed open.", flush=True)

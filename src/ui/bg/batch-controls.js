@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* global document, browser */
+import { eligible } from "../../core/bg/batch-deletion.js";
+
+export function button(parent, text, action) {
+	const element = document.createElement("button");
+	element.type = "button";
+	element.textContent = text;
+	element.onclick = async () => {
+		element.disabled = true;
+		try {
+			const result = await action();
+			if (result?.error) {
+				globalThis.alert(result.error);
+			}
+		} finally {
+			element.disabled = false;
+		}
+	};
+	parent.append(element);
+	return element;
+}
+
+export const saved = row => ["saved", "archived"].includes(row.status);
+export const removable = row => !row.saving && !row.pause && !row.deleting;
+export const available = row => removable(row) && !saved(row);
+
+export function status(row, enabled) {
+	let value;
+	if (row.saving) {
+		value = row.active ? "Saving..." : "Pending";
+	} else if (saved(row)) {
+		value = row.status == "archived" ? "Added to archive" : "Saved";
+		if (row.warnings?.length) {
+			value += " with warnings";
+		}
+	} else if (row.status) {
+		value = [{ canceled: "Canceled", batchRetry: "Failed" }[row.status] || browser.i18n.getMessage(row.status), row.reason].filter(Boolean).join(" · ");
+	}
+	if (enabled && row.deleted) {
+		return value + " · Deleted from ChatGPT";
+	}
+	if (enabled && row.deletionError) {
+		return value + " · " + row.deletionError;
+	}
+	if (enabled && row.deleting) {
+		return value + (row.checking ? " · Checking deletion..." : " · Pending deletion");
+	}
+	return value;
+}
+
+function section(root, text, problem) {
+	const part = document.createElement("section");
+	const info = document.createElement("div");
+	info.textContent = text;
+	part.append(info);
+	if (problem) {
+		const note = document.createElement("strong");
+		note.textContent = problem;
+		part.append(note);
+	}
+	root.append(part);
+	return part;
+}
+
+export function groups(rows) {
+	const result = new Map();
+	for (const row of rows) {
+		if (row.run) {
+			const group = row.run.group;
+			if (!result.has(group)) {
+				result.set(group, []);
+			}
+			result.get(group).push(row);
+		}
+	}
+	return result;
+}
+
+export function renderControls(root, rows, send, enabled, pending = false) {
+	root.replaceChildren();
+	const batches = groups(rows);
+	let index = 0;
+	for (const [group, members] of batches) {
+		index++;
+		const count = state => members.filter(row => row.status == state).length;
+		const error = members.find(row => row.pause == "error");
+		const paused = members.some(row => row.pause);
+		const remaining = members.filter(row => row.saving);
+		const failed = count("batchRetry");
+		const canceled = count("canceled");
+		const active = remaining.filter(row => row.active);
+		if (!remaining.length && !paused && !failed && !canceled) {
+			continue;
+		}
+		const run = (action, url) => send("control", { group, action, url });
+		const parts = [batches.size > 1 ? "Batch " + index : "Batch", members.filter(saved).length + " of " + members.length + " saved"];
+		const warnings = members.filter(row => row.warnings?.length).length;
+		if (warnings) {
+			parts.push(warnings + " with warnings");
+		}
+		if (failed) {
+			parts.push(failed + " failed");
+		}
+		if (canceled) {
+			parts.push(canceled + " canceled");
+		}
+		if (count("batchSaveUrlsSkippedByRule")) {
+			parts.push(count("batchSaveUrlsSkippedByRule") + " skipped");
+		}
+		if (remaining.length) {
+			parts.push(remaining.length + " remaining");
+		}
+		if (paused) {
+			parts.unshift("Paused");
+		}
+		const panel = section(root, parts.join(" · "), error && (error.title || error.url) + " — " + (error.reason || "This chat could not be saved."));
+		if (active.length) {
+			const line = document.createElement("div");
+			line.className = "current-save";
+			line.textContent = "Saving " + active.map(row => row.title || row.url).join(", ");
+			line.title = line.textContent;
+			panel.append(line);
+		}
+		if (error) {
+			button(panel, "Retry", () => run("retry", error.url));
+		}
+		if (remaining.length || paused) {
+			button(panel, paused ? "Resume" : "Pause", () => run(paused ? "resume" : "pause"));
+			button(panel, "Cancel batch", () => run("cancel"));
+		} else {
+			if (canceled) {
+				button(panel, "Resume", () => run("resume"));
+			}
+			if (failed) {
+				button(panel, "Retry failed", () => run("retryFailed"));
+			}
+		}
+	}
+	if (!pending && rows.length && !root.childElementCount) {
+		section(root, rows.filter(saved).length + " of " + rows.length + " saved");
+	}
+	const deleting = enabled && rows.filter(row => row.deleting);
+	if (deleting.length) {
+		const current = deleting.find(row => row.checking);
+		const paused = deleting.some(row => row.deletionPaused);
+		const run = action => send("deletion", { id: deleting[0].deleting, action });
+		const panel = section(root, "Chat deletion" + (paused ? " paused" : "") + " · " + deleting.length +
+			" remaining" + (current ? " · " + (current.title || current.url) : ""), current?.deletionError);
+		if (current?.deletionError && !current.uncertain) {
+			button(panel, "Retry", () => run("retry"));
+		}
+		button(panel, paused ? "Resume" : "Pause", () => run(paused ? "resume" : "pause"));
+		button(panel, "Cancel deletion", () => run("cancel"));
+	}
+}
+
+function confirmDeletion(rows, send) {
+	const copies = rows.filter(eligible).map(({ url, copy }) => ({ url, stamp: copy.stamp, startTime: copy.startTime }));
+	if (!copies.length) {
+		return;
+	}
+	const target = copies.length == 1 ? "this chat from ChatGPT?\n" + copies[0].url : copies.length + " saved chats from ChatGPT?";
+	if (globalThis.confirm("Permanently delete " + target + "\n\nYou cannot recover deleted conversations. The downloaded files will stay on your computer. Each copy includes only the conversation branch you saved.")) {
+		return send("deletion", { action: "start", copies });
+	}
+}
+
+export function listButtons(root, rows, send, enabled) {
+	root.replaceChildren();
+	const remove = (where, flags) => send("remove", { urls: rows.filter(where).map(row => row.url), ...flags });
+	button(root, "Remove saved", () => remove(saved, { saved: true })).disabled = !rows.some(row => saved(row) && removable(row));
+	if (enabled) {
+		button(root, "Delete Saved ChatGPT Chats", () => confirmDeletion(rows, send)).disabled = !rows.some(eligible);
+		button(root, "Remove deleted", () => remove(row => row.deleted, { deleted: true })).disabled = !rows.some(row => row.deleted);
+	}
+}
+
+export function rowButtons(root, row, send, enabled) {
+	const control = action => send("control", { group: row.run.group, action, url: row.url });
+	if (row.saving) {
+		button(root, "Cancel", () => control("cancelOne"));
+	} else if (row.status == "batchRetry" && row.run) {
+		button(root, "Retry", () => control("retry"));
+	}
+	if (row.warnings?.length) {
+		button(root, "View warnings", () => globalThis.alert(row.warnings.join("\n")));
+	}
+	if (enabled && eligible(row)) {
+		button(root, "Delete from ChatGPT", () => confirmDeletion([row], send));
+	}
+}

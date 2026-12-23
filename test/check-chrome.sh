@@ -23,6 +23,7 @@ case ${1:-all} in
         ;;
     batch)
         check_capture batch-save
+        check_capture chat-deletion
         ;;
     conversations)
         check_capture firefox-chatgpt "${basic_cases[@]}"

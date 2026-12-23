@@ -8,9 +8,11 @@
 	<meta name="viewport" content="width=device-width,initial-scale=1">
 	<meta name="color-scheme" content="light dark">
 	<link rel="icon" href="/src/ui/resources/icon_128.png">
+	<link rel="stylesheet" href="batch-controls.css">
 </head>
 
 <body>
+	<div id="batchControls" aria-live="polite"></div>
 	<header>
 		<div class="header-buttons">
 			<form id="addUrlForm">
@@ -26,7 +28,9 @@
 		<div class="batch-tabs">
 			<button id="addCurrentTab" hidden></button>
 			<button id="addSelectedTabs"></button>
+			<button id="viewPending">View pending saves</button>
 		</div>
+		<div id="listActions"></div>
 		<div id="linkSelection" hidden>
 			<span id="linkSelectionLabel"></span>
 			<button id="showAllUrls"></button>

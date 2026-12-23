@@ -10,6 +10,24 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.7, December 23, 2026
+
+Alfredo asked to retain successful batch rows, show progress accurately and share controls with Pending saves. Pause only the affected batch on a chat error and leave its tab open. Resume skips the failed chat. Retry puts it first. Both types of successful save qualify equally for removal and optional deletion. Previous notes about automatically removing successes or closing failed chats describe earlier versions.
+
+Deletion is a separate, confirmed operation. Never use a title to identify a conversation, initiate deletion on save, or repeat an uncertain confirmation. Check the local download, the last message and the exact chat. Leave associated files alone. Keep the opt-in local to the installation and off by default. Test with invented chats only.
+
+The new files extend the repository map as follows.
+
+| File | Purpose |
+| --- | --- |
+| `src/core/bg/batch-deletion.js` | Checks eligibility and download records, controls the temporary tabs and authorizes each confirmation once. |
+| `src/core/content/chatgpt-deletion.js` | Checks the chat and its final message, operates the web menus and reports the outcome. |
+| `src/ui/bg/chat-deletion-setting.js` | Stores the local opt-in under Misc. |
+| `src/ui/bg/batch-controls.js`, `src/ui/pages/batch-controls.css` | Share progress, pause, recovery and deletion controls across views. |
+| `test/chat-deletion.py` | Tests the packaged Chrome extension against an isolated server, including a changed conversation and an initially checked file option. |
+
+Release checkpoint. The local browser could not create its process socket. Run the existing manual release checks for both browsers on the candidate. Verify the three versioned ZIPs and both sets of aliases before advancing the default branch. The repository distributes these files directly. Leave Mozilla submission alone.
+
 ## Version 1.48.0.6, December 23, 2026
 
 A Chromium archive gave the first five messages automatic side margins and the last reply zero margins. All six columns had the same 808 px maximum width and 20 px of padding on each side. In `src/core/content/chatgpt-appearance.js`, preserve both automatic margins when copying a width-limited ancestor with ChatGPT’s `mx-auto` class. Measurements alone cannot distinguish automatic margins from fixed zeros when the column fills the available space. Keep the existing rules for content inside a message, including right-aligned prompts, tables and pictures.

@@ -18,7 +18,7 @@ from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
 
-def start_chrome(downloads):
+def start_chrome(downloads, local_port=None):
     options = webdriver.ChromeOptions()
     binary = os.environ.get("CHROME_BINARY") or shutil.which("google-chrome") or shutil.which("chromium")
     if binary:
@@ -30,7 +30,7 @@ def start_chrome(downloads):
     for argument in (
         "--lang=en-US", "--window-size=1280,960", "--force-device-scale-factor=1",
         "--no-proxy-server", "--no-first-run", "--disable-background-networking",
-        "--host-resolver-rules=MAP chatgpt.com 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost",
+        "--host-resolver-rules=MAP chatgpt.com 127.0.0.1" + (f":{local_port}" if local_port else "") + ", MAP * ~NOTFOUND, EXCLUDE localhost",
     ):
         options.add_argument(argument)
     options.add_experimental_option("prefs", {

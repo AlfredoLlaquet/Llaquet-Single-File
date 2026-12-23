@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* global browser */
+import { deletionCommand, stopDeletion, recoverDeletion } from "./batch-deletion.js";
 
 // Only the background writes the list. A panel may close at any point, and
 // two windows can submit changes before either sees a storage notification.
@@ -139,46 +140,168 @@ export async function queueFromTab(action, tab, linkUrl) {
 	} catch { /* A restricted page cannot display the notice. */ }
 }
 
-// A restarted background can resume paused work. Anything else left in the
-// middle of a save stays in the list so the reader can try again.
+
+// A group lasts across retries. Each attempt also has its own identifier so
+// a late download cannot claim a row from a new attempt.
+const held = new Set();
+export function batchHeld(task) {
+	return held.has(task.options?.batch?.group);
+}
+
 export function recoverBatch(tasks) {
 	return Promise.all([false, true].map(privateWindow => change(privateWindow, rows => {
 		const active = new Map(tasks.filter(task => task.options.batch?.privateWindow == privateWindow)
 			.map(task => [task.options.originalUrl, task.options.batch.id]));
 		for (const row of rows) {
+			recoverDeletion(row);
 			if (row.saving && active.get(row.url) != row.saving) {
 				delete row.saving;
-				row.status = "batchRetry";
+				delete row.active;
+				row.status = row.run ? "canceled" : "batchRetry";
+				row.reason = "The browser interrupted this save.";
+			}
+			if (row.pause == "manual" && !rows.some(item => item.run?.group == row.run?.group && item.saving)) {
+				delete row.pause;
+			}
+			if (row.pause && row.run) {
+				held.add(row.run.group);
 			}
 		}
 	})));
 }
 
-export function finishBatchUrl({ batch, originalUrl }, success, tab, reason) {
+export function startBatchUrl({ batch, originalUrl }) {
 	return change(batch.privateWindow, rows => {
-		const index = rows.findIndex(row => row.url == originalUrl && row.saving == batch.id);
-		if (index != -1) {
-			if (success) {
-				rows.splice(index, 1);
-			} else {
-				const row = rows[index];
-				delete row.saving;
-				row.status = "batchRetry";
-				const title = tabTitle(tab, originalUrl);
-				if (!row.title && title) {
-					row.title = title;
+		const row = rows.find(item => item.url == originalUrl && item.saving == batch.id);
+		if (row) {
+			row.active = true;
+		}
+	});
+}
+
+export function finishBatchUrl({ batch, originalUrl }, success, tab, reason, result = {}) {
+	// Block scheduling synchronously, before the next task can start.
+	if (result.stop) {
+		held.add(batch.group);
+	}
+	return change(batch.privateWindow, rows => {
+		const row = rows.find(item => item.url == originalUrl && item.saving == batch.id);
+		if (!row) {
+			return;
+		}
+		delete row.saving;
+		delete row.active;
+		row.title ||= tabTitle(tab, originalUrl);
+		if (!row.title) {
+			delete row.title;
+		}
+		if (success) {
+			row.status = batch.archive ? "archived" : "saved";
+			row.warnings = result.capture?.warnings || [];
+			if (!batch.archive && result.download && result.capture?.stamp) {
+				row.copy = { ...result.download, stamp: result.capture.stamp };
+			}
+		} else {
+			row.status = result.cancelled ? "canceled" : "batchRetry";
+			if (reason) {
+				row.reason = reason;
+			}
+		}
+		if (result.stop) {
+			for (const item of rows) {
+				if (item.run?.group == batch.group) {
+					delete item.pause;
 				}
-				if (reason) {
-					row.reason = reason;
+			}
+			row.pause = "error";
+		}
+		if (!rows.some(item => item.run?.group == batch.group && item.saving)) {
+			for (const item of rows) {
+				if (item.run?.group == batch.group && item.pause == "manual") {
+					delete item.pause;
 				}
+			}
+			if (!rows.some(item => item.run?.group == batch.group && item.pause)) {
+				held.delete(batch.group);
 			}
 		}
 	});
 }
 
+function saved(row) {
+	return ["saved", "archived"].includes(row.status);
+}
+
+async function control(message, tab, business) {
+	const { group, action, url } = message;
+	const privateWindow = Boolean(tab.incognito);
+	const plan = await change(privateWindow, rows => {
+		const members = rows.filter(row => group && row.run?.group == group).sort((a, b) => a.order - b.order);
+		if (!members.length) {
+			return;
+		}
+		const error = members.find(row => row.pause == "error");
+		const paused = members.some(row => row.pause);
+		const pending = members.filter(row => row.saving);
+		if (action == "pause" && pending.length && !paused) {
+			held.add(group);
+			pending[0].pause = "manual";
+		} else if (action == "cancelOne") {
+			return { cancel: pending.filter(row => row.url == url) };
+		} else if (action == "cancel") {
+			held.add(group);
+			for (const row of members) {
+				delete row.pause;
+			}
+			return { cancel: pending, release: true };
+		} else if (["resume", "retry", "retryFailed"].includes(action)) {
+			const retry = action != "resume";
+			const targets = members.filter(row => retry ? row.status == "batchRetry" && (!url || row.url == url) :
+				row.status == "canceled" && !pending.length && !error);
+			if (retry && !targets.length) {
+				return;
+			}
+			if (error && retry && !targets.includes(error)) {
+				return { error: "Resume the paused batch or retry the chat that stopped it first." };
+			}
+			// A suspended Chrome worker may have released the remaining URLs.
+			// A retry must still run ahead of those interrupted entries.
+			if (error && !pending.length) {
+				targets.push(...members.filter(row => row.status == "canceled" && row.reason));
+			}
+			return { targets, run: members[0].run, release: paused, errorUrl: error?.url };
+		}
+	});
+	if (!plan || plan.error) {
+		return plan || {};
+	}
+	if (plan.cancel) {
+		business.cancelBatch(group, plan.cancel.map(row => row.url));
+	} else if (plan.targets.length) {
+		const result = await submit(business, tab, privateWindow, new Set(plan.targets.map(row => row.url)), plan.run);
+		if (result?.error) {
+			return result;
+		}
+	}
+	if (plan.release) {
+		await change(privateWindow, rows => {
+			for (const row of rows) {
+				if (row.run?.group == group && (row.pause == "manual" || row.url == plan.errorUrl)) {
+					delete row.pause;
+				}
+			}
+			if (!rows.some(row => row.run?.group == group && row.pause)) {
+				held.delete(group);
+			}
+		});
+		business.runTasks();
+	}
+	return {};
+}
+
 export async function onBatchMessage(message, sender, business) {
-	const page = browser.runtime.getURL("src/ui/pages/batch-save-urls.html");
-	if (sender.url?.split("#")[0] != page) {
+	const allowed = ["batch-save-urls", "pendings"].map(name => browser.runtime.getURL("src/ui/pages/" + name + ".html"));
+	if (!allowed.includes(sender.url?.split("#")[0])) {
 		return;
 	}
 	try {
@@ -186,6 +309,10 @@ export async function onBatchMessage(message, sender, business) {
 		const privateWindow = Boolean(tab.incognito);
 		const selected = new Set(message.urls);
 		switch (message.method) {
+			case "ui.batch.control":
+				return await control(message, tab, business);
+			case "ui.batch.deletion":
+				return await deletionCommand(message, tab, change);
 			case "ui.batch.get":
 				return await change(privateWindow, async rows => {
 					await fillMissingTitles(rows, privateWindow);
@@ -198,28 +325,46 @@ export async function onBatchMessage(message, sender, business) {
 			case "ui.batch.remove":
 				return await change(privateWindow, rows => {
 					for (let index = rows.length - 1; index >= 0; index--) {
-						if (!rows[index].saving && selected.has(rows[index].url)) {
+						const row = rows[index];
+						if (!row.saving && !row.pause && !row.deleting && selected.has(row.url) &&
+							(!message.saved || saved(row)) && (!message.deleted || row.deleted)) {
 							rows.splice(index, 1);
 						}
 					}
 					return {};
 				});
 			case "ui.batch.save":
-				return await submit(business, tab, privateWindow, selected, message);
+				return await submit(business, tab, privateWindow, selected, { profileName: message.profileName, archive: message.archive });
 		}
 	} catch {
 		return { error: browser.i18n.getMessage("batchChangeFailed") };
 	}
 }
 
-async function submit(business, tab, privateWindow, selected, { profileName, archive }) {
-	const batch = { id: globalThis.crypto.randomUUID(), windowId: tab.windowId, privateWindow };
+export function clearBatchPauses() {
+	held.clear();
+	stopDeletion();
+	return Promise.all([false, true].map(privateWindow => change(privateWindow, rows => {
+		for (const row of rows) {
+			delete row.pause;
+		}
+	})));
+}
+
+async function submit(business, tab, privateWindow, selected, { profileName, archive, group }) {
+	const id = globalThis.crypto.randomUUID();
+	const run = { group: group || id, archive: !!archive, profileName };
+	const batch = { ...run, id, windowId: tab.windowId, privateWindow };
 	const ready = await change(privateWindow, rows => {
-		// A selection can have a different order from the original list.
-		const available = new Map(rows.filter(row => !row.saving).map(row => [row.url, row]));
+		const available = new Map(rows.filter(row => !row.saving && !saved(row) &&
+			(group ? row.run?.group == group : !row.pause)).map(row => [row.url, row]));
 		const selection = Array.from(selected, url => available.get(url)).filter(Boolean);
-		for (const row of selection) {
-			row.saving = batch.id;
+		for (const [index, row] of selection.entries()) {
+			row.saving = id;
+			row.run = run;
+			if (!group) {
+				row.order = index;
+			}
 			delete row.status;
 			delete row.reason;
 		}
@@ -239,7 +384,7 @@ async function submit(business, tab, privateWindow, selected, { profileName, arc
 		const skipped = new Set(result?.skippedUrls);
 		await change(privateWindow, rows => {
 			for (const row of rows) {
-				if (row.saving == batch.id && (!result || result.error || skipped.has(row.url))) {
+				if (row.saving == id && (!result || result.error || skipped.has(row.url))) {
 					delete row.saving;
 					row.status = skipped.has(row.url) ? "batchSaveUrlsSkippedByRule" : "batchRetry";
 				}

@@ -22,9 +22,19 @@
  */
 
 /* global browser, window, document, setInterval, location */
+import { renderControls, groups } from "./batch-controls.js";
 
 document.documentElement.dir = browser.i18n.getMessage("@@bidi_dir");
 
+let batches = new Map();
+async function send(action, data = {}) {
+	const [tab] = await browser.tabs.query({ currentWindow: true, active: true });
+	const result = await browser.runtime.sendMessage({ method: "ui.batch." + action, tabId: tab.id, ...data });
+	if (action != "get") {
+		await refresh(true);
+	}
+	return result;
+}
 const URLLabel = document.getElementById("URLLabel");
 const titleLabel = document.getElementById("titleLabel");
 const resultsTable = document.getElementById("resultsTable");
@@ -35,10 +45,10 @@ const addUrlsButton = document.getElementById("addUrlsButton");
 const viewArchiveButton = document.getElementById("viewArchiveButton");
 document.title = browser.i18n.getMessage("pendingsTitle");
 cancelAllButton.textContent = browser.i18n.getMessage("pendingsCancelAllButton");
-const pauseText = browser.i18n.getMessage("pendingsPauseButton");
-const resumeText = browser.i18n.getMessage("pendingsResumeButton");
+const pauseText = "Pause all saves";
+const resumeText = "Resume all saves";
 pauseButton.textContent = pauseText;
-addUrlsButton.textContent = browser.i18n.getMessage("pendingsAddUrlsButton");
+addUrlsButton.textContent = "View batch";
 viewArchiveButton.textContent = browser.i18n.getMessage("menuViewArchive");
 URLLabel.textContent = browser.i18n.getMessage("pendingsURLTitle");
 titleLabel.textContent = browser.i18n.getMessage("pendingsTitleTitle");
@@ -79,8 +89,16 @@ function resetTable() {
 
 function updateTable(results) {
 	if (results.length) {
-		results.sort((taskInfo1, taskInfo2) => taskInfo1.index - taskInfo2.index);
+		const ids = [...batches.keys()];
+		results.sort((a, b) => ids.indexOf(a.group) - ids.indexOf(b.group));
+		let previous;
 		results.forEach((taskInfo) => {
+			if (previous !== taskInfo.group || !resultsTable.childElementCount) {
+				previous = taskInfo.group;
+				const heading = document.createElement("h3");
+				heading.textContent = previous ? "Batch " + (ids.indexOf(previous) + 1) : "Other saves";
+				resultsTable.append(heading);
+			}
 			const row = document.createElement("div");
 			const cellURL = document.createElement("span");
 			const cellStatus = document.createElement("span");
@@ -138,14 +156,18 @@ async function selectTab(tabId) {
 
 async function refresh(force) {
 	const tasksInfo = await browser.runtime.sendMessage({ method: "downloads.getInfo" });
-	const results = tasksInfo.tasks;
-	const currentState = JSON.stringify(results);
+	const { rows = [], privateWindow } = await send("get");
+	const enabled = (await browser.storage.local.get("chatDeletion")).chatDeletion === true;
+	const results = tasksInfo.tasks.filter(task => !task.group || task.privateWindow == privateWindow);
+	const currentState = JSON.stringify([results, rows, enabled]);
 	paused = tasksInfo.paused;
 	pauseButton.textContent = paused ? resumeText : pauseText;
 	pauseButton.disabled = !results.length;
 	progressLabel.textContent = results.length ? tasksInfo.endedTasksCount + " / " + (tasksInfo.endedTasksCount + results.length) : "";
 	if (previousState != currentState || force) {
 		previousState = currentState;
+		batches = groups(rows);
+		renderControls(document.getElementById("batchControls"), rows, send, enabled, true);
 		resetTable();
 		if (URLDisplayed) {
 			URLLabel.className = "";
@@ -166,5 +188,5 @@ async function refresh(force) {
 			resultsTable.appendChild(row);
 		}
 	}
-	cancelAllButton.disabled = !results.length;
+	cancelAllButton.disabled = !results.length && !rows.some(row => row.deleting || row.pause);
 }

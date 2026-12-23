@@ -683,6 +683,12 @@
 		<details>
 			<summary id="miscLabel"></summary>
 			<div class="option">
+				<label for="chatDeletion">Enable ChatGPT Chat Deletion<br>
+					<small>Deleted conversations cannot be recovered. Should the wrong conversation be deleted, responsibility rests with God alone.</small>
+				</label>
+				<input type="checkbox" id="chatDeletion" disabled>
+			</div>
+			<div class="option">
 				<label for="addProofInput" id="addProofLabel"></label>
 				<input type="checkbox" id="addProofInput">
 			</div>
@@ -854,6 +860,7 @@
 		</div>
 	</main>
 	<script src="/lib/chrome-browser-polyfill.js"></script>
+	<script type="module" src="../bg/chat-deletion-setting.js"></script>
 	<script type="module" src="../bg/ui-options.js"></script>
 	<script type="module" src="../bg/ui-options-menus.js"></script>
 </body>

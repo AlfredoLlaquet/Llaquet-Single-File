@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { addToBatch, openSelectedLinks, recoverBatch, finishBatchUrl, onBatchMessage } from "../src/core/bg/batch-urls.js";
+globalThis.browser = { runtime: { getURL: () => "moz-extension://fork/" } };
+const { addToBatch, openSelectedLinks, recoverBatch, finishBatchUrl, startBatchUrl, onBatchMessage, batchHeld } = await import("../src/core/bg/batch-urls.js");
 import { trackVisibility } from "../src/core/content/chatgpt-visibility.js";
 
 const page = "moz-extension://fork/src/ui/pages/batch-save-urls.html";
@@ -69,11 +70,17 @@ test("A title can arrive after the URL. A failed save keeps the title and explai
 	assert.equal(options.batchTitles.get(chat), "Project notes");
 	const reason = "The conversation did not load.";
 	await finishBatchUrl({ ...options, originalUrl: chat }, false, { title: "ChatGPT" }, reason);
-	assert.deepEqual((await send("get")).rows[0], { url: chat, title: "Project notes", status: "batchRetry", reason });
+	const { run, order, ...failed } = (await send("get")).rows[0];
+	assert.equal(run.group, options.batch.id);
+	assert.equal(order, 0);
+	assert.deepEqual(failed, { url: chat, title: "Project notes", status: "batchRetry", reason });
 	await send("save", { urls: [chat] }, business);
-	assert.deepEqual((await send("get")).rows[0], { url: chat, title: "Project notes", saving: options.batch.id });
+	const waiting = (await send("get")).rows[0];
+	assert.deepEqual([waiting.url, waiting.title, waiting.saving, waiting.active, waiting.reason], [chat, "Project notes", options.batch.id, undefined, undefined]);
 	await finishBatchUrl({ ...options, originalUrl: chat }, true);
-	assert.deepEqual((await send("get")).rows, [{ url: other, title: "Ordinary article" }]);
+	const [complete, remaining] = (await send("get")).rows;
+	assert.equal(complete.status, "saved");
+	assert.deepEqual(remaining, { url: other, title: "Ordinary article" });
 });
 
 test("Submitting the same list twice saves once. A rule, a canceled save and a late addition keep their places.", async () => {
@@ -91,11 +98,15 @@ test("Submitting the same list twice saves once. A rule, a canceled save and a l
 	assert.deepEqual(submitted[0].urls, [chat, other]);
 	await send("remove", { urls: [chat] });
 	await finishBatchUrl({ ...submitted[0].options, originalUrl: chat }, false);
-	assert.deepEqual((await send("get")).rows, [{ url: chat, status: "batchRetry" }, { url: other, status: "batchSaveUrlsSkippedByRule" }, { url: other + "2" }]);
+	assert.deepEqual((await send("get")).rows.map(({ url, status }) => status ? { url, status } : { url }), [{ url: chat, status: "batchRetry" }, { url: other, status: "batchSaveUrlsSkippedByRule" }, { url: other + "2" }]);
 	await send("save", { urls: [chat] }, business);
 	await finishBatchUrl({ ...submitted[0].options, originalUrl: chat }, true);
 	assert.ok((await send("get")).rows[0].saving);
 	await finishBatchUrl({ ...submitted[1].options, originalUrl: chat }, true);
+	assert.deepEqual((await send("get")).rows.map(row => row.url), [chat, other, other + "2"]);
+	await send("save", { urls: [chat] }, business);
+	assert.equal(submitted.length, 2);
+	await send("remove", { urls: [chat, other], saved: true });
 	assert.deepEqual((await send("get")).rows.map(row => row.url), [other, other + "2"]);
 });
 
@@ -117,7 +128,7 @@ test("Saving selected links honors their reading order and leaves the other addr
 		}
 		return {};
 	} });
-	assert.deepEqual((await send("get")).rows, [{ url: remaining }]);
+	assert.deepEqual((await send("get")).rows.map(row => [row.url, row.status]), [[remaining, undefined], [chat, "archived"], [other, "archived"]]);
 });
 
 test("A restart keeps restored tasks and releases interrupted ones. An archive error allows another try.", async () => {
@@ -128,7 +139,7 @@ test("A restart keeps restored tasks and releases interrupted ones. An archive e
 	await recoverBatch([{ options: { ...options, originalUrl: chat } }]);
 	const { rows } = await send("get");
 	assert.ok(rows[0].saving);
-	assert.equal(rows[1].status, "batchRetry");
+	assert.equal(rows[1].status, "canceled");
 	const result = await send("save", { urls: [other], archive: true }, { async addUrlsToArchive() { return { error: "Private archive" }; } });
 	assert.equal(result.error, "Private archive");
 	assert.equal((await send("get")).rows[1].saving, undefined);
@@ -176,4 +187,46 @@ test("A hidden chat can resume or be canceled. Overlapping manual pauses count o
 	doc.hidden = false;
 	doc.dispatchEvent(new Event("visibilitychange"));
 	assert.deepEqual(changes, [true, false, true]);
+});
+
+test("Only the active URL says Saving. Retry goes first. A warning does not stop another save.", async () => {
+	const send = setup();
+	const submissions = [];
+	const business = {
+		async saveUrls(urls, options, profile) {
+			submissions.push({ urls, options, profile });
+			return {};
+		},
+		runTasks() {}
+	};
+	await addToBatch([chat, other]);
+	await send("save", { urls: [chat, other], profileName: "Local" }, business);
+	const options = { ...submissions[0].options, originalUrl: chat };
+	const group = options.batch.group;
+	await startBatchUrl(options);
+	assert.deepEqual((await send("get")).rows.map(row => !!row.active), [true, false]);
+	await finishBatchUrl(options, false, {}, "The chat did not load.", { stop: true });
+	assert.ok(batchHeld({ options }));
+	assert.ok(!batchHeld({ options: { batch: { group: "other" } } }));
+	await send("control", { action: "retry", group, url: chat }, business);
+	assert.equal(submissions.length, 2);
+	assert.deepEqual(submissions[1].urls, [chat]);
+	assert.equal(submissions[1].profile, "Local");
+	assert.ok(!batchHeld({ options }));
+	const retry = { ...submissions[1].options, originalUrl: chat };
+	await finishBatchUrl(retry, true, {}, undefined, {
+		capture: { warnings: ["Two icons could not be saved."], stamp: "message/123" }, download: { id: 8, startTime: "today" }
+	});
+	const [saved, waiting] = (await send("get")).rows;
+	const { eligible } = await import("../src/core/bg/batch-deletion.js");
+	assert.ok(eligible(saved));
+	assert.ok(!eligible(waiting));
+	assert.ok(!eligible({ ...saved, url: "https://chatgpt.com/share/abc" }));
+	assert.ok(!eligible({ ...saved, uncertain: true }));
+	assert.ok(!eligible({ ...saved, copy: undefined }));
+	assert.ok(!batchHeld({ options }));
+	await send("control", { action: "pause", group }, business);
+	assert.ok(batchHeld({ options }));
+	await send("control", { action: "resume", group }, business);
+	assert.ok(!batchHeld({ options }));
 });

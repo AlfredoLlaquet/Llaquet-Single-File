@@ -1,0 +1,42 @@
+#batchControls {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    max-width: 1024px;
+    max-height: 38vh;
+    overflow: auto;
+    margin: 0 auto;
+    font: 13px/1.45 sans-serif;
+    overflow-wrap: anywhere;
+    background: Canvas;
+    color: CanvasText;
+}
+#batchControls section {
+    padding: 6px 9px;
+    border-inline-start: 3px solid #468ac6;
+    border-block-end: 1px solid #9997;
+}
+#batchControls strong { display: block; color: light-dark(#982213, #ffa393); }
+#batchControls button, .batch-actions button, #listActions button {
+    margin: 4px 5px 2px 0;
+    padding: 4px 7px;
+    font: inherit;
+    white-space: normal;
+    min-height: 26px;
+}
+#batchControls .current-save { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#batchControls button:first-of-type { background: #185e98; color: white; }
+#listActions, .batch-actions, .header-buttons { display: flex; flex-wrap: wrap; align-items: center; }
+#listActions { justify-content: flex-end; }
+.urls-row .result-status:not(.failed) { color: inherit; }
+.urls-row .result-status.saved { color: light-dark(#146c45, #85dab1); }
+.urls-row .batch-actions { padding: 0 5px; max-width: 30%; }
+#resultsTable h3 { margin: 0; padding: 7px; background: #80808022; font-size: 13px; }
+@media (max-width: 500px) {
+    #urlsTable .batch-actions { grid-column: 1 / -1; max-width: none; }
+    #urlsTable .result-url-title { white-space: normal; overflow-wrap: anywhere; }
+    .header-buttons { max-width: 100%; }
+    .header-buttons button { white-space: normal; }
+}
+
+.popup { z-index: 3; }
