@@ -13,7 +13,7 @@ const message = { id: "last", status: "finished_successfully" };
 const conversation = { conversation_id: id, current_node: "last", mapping: { last: { message, children: [] } } };
 const row = { url: origin + "/g/g-p-example/c/" + id, copy: { stamp: "message/last" } };
 
-function simulate(t, data = conversation, status = 404, disconnect = false) {
+function simulate(t, data = conversation, status = 200, disconnect = false) {
 	const calls = [];
 	t.mock.method(globalThis, "fetch", async (url, options) => {
 		calls.push([url, options]);
@@ -26,20 +26,19 @@ function simulate(t, data = conversation, status = 404, disconnect = false) {
 		if (calls.length == 3 && disconnect) {
 			throw new Error("The connection closed.");
 		}
-		return globalThis.Response.json({}, { status: calls.length == 3 ? 200 : status });
+		return new globalThis.Response(null, { status });
 	});
 	return calls;
 }
 
-test("A project chat uses one deletion without either file option and a fresh check for absence", async t => {
+test("A project chat uses one deletion without either file option or a second read", async t => {
 	const calls = simulate(t);
 	const result = await deleteById(row, async () => calls.length == 2);
 	assert.deepEqual(result, { deleted: true });
 	assert.deepEqual(calls.map(([url, o]) => [url, o.method]), [
 		[origin + "/api/auth/session", "GET"],
 		[origin + "/backend-api/conversation/" + id, "GET"],
-		[origin + "/backend-api/conversation/id/" + id, "DELETE"],
-		[origin + "/backend-api/conversation/" + id, "GET"]
+		[origin + "/backend-api/conversation/id/" + id, "DELETE"]
 	]);
 	for (const [, request] of calls) {
 		assert.equal(request.redirect, "error");
@@ -67,14 +66,21 @@ test("A canceled confirmation sends no deletion", async t => {
 	assert.equal(calls.length, 2);
 });
 test("A lost acknowledgment never requests a second deletion", async t => {
-	const calls = simulate(t, conversation, 404, true);
+	const calls = simulate(t, conversation, 200, true);
 	await assert.rejects(deleteById(row, () => true));
 	assert.equal(calls.length, 3);
 });
-test("A successful response alone does not establish that the chat was deleted", async t => {
-	const calls = simulate(t, conversation, 200);
-	assert.ok((await deleteById(row, () => true)).error);
-	assert.equal(calls.length, 4);
+test("A successful deletion can have an empty response", async t => {
+	const calls = simulate(t, conversation, 204);
+	assert.deepEqual(await deleteById(row, () => true), { deleted: true });
+	assert.equal(calls.length, 3);
+});
+test("A rejected deletion reports the server error without a second request", async t => {
+	const calls = simulate(t, conversation, 403);
+	const result = await deleteById(row, () => true);
+	assert.equal(result.failed, true);
+	assert.match(result.error, /403/);
+	assert.equal(calls.length, 3);
 });
 test("Share links, ambiguous paths and another host cannot make direct requests", async t => {
 	const calls = simulate(t);

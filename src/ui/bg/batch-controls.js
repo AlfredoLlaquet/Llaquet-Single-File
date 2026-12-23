@@ -37,11 +37,14 @@ export function status(row, enabled) {
 	if (enabled && row.deleted) {
 		return value + " · Deleted from ChatGPT";
 	}
+	if (enabled && row.deletionRequested) {
+		return value + " · Deletion requested through ChatGPT’s menu";
+	}
 	if (enabled && row.deletionError) {
 		return value + " · " + row.deletionError;
 	}
 	if (enabled && row.deleting) {
-		return value + (row.checking ? " · Checking deletion..." : " · Pending deletion");
+		return value + (row.checking ? " · Checking the saved copy and chat..." : " · Pending deletion");
 	}
 	return value;
 }
@@ -137,18 +140,30 @@ export function renderControls(root, rows, send, enabled, pending = false) {
 	if (!pending && rows.length && !root.childElementCount) {
 		section(root, rows.filter(saved).length + " of " + rows.length + " saved");
 	}
-	const deleting = enabled && rows.filter(row => row.deleting);
+	if (!enabled) {
+		return;
+	}
+	const deleting = rows.filter(row => row.deleting);
 	if (deleting.length) {
 		const current = deleting.find(row => row.checking);
 		const paused = deleting.some(row => row.deletionPaused);
 		const run = action => send("deletion", { id: deleting[0].deleting, action });
 		const panel = section(root, "Chat deletion" + (paused ? " paused" : "") + " · " + deleting.length +
-			" remaining" + (current ? " · " + (current.title || current.url) : ""), current?.deletionError);
-		if (current?.deletionError && !current.uncertain) {
-			button(panel, "Retry", () => run("retry"));
-		}
+			" remaining" + (current ? " · " + (current.title || current.url) : ""));
 		button(panel, paused ? "Resume" : "Pause", () => run(paused ? "resume" : "pause"));
 		button(panel, "Cancel deletion", () => run("cancel"));
+	} else {
+		const counts = { deleted: 0, requested: 0, failed: 0, unknown: 0, skipped: 0 };
+		for (const row of rows) {
+			if (row.lastDeletion) {
+				counts[row.lastDeletion]++;
+			}
+		}
+		const labels = { deleted: "deleted", requested: "requested through the menu", failed: "failed", unknown: "with unknown results", skipped: "skipped" };
+		const summary = Object.keys(counts).filter(key => counts[key]).map(key => counts[key] + " " + labels[key]);
+		if (summary.length) {
+			section(root, ["Chat deletion results", ...summary].join(" · "));
+		}
 	}
 }
 

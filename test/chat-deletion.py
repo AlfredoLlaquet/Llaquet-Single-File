@@ -1,4 +1,4 @@
-"""Use only synthetic chats on a private HTTPS server in a fresh Chrome profile."""
+"""Use only synthetic chats on a private HTTPS server in fresh browser profiles."""
 import json
 import runpy
 import sys
@@ -10,6 +10,7 @@ from chrome_session import start_chrome
 
 common = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt.py")))
 deleted = []
+reads = []
 changed = False
 direct = "00000000-0000-4000-8000-000000000009"
 project = "/g/g-p-example/c/" + direct
@@ -29,12 +30,11 @@ class ChatHandler(common["FixtureHandler"]):
         if self.path == "/api/auth/session":
             self.answer({"accessToken": "synthetic"})
         elif self.path == "/backend-api/conversation/" + direct:
-            if endpoint in deleted:
-                self.answer({"detail": "Conversation not found"}, 404)
-            else:
-                last = "reply-" + direct
-                message = {"id": last, "status": "finished_successfully"}
-                self.answer({"conversation_id": direct, "current_node": last, "mapping": {last: {"message": message}}})
+            # Keep returning the original conversation, even after a successful deletion.
+            reads.append(self.path)
+            last = "reply-" + direct
+            message = {"id": last, "status": "finished_successfully"}
+            self.answer({"conversation_id": direct, "current_node": last, "mapping": {last: {"message": message}}})
         else:
             super().do_GET()
 
@@ -72,9 +72,7 @@ def conversation(path):
     <script>
     async function finish() {{
       await fetch('/record/{name}/' + document.querySelector('#files').checked);
-      document.querySelector('#dlg').remove();
-      document.querySelector('nav').remove();
-      history.replaceState(null, '', '/');
+      // Neither the dialog nor the sidebar changes after the click.
     }}
     </script>""".encode()
 
@@ -84,9 +82,38 @@ def record(path):
     return b"ok"
 
 
+def check_firefox(package):
+    # Exercise the installed Firefox background script with missing downloads.
+    # Neither row can reach ChatGPT, even if a test accidentally provides a session.
+    with tempfile.TemporaryDirectory() as work, common["start_browser"](Path(work)) as driver:
+        extension = common["install_extension"](driver, package).id
+        common["open_options"](driver, extension)
+        batch = driver.current_url.rsplit("/", 1)[0] + "/batch-save-urls.html"
+        run = driver.execute_script
+        run("""
+            const batchUrls = [101, 102].map(id => ({
+                title: "Test " + id, url: "https://chatgpt.com/c/" + id, status: "saved",
+                copy: {id, startTime: "2026-01-01T00:00:00Z", bytes: 42, verifiedMessages: 1, stamp: "message/test"}
+            }));
+            return browser.storage.local.set({batchUrls, chatDeletion: true});
+        """)
+        driver.get(batch)
+        wait = WebDriverWait(driver, 30)
+        wait.until(lambda _: run("return document.querySelectorAll('.result-status.saved').length == 2"))
+        run("[...document.querySelectorAll('#listActions button')].find(b=>b.textContent=='Delete Saved ChatGPT Chats').click()")
+        wait.until(lambda _: run("return !!document.querySelector('#confirmChatDeletion')"))
+        run("document.querySelector('#confirmChatDeletion').click()")
+        wait.until(lambda _: "2 skipped" in run("return document.querySelector('#batchControls').innerText"))
+        rows = run("return browser.storage.local.get('batchUrls')")["batchUrls"]
+        assert all("saved file" in row["deletionError"] and not row.get("deleting") for row in rows)
+        print("PASS Firefox skipped both missing downloads without pausing.", flush=True)
+
+
 def main():
     global changed
     package = Path(sys.argv[1]).resolve(strict=True)
+    if sys.argv[2:] == ["firefox"]:
+        return check_firefox(package)
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         downloads = root / "downloads"
@@ -140,7 +167,13 @@ def main():
             result = run("return chrome.storage.local.get('batchUrls')")["batchUrls"]
             print("Deletion results", result, deleted, flush=True)
             assert deleted == ["/record/first/false", "/record/sidebar/false", endpoint]
-            assert result[3]["deleted"] and result[0]["deleted"] and result[2]["deleted"] and "changed" in result[1]["deletionError"]
+            assert reads == ["/backend-api/conversation/" + direct]
+            assert [r["lastDeletion"] for r in result] == ["requested", "skipped", "requested", "deleted"]
+            assert result[3]["deleted"] and "changed" in result[1]["deletionError"]
+            assert all(result[i]["deletionRequested"] and not result[i].get("deleted") for i in [0, 2])
+            wait.until(lambda _: "2 requested through the menu" in run("return document.body.innerText"))
+            assert "1 deleted" in run("return document.body.innerText")
+            assert run("return [...document.querySelectorAll('.batch-actions button')].filter(b=>b.textContent=='Delete from ChatGPT').length") == 1
             assert len(list(downloads.glob("*.html"))) == 4
             print("PASS Deletion was off initially. Dismissing the individual confirmation kept the chat. Bulk deletion kept files and skipped a changed chat.", flush=True)
 

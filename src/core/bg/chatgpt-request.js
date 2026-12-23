@@ -69,10 +69,7 @@ export async function deleteById(row, authorize) {
 	// A lost reply can mean success. Never send a second request to delete.
 	const result = await request("/backend-api/conversation/id/" + id, headers, "DELETE");
 	if (result.ok) {
-		const after = await request(path, headers);
-		if (after.status == 404 && after.headers.get("content-type")?.includes("application/json")) {
-			return { deleted: true };
-		}
+		return { deleted: true };
 	}
-	return { error: "ChatGPT did not confirm that the conversation was removed." };
+	return { failed: true, error: "ChatGPT returned an error for this deletion (HTTP " + result.status + ")." };
 }

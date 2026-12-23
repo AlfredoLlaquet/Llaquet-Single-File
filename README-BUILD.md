@@ -1,6 +1,6 @@
 # Building Llaquet Single File
 
-Version 1.48.0.9, December 23, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
+Version 1.48.0.10, December 23, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
@@ -30,7 +30,7 @@ The `--keyless` build keeps SingleFile’s public Woleet placeholder in all thre
 
 ## Check a change on the Debian 13 QEMU desktop
 
-After changing the software, before integrating a proposed change, and before publishing a new version, check the extension in a clean session. The tests use synthetic conversations and can replace the clipboard. They need a full checkout, including the previous Firefox ZIP in `downloads/`. The source ZIP alone is enough for the build and the Node.js tests.
+Choose checks that exercise the behavior a change could affect. Use a clean session for browser tests. The tests use synthetic conversations and can replace the clipboard. They need a full checkout, including the previous Firefox ZIP in `downloads/`. The source ZIP alone is enough for the build and the Node.js tests.
 
 Prepare three folders together on a machine with Internet access. Use `single-file` for this fork, `upstream` for SingleFile and `single-file-tests` for its companion suite. From the parent folder, run the following commands to get the two reference checkouts. Use fresh folders because the checks adapt the copy of the suite to read the fork’s name and version and to verify that completed batch entries remain in the list.
 
@@ -42,7 +42,7 @@ git -C single-file-tests checkout --detach 04d33c5db3cc7fa5d6487ebbb8d7f2e107c75
 
 In the guest, keep those three folders together. Install Git, Node.js 26 with npm, Bash, zip, unzip, OpenSSL, Python 3, Selenium 4.54.0, Firefox and geckodriver 0.37.1. Set `FIREFOX_BINARY` and `GECKODRIVER` to the full paths of the two executables. For an offline guest, prepare the npm cache with `npm ci` in a matching Linux checkout with the same lockfile, copy the cache to the guest and set `npm_config_offline=true`. The browser tests use local pages.
 
-Open a terminal in `single-file` and run `bash test/check-firefox.sh`. The script builds all three ZIPs, checks the generated files against the commit, runs ESLint and the Node.js tests, and checks the upgrade, conversations, controls, history, pictures and ordinary pages. Each group must pass. To repeat one group, give its name after the script, for example `bash test/check-firefox.sh pictures`. Use `history` for loading earlier messages and retrying an incomplete save. The `functional` group tests the packaged add-on on ordinary pages, in private windows and when creating and viewing proofs. The `unpacked` group repeats those tests with the extension loaded from the checkout.
+Open a terminal in `single-file` and run `bash test/check-firefox.sh`. The script builds all three ZIPs, checks the generated files against the commit, runs ESLint and the Node.js tests, and checks the upgrade, conversations, controls, history, pictures and ordinary pages. For a full run, each group must pass. To repeat one group, give its name after the script, for example `bash test/check-firefox.sh pictures`. Use `history` for loading earlier messages and retrying an incomplete save. The `functional` group tests the packaged add-on on ordinary pages, in private windows and when creating and viewing proofs. The `unpacked` group repeats those tests with the extension loaded from the checkout.
 
 ## Test in Chrome
 
@@ -64,9 +64,19 @@ After building both packages, run `python3 test/firefox-chatgpt-appearance.py ./
 
 ## Build the public packages on GitHub
 
-Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox and Chrome release**, choose **Run workflow** and select the branch containing the candidate. Confirm the commit on the run page. Leave the separate Mozilla workflow alone unless Alfredo specifically asks for it.
+Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox and Chrome release**, choose **Run workflow** and select the branch containing the candidate. Choose **deletion** for a change limited to chat deletion or **all** for the complete suite. Confirm the commit on the run page. Leave the separate Mozilla workflow alone unless Alfredo specifically asks for it.
 
-The release job rehearses both upstream merges in an isolated Git repository with `python3 -B test/upstream-sync.py`. It builds all three ZIPs and rebuilds both extensions from the source ZIP. Every file inside each rebuilt package must match its original. The browser jobs verify the SHA-256 checksums before testing the same downloads. The Firefox jobs cover the upgrade, conversations and ordinary SingleFile pages. The Chrome jobs use a fresh display for each group. The workflow stores the ZIPs and `SHA256SUMS` in the `browser-packages` artifact.
+The **deletion** option runs the batch and request tests in Node.js. In Firefox, two missing downloads must produce two skipped chats without a pause. In Chrome, a local server accepts a deletion but keeps returning the original chat. The test checks that the extension never reads it again. Two simulated menus keep the dialog and sidebar visible after confirmation. The test checks that both clicks go through without deleting files and that the extension skips a changed chat.
+
+To repeat these checks with the release packages on a clean desktop, run the following commands from the repository root.
+
+```sh
+node --test test/batch-urls.test.js test/chatgpt-recovery.test.js
+python3 test/chat-deletion.py singlefile-extension-firefox.zip firefox
+SINGLEFILE_TEST_BROWSER=chrome xvfb-run -a python3 test/chat-deletion.py singlefile-extension-chrome.zip
+```
+
+The **all** option adds the rest of the Node.js and browser tests and rehearses both upstream merges in an isolated Git repository with `python3 -B test/upstream-sync.py`. For either option, the workflow builds all three ZIPs and rebuilds both extensions from the source ZIP. Every file inside each rebuilt package must match its original. The browser jobs verify the SHA-256 checksums before testing the same downloads. The full Firefox suite covers the upgrade, conversations and ordinary SingleFile pages. The Chrome jobs use a fresh display for each group. The workflow stores the ZIPs and `SHA256SUMS` in the `browser-packages` artifact.
 
 ## Refresh the public downloads
 

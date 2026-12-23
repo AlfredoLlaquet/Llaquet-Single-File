@@ -70,9 +70,9 @@ export async function deleteSavedChat({ id, key, stamp }) {
 	}
 	// The active conversation's header can identify an older chat that is
 	// absent from the sidebar. Never open a menu by matching title text.
-	const links = () => visible(document, "nav a[href],aside a[href],[role=\"navigation\"] a[href]")
+	const links = visible(document, "nav a[href],aside a[href],[role=\"navigation\"] a[href]")
 		.filter(link => link.origin == location.origin && conversationKey(link.href) == key && outsideChat(link));
-	const link = unique(links());
+	const link = unique(links);
 	const header = unique(visible(document, [
 		"main header button[data-chat-title-menu=\"true\"][aria-haspopup=\"menu\"]",
 		"header [data-testid=\"conversation-options-button\"]", "#page-header [data-testid=\"conversation-options-button\"]",
@@ -129,11 +129,8 @@ export async function deleteSavedChat({ id, key, stamp }) {
 	const ready = () => here() && !document.hidden && confirm.isConnected && !confirm.disabled && dialog.contains(confirm) &&
 		!Array.from(dialog.querySelectorAll(checks)).some(checked) && latest(root) == stamp;
 	if (!ready() || !await browser.runtime.sendMessage({ method: "ui.batch.authorizeDeletion", id }) || !ready()) {
-		return problem("The extension could not confirm the chat, saved copy and file options.");
+		return { skipped: true, error: "The extension could not confirm the chat, saved copy and file options." };
 	}
 	confirm.click();
-	const verified = await wait(() => !dialog.isConnected && location.origin == "https://chatgpt.com" && !here() && !links().length &&
-		(link || visible(document, "[role=\"status\"],[role=\"alert\"],[data-sonner-toast]").some(node =>
-			/chat (was )?deleted|conversation (was )?deleted|chat eliminado/i.test(node.innerText))));
-	return verified ? { deleted: true } : problem("ChatGPT did not confirm deletion.");
+	return { requested: true };
 }

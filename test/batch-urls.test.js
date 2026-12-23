@@ -233,3 +233,52 @@ test("Only the active URL says Saving. Retry goes first. A warning does not stop
 	await send("control", { action: "resume", group }, business);
 	assert.ok(!batchHeld({ options }));
 });
+
+test("Skipped, rejected and unanswered deletions do not interrupt the next chat", async t => {
+	const send = setup();
+	const { eligible, recoverDeletion } = await import("../src/core/bg/batch-deletion.js");
+	const list = [1, 2, 3, 4].map(id => ({
+		url: "https://chatgpt.com/c/00000000-0000-4000-8000-00000000000" + id,
+		title: "Same title", status: "saved",
+		copy: { id, stamp: "message/final", verifiedMessages: 3, startTime: "today", bytes: 500 }
+	}));
+	await browser.storage.local.set({ chatDeletion: true, batchUrls: list });
+	browser.storage.onChanged = { addListener() {}, removeListener() {} };
+	browser.downloads = { search: async ({ id }) => id && id != 1 ?
+		[{ id, startTime: "today", state: "complete", exists: true, fileSize: 500, filename: id + ".html" }] : [] };
+	const requests = [];
+	t.mock.method(globalThis, "fetch", async (url, options) => {
+		if (url.endsWith("/session")) {
+			return globalThis.Response.json({ accessToken: "synthetic" });
+		}
+		if (options.method == "GET") {
+			return globalThis.Response.json({ id: url.split("/").pop(), current_node: "final",
+				mapping: { final: { message: { id: "final", status: "finished_successfully" } } } });
+		}
+		requests.push(url.at(-1));
+		if (url.endsWith("3")) {
+			throw new Error("Connection closed");
+		}
+		return new globalThis.Response(null, { status: url.endsWith("2") ? 403 : 204 });
+	});
+	const copies = list.map(row => ({ url: row.url, ...row.copy }));
+	assert.deepEqual(await send("deletion", { action: "start", copies }), {});
+	let rows;
+	for (let attempt = 0; attempt < 50; attempt++) {
+		({ rows } = await send("get"));
+		if (!rows.some(row => row.deleting)) {
+			break;
+		}
+		assert.ok(!rows.some(row => row.deletionPaused));
+	}
+	assert.deepEqual(requests, ["2", "3", "4"]);
+	assert.deepEqual(rows.map(row => row.lastDeletion), ["skipped", "failed", "unknown", "deleted"]);
+	assert.match(rows[1].deletionError, /403/);
+	assert.equal(eligible(rows[1]), true);
+	assert.equal(eligible(rows[2]), false);
+	assert.equal(rows[3].deleted, true);
+	const interrupted = { ...list[0], deleting: "old", uncertain: true };
+	recoverDeletion(interrupted);
+	assert.equal(interrupted.lastDeletion, "unknown");
+	assert.equal(eligible(interrupted), false);
+});

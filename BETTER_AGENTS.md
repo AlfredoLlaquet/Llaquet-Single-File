@@ -10,6 +10,19 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.10, December 23, 2026
+
+Alfredo confirmed that ChatGPT deleted conversations even when the extension paused to report an inconclusive second read. Keep every check before deletion. Trust the successful response and never request the chat again to prove its absence. A menu click establishes only that the extension requested deletion. Leave the tab open briefly so the website can send the request. Never switch methods after authorization or automatically repeat an uncertain request.
+
+| Files | Responsibilities |
+| --- | --- |
+| `src/core/bg/chatgpt-request.js`, `src/core/content/chatgpt-deletion.js` | Accept the direct response or record the final menu click. Keep both file options off. |
+| `src/core/bg/batch-deletion.js`, `src/ui/bg/batch-controls.js` | Continue after each individual problem. Report deleted, requested, failed, unknown and skipped outcomes separately. Preserve manual pause, resume and cancellation. |
+| `test/batch-urls.test.js`, `test/chatgpt-recovery.test.js`, `test/chat-deletion.py` | Exercise mixed results, interrupted requests, stale server data, unchanged menus and missing downloads using synthetic records. |
+| `.github/workflows/ci.yml`, `test/check-firefox.sh`, `README-BUILD.md` | Offer focused deletion checks and the complete suite. Both options rebuild the packages from the source ZIP. Choose the scope for each release. |
+
+The 21 focused Node.js checks passed locally. The GitHub release still needs to verify the packages and both browser tests. Run the manual release on the candidate branch with the deletion checks. Record the run here, verify all nine downloads and promote only after the release succeeds. Do not use real conversations for testing.
+
 ## Version 1.48.0.9, December 23, 2026
 
 Alfredo reported a Chromium tab crash between saves, a detached gradient under generated pictures and a deletion failure. The supplied archive matched the size and checksum of all four parts together. The overlay sat beside a preview button rather than beside the image itself. The crash code does not establish a memory shortage. Preserve the controls, original bytes and independent offline image sources. Keep personal samples out of the repository.
@@ -267,7 +280,7 @@ Design and implement for performance, reliability and robustness. Replace an exi
 - Display the reader’s available image attachments directly above their own message, in attachment order, even when the live chat presents them as thumbnails. Preserve the position of images that form part of a reply.
 - Keep visible controls in and beside messages, including their labels and icons. Disconnect them from their actions in the archive. A reference can be the entire prompt. Check the message separately from its action bar so a Copy button cannot conceal a missing reply. Keep ordinary links in replies usable. Keep the sidebar and unsent drafts out of the archive.
 - Keep responsibilities recognizable. Browser controls initiate a save, the background manages the job, the content script reads the tab, and SingleFile prepares the archive. Keep ChatGPT-specific selectors and traversal together. Prefer existing components and explicit names that a maintainer can trace from Firefox into the source.
-- Test new features and existing behavior exhaustively. For a capture change, reopen the downloaded HTML in Firefox and compare it with the original conversation, including messages that disappeared from the live document. Exercise full and partial saves, controls, side-by-side installation and relevant ordinary SingleFile commands. Record which build and browser each result covers.
+- Select tests according to what could realistically break, the consequences of a defect and what inspection alone cannot establish. Run the full suite when the scope or risk warrants it. Avoid repeating successful checks without a reason to expect different results. For a capture change, reopen the downloaded HTML in Firefox and compare it with the original conversation, including messages that disappeared from the live document. Exercise full and partial saves, controls, side-by-side installation and relevant ordinary SingleFile commands. Record which build and browser each result covers.
 - Maintain extensive, detailed, well-structured documentation that people can navigate and read. Write the fork's `README.md` for people using either browser. Explain its scope, installation, updating and use, then end it with **Nerd Section**, containing technical details. Put reproducible build instructions in the build guide and implementation rationale and verification here. Explain an unresolved limitation at the point where it affects the reader.
 - Provide **Download for Chrome** and **Download for Firefox** links next to each browser’s installation instructions. Link the source ZIP from the **Nerd Section**. Keep the four-part version identical in both manifests. Publish versioned filenames and refresh the unversioned copies from the same build. [Build guide](README-BUILD.md#refresh-the-public-downloads).
 - Use the existing JavaScript conventions, including ES modules, tabs, double quotes and semicolons. Change source in `src/` and regenerate affected checked-in bundles with the production Rollup configuration. Keep third-party licenses and attributions with redistributed software.
