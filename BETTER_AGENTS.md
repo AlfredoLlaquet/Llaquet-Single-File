@@ -24,6 +24,7 @@ The new files extend the repository map as follows.
 | `src/core/content/chatgpt-deletion.js` | Checks the chat and its final message, operates the web menus and reports the outcome. |
 | `src/ui/bg/chat-deletion-setting.js` | Stores the local opt-in under Misc. |
 | `src/ui/bg/batch-controls.js`, `src/ui/pages/batch-controls.css` | Share progress, pause, recovery and deletion controls across views. |
+| `test/upstream-batch-retention.patch` | Adapts the original archive test for both packaged and unpacked Firefox. Run 13 expected an empty list. Require both rows to say Added to archive and keep all the original checks for order, open tabs and downloads. |
 | `test/chat-deletion.py` | Tests the packaged Chrome extension against an isolated server, including a changed conversation and an initially checked file option. |
 
 [Release check 13](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51242956630) started from [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ea4bca6a5e8ffe657a1ffcb0d5ab642760b89fdf). All 185 local tests and the JavaScript style checks passed.

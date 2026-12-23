@@ -74,11 +74,13 @@ case ${1:-all} in
             echo "Use the single-file-tests revision listed in README-BUILD.md." >&2
             exit 1
         fi
-        patch="$PWD/test/upstream-singlefile-variables.patch"
+        patches=("$PWD/test/upstream-singlefile-variables.patch" "$PWD/test/upstream-batch-retention.patch")
         cd "$suite"
-        if ! git apply --reverse --check --unidiff-zero "$patch" 2>/dev/null; then
-            git apply --unidiff-zero "$patch"
-        fi
+        for patch in "${patches[@]}"; do
+            if ! git apply --reverse --check --unidiff-zero "$patch" 2>/dev/null; then
+                git apply --unidiff-zero "$patch"
+            fi
+        done
         export SF_FIREFOX_PATH="${FIREFOX_BINARY:-${SF_FIREFOX_PATH:-}}"
         arguments=(--browser=firefox --shard="${2:-1/1}")
         if [[ $1 == functional ]]; then

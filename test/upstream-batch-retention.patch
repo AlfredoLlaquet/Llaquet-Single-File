@@ -1,0 +1,13 @@
+diff --git a/extension/specs/archive-builder.spec.mjs b/extension/specs/archive-builder.spec.mjs
+index 8d734f1..484e191 100644
+--- a/extension/specs/archive-builder.spec.mjs
++++ b/extension/specs/archive-builder.spec.mjs
+@@ -327,0 +328,3 @@ export async function run({ session, fixtures, test }) {
++			const readStatuses = "[...document.querySelectorAll('#urlsTable .result-status.saved')].map(row => row.textContent).join('|')";
++			const expectedStatuses = urls.map(() => "Added to archive").join("|");
++			const statuses = await waitFor(() => session.evaluate(batchTab, readStatuses), value => value == expectedStatuses);
+@@ -329,2 +332,2 @@ export async function run({ session, fixtures, test }) {
+-			if (listedCount != "0") {
+-				return "the batch page still lists " + listedCount + " URL(s)";
++			if (listedCount != String(urls.length) || statuses != expectedStatuses) {
++				return "the batch page lists " + listedCount + " URL(s) with these statuses " + JSON.stringify(statuses);
