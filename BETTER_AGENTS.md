@@ -21,7 +21,15 @@ Alfredo confirmed that ChatGPT deleted conversations even when the extension pau
 | `test/batch-urls.test.js`, `test/chatgpt-recovery.test.js`, `test/chat-deletion.py` | Exercise mixed results, interrupted requests, stale server data, unchanged menus and missing downloads using synthetic records. |
 | `.github/workflows/ci.yml`, `test/check-firefox.sh`, `README-BUILD.md` | Offer focused deletion checks and the complete suite. Both options rebuild the packages from the source ZIP. Choose the scope for each release. |
 
-The 21 focused Node.js checks passed locally. [Run 22](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51298915857) is checking the packages and both browsers on `4989671`. Verify all nine downloads and promote only after the release succeeds. Do not use real conversations for testing.
+[Run 22](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51298915857) passed on [revision 4989671](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/49896718a9b7e36ded52c6631d4b58354c75e75a). All 21 focused Node.js tests passed locally and on GitHub. The local environment had no QEMU executable. GitHub’s release machines ran the packaged browser tests. Firefox 162.0.2 skipped two missing downloads without pausing. Chrome 159.0.8154.58 recorded both menu clicks despite unchanged dialogs, skipped a changed chat, accepted a successful deletion without rereading the chat and kept the downloaded files. The tests used invented conversations only.
+
+The source ZIP reproduced every file in both browser packages. All nine paths in the [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/bc980ad4d1f4a71d60c16117a1f6efb720683af1) matched the release build.
+
+| Package | SHA-256 |
+| --- | --- |
+| Chrome | `cbda3bb323e9649e9651fe46f4ee6b31cf22963a9cc231d29b35da7e7ef558f2` |
+| Firefox | `db00a5b0381d3db528e446eff0e5d886fb0974a6dc7fe8eb927502772b80232e` |
+| Source | `53ef7b8e3f919222dde7e698c1e0f760cb434222d8b12becdd766a8bac0461f2` |
 
 ## Version 1.48.0.9, December 23, 2026
 
