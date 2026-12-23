@@ -16,7 +16,7 @@ Only the side panel that started a batch can delete chats it saved. The panel re
 
 | Files | Responsibilities |
 | --- | --- |
-| `src/ui/pages/panel.html`, `src/ui/bg/panel-deletion.js` | Own the queue in the panel document and end its session on closure. A browser tab loading the same address has no session. |
+| `src/ui/pages/panel.html`, `src/ui/bg/ui-panel.js`, `src/ui/bg/panel-deletion.js` | Own the queue in the panel document and end its session on closure. A browser tab loading the same address has no session. |
 | `src/core/bg/batch-urls.js`, `src/ui/bg/index.js` | Return the new batch identifier to its caller and record results against the matching save. The background handles no deletion commands. |
 | `src/core/bg/batch-deletion.js`, `src/core/bg/chatgpt-request.js` | Run in the panel. Group addresses by conversation, use the signed-in session and submit one DELETE per identifier. Continue after rejected or unanswered requests. |
 | `src/ui/bg/batch-controls.js`, `ui-batch-save-urls.js`, `ui-pendings.js`, `chat-deletion-setting.js`, `src/ui/pages/options.html` | Provide the local setting, confirmation, filtered selection and queue controls exclusively in the panel. Share save controls and recorded outcomes across views. |
@@ -26,7 +26,7 @@ Only the side panel that started a batch can delete chats it saved. The panel re
 
 The opt-in starts disabled. Confirming a selection submits it without reading the conversations, checking local files, requesting file deletion or opening website menus. The panel keeps credentials in memory for the operation. A private window without access to its own signed-in session cannot use regular cookies. An unanswered request is recorded as unknown. Do not retry it.
 
-**Package verification.** All 21 focused Node.js tests passed locally. [Run 23](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51322603446) tests [revision f217b5b](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/f217b5b0e770fb7c1e2f3e4a61e70c4e927d52d4) in Firefox and Chrome and checks both packages against the source ZIP.
+**Package verification.** [Run 23](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51322603446) passed the build, source comparison and Firefox checks. In Chrome, Settings opened with the deletion option hidden. The panel now creates its session before loading Settings. Run the packaged deletion checks again on both browsers.
 
 ## Version 1.48.0.10, December 23, 2026
 

@@ -4,9 +4,7 @@ import { createPanelSession } from "../../core/bg/batch-deletion.js";
 
 // Only the top-level panel hosts the session. Opening panel.html or a
 // #side-panel address in a browser tab must never create one.
-window.batchPanel = openPanel();
-
-async function openPanel() {
+export async function openPanel() {
 	const api = browser.tabs.getCurrent ? browser : globalThis.chrome;
 	if (window.top != window || await api.tabs.getCurrent()) {
 		return;

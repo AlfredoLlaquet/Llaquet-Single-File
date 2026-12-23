@@ -6,14 +6,12 @@ const input = document.getElementById("chatDeletion");
 if (globalThis.frameElement?.id == "view-panel") {
 	globalThis.parent.batchPanel?.then(panel => {
 		if (panel) {
+			input.checked = panel.enabled;
+			input.disabled = false;
 			input.parentElement.hidden = false;
 		}
 	});
 }
-browser.storage.local.get("chatDeletion").then(settings => {
-	input.checked = settings.chatDeletion === true;
-	input.disabled = false;
-});
 input.addEventListener("change", async event => {
 	event.stopPropagation();
 	input.disabled = true;

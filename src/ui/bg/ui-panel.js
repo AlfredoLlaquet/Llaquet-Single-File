@@ -21,7 +21,8 @@
  *   Source.
  */
 
-/* global browser, document */
+/* global browser, document, window */
+import { openPanel } from "./panel-deletion.js";
 
 document.documentElement.dir = browser.i18n.getMessage("@@bidi_dir");
 
@@ -30,6 +31,8 @@ const pendingsTab = document.getElementById("tab-pendings");
 const batchSaveUrlsTab = document.getElementById("tab-batch-save-urls");
 const archiveTab = document.getElementById("tab-archive");
 const viewPanel = document.getElementById("view-panel");
+// Make the session available before any view can load its settings.
+window.batchPanel = openPanel();
 
 optionsTab.textContent = optionsTab.title = browser.i18n.getMessage("optionsTitle");
 pendingsTab.textContent = pendingsTab.title = browser.i18n.getMessage("pendingsTitle");
@@ -64,3 +67,4 @@ archiveTab.onclick = () => {
 	archiveTab.classList.add("tab-selected");
 	viewPanel.src = "archive.html#side-panel";
 };
+optionsTab.click();

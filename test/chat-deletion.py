@@ -171,7 +171,7 @@ def main():
 
         try:
             click("open")
-            wait.until(lambda _: run("return view()?.querySelector('#chatDeletion')?.disabled === false"))
+            WebDriverWait(driver, 10).until(lambda _: run("return view()?.querySelector('#chatDeletion')?.disabled === false"))
             assert run("const c = view().querySelector('#chatDeletion'); return !c.checked && !c.parentElement.hidden")
             run("view().querySelector('#chatDeletion').click()")
             wait.until(lambda _: run("return browser.storage.local.get('chatDeletion').then(s=>s.chatDeletion)"))
@@ -235,6 +235,16 @@ def main():
             driver.switch_to.window(original)
             print("Batch rows", rows(), flush=True)
             print(run("return [window.panelError, view()?.body?.innerText, document.body.innerText]"), flush=True)
+            print(run("""
+                const panel = panelView();
+                if (!panel) return "The panel is closed.";
+                const api = panel.chrome?.sidePanel ? panel.chrome : panel.browser;
+                return Promise.all([
+                    panel === panel.top, api.tabs.getCurrent().then(tab => tab?.id),
+                    api.windows.getCurrent().then(w => w.id), view()?.defaultView?.frameElement?.id,
+                    panel.batchPanel?.then(session => session ? "Session present" : "No session", String)
+                ]);
+            """), flush=True)
             raise
 
 
