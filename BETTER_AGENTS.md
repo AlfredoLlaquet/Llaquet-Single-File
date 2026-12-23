@@ -26,7 +26,7 @@ Alfredo requested the full BSD first banner above the title, two levels of navig
 | `bsd-first.svg` | Original public domain badge from [BSD first](https://github.com/AlfredoLlaquet/bsd-first). Include it in all three packages. |
 | `screenshots/Llaquet-SingleFile-Capturing.svg`, `screenshots/Llaquet-SingleFile-AddCurrentToBatch.svg`, `screenshots/Llaquet-SingleFile-BatchSave.svg` | Frame the progress panel, context menu and batch list for GitHub. |
 
-On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering the collector, archive, Chrome transfer and batch controls. The large assembly used 513 references to a one-megabyte synthetic payload. The separate browser test in `test/batch-save.py` compares twelve distinct embedded images byte for byte and opens the file offline. The release workflow must pass in both browsers before publication. Review the browser jobs, verify all nine download paths and record the results here.
+On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering the collector, archive, Chrome transfer and batch controls. The large assembly used 513 references to a one-megabyte synthetic payload. The separate browser test in `test/batch-save.py` compares twelve distinct embedded images byte for byte and opens the file offline. Run the release workflow in both browsers and verify all nine download paths before publication.
 
 [Release check 15](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51262647787) caught an obsolete simulation in `test/download-proof-bom.test.js`. Its substitute for a Blob had neither a byte count nor a slice method. The revised test uses the real Blob implementation, checks the retry byte count and retains the original proof and debug assertions. All twelve tests in that group passed on the Debian QEMU desktop. Repeat the release workflow on the corrected commit.
 
@@ -38,7 +38,19 @@ The Firefox debug check in run 16 exposed a second stop after the test server re
 
 Chromium 156.0.8078.79 on the Debian QEMU desktop saved a 9,845,681-byte HTML file through the batch page. All twelve PNGs matched the original bytes and all twelve messages and pictures reopened offline. The server and conversation were local simulations. Repeat the full release checks with the debug fix before publishing.
 
-[Release check 18](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51264925243) is testing [the debug fix](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ea1c4f01d1d64dfa7c1e0aa98b1065c998b5db56). Review every job, compare all nine downloads with the build checksums and verify the two branch tips after publication.
+[Release check 18](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51264925243) passed on [the debug fix](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ea1c4f01d1d64dfa7c1e0aa98b1065c998b5db56). All 192 Node.js tests passed, and the source ZIP reproduced both browser packages. All 31 jobs passed after one retry. One test of the unpacked Firefox extension timed out waiting for the archive tab. It took 0.4 seconds on retry with the same packages, assertion and timeout. The reason for the intermittent delay is unknown. All 109 checks in that group passed. In debug mode, a rejected WebDAV save paused once and offered recovery after Continue.
+
+Firefox 162.0.2 and Chrome 159.0.8154.58 both preserved all twelve original PNGs, reopened the gallery offline and saved 500 messages in order in each of two scrolling layouts. The simulated deletion test kept the downloaded files and skipped a changed conversation. No live chat or account was used.
+
+A separate manual Chromium save on the Debian QEMU desktop added a missing thirteenth picture. The 9,846,206-byte file contained the warning and reopened offline with all twelve messages and all twelve available pictures, each identical to its original. All 44 focused checks passed after the debug fix. These tests did not reproduce the original FreeBSD tab crash. The attached 730-byte file contained no conversation to recover.
+
+The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/9d7d08b241fc130fd5963d2e44ef67e1db99a81c) contains three versioned packages. Each matched the build checksum and both unversioned copies. The ZIP integrity checks passed.
+
+| Package | SHA-256 |
+| --- | --- |
+| Firefox | `6060e00bd46d949a4ba9ce06107c5c9c15250ec3b754e3df3e2704ac6889b57f` |
+| Chrome | `0bfc621194cb258a53a323d4f68012bbcfc5bf36d60737220732ce5ff5e4a80a` |
+| Source | `17f16cd9a73d2f88d8e8024598b11f87c90abb05eb4866ab534ff50dbc25a891` |
 
 ## Version 1.48.0.7, December 23, 2026
 
