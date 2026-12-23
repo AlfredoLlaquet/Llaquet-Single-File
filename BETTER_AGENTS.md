@@ -18,7 +18,15 @@ Alfredo requested focused tests for this release. The `column` case in `test/fir
 
 ### Verification for 1.48.0.6
 
-[Release check 12](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51221908722) is testing [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ed4bbeef1b3742b8429c03907d7277bc187ed24e). Check the build, the column case in Chrome and Firefox, and all nine downloads against the build checksums. The temporary release workflow uses only the column case and collects the rebuilt content script from the tested Firefox package. Restore the regular workflow after the run. Record the results here before promotion.
+[Release check 12](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/51221908722) built [the candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/ed4bbeef1b3742b8429c03907d7277bc187ed24e). Chrome 159.0.8154.58 and Firefox 162.0.2 both measured zero margins in the original narrow pane. Each browser saved all six messages and reopened the HTML offline at 1,100 and 540 pixels. All six columns stayed centered and retained their padding and intended width. This was a focused check with a simulated conversation. We did not run the full suite or test a separate FreeBSD Chromium installation.
+
+The three packages contain the corrected source, README and original WebP files. GitHub displayed all three illustrations. The versioned downloads and both sets of unversioned copies matched the tested ZIPs. The checked-in content script matches the one in the Firefox ZIP. The release workflow has returned to its usual test selection. The new column case also runs in the regular Firefox appearance and Chrome controls checks.
+
+| ZIP | SHA-256 |
+| --- | --- |
+| Chrome | `6edae114ac488a437e0c893bcbc0635662e17f67d6b72ed741417ed55a5edc65` |
+| Firefox | `c378b3307b73daf7f00372e24ab2f2801abb1728332d42cf9cedf1278c85e5db` |
+| Source | `f4f2755e2a97b57ad8356c0c5d9eca4a2b240c8c4d8bc81fd302fa0bf2b61c90` |
 
 ## Version 1.48.0.5, December 23, 2026
 
