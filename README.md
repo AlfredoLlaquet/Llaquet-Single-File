@@ -26,6 +26,7 @@ Alfredo Llaquet-Alsina’s extension builds on Gildas Lormeau’s [SingleFile fo
     - [Building from source](#building-from-source)
     - [Running the Chrome tests](#running-the-chrome-tests)
     - [Running the Firefox tests](#running-the-firefox-tests)
+    - [Version 1.48.0.6](#version-14806)
     - [Version 1.48.0.5](#version-14805)
     - [Version 1.48.0.3](#version-14803)
     - [Version 1.48.0.2](#version-14802)
@@ -68,7 +69,7 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
-[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.5.zip
+[chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.6.zip
 
 ## Install in Firefox
 
@@ -82,7 +83,7 @@ You’ll find **Llaquet Single File** in Firefox’s **Extensions** menu. It can
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
 
-**Version 1.48.0.5** waits for ChatGPT to display the requested conversation before saving it in a batch. Both browsers show tab titles in the list and close the tabs the extension opened for the batch. They can also keep small icons that finish loading while the save is in progress.
+**Version 1.48.0.6** keeps messages in the same centered column when you open a saved conversation in a wider window. The fix applies to new saves. To correct an older copy, save the conversation again.
 
 **Version 1.48.0.3** renames the extension and adds [batch saving for ChatGPT conversations](#save-a-batch-of-urls). Firefox recognizes the renamed extension by its existing add-on identifier.
 
@@ -96,7 +97,7 @@ If you are upgrading from a version before 1.47.0.1, Firefox saves pages to your
 
 If you previously assigned your own shortcut to **Save the selected tabs or their selected contents**, Firefox keeps that choice when you update.
 
-[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.5.zip
+[firefox-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Firefox-1.48.0.6.zip
 
 ## Save a conversation
 
@@ -114,6 +115,10 @@ In each tab, the shortcut saves the highlighted content. When nothing is highlig
 3. **Cancel** stays at the top right of the panel. Immediately to its left, **Pause** stops the save and changes to **Resume**. When you can skip a wait, **Skip** appears to the left of **Pause**. The buttons stay in place as the panel changes size. The extension restores your reading position when collection ends.
 4. Open the saved HTML file from your browser’s **Downloads**. Use **Ctrl+F** to find text anywhere in the saved conversation, or **Command+F** on a Mac. The file also opens when you are offline.
 
+![The save panel shows 72 ChatGPT messages and the Pause and Cancel buttons.](screenshots/Llaquet-SingleFile-Capturing.webp)
+
+*The counter in the upper right shows how many messages the extension has collected.*
+
 **If a picture takes too long**, click **Skip** to continue without the item named in the panel. Several pictures can load at once. The extension never waits for icons or for images that ChatGPT marks as deleted or unavailable.
 
 ChatGPT sometimes shows an empty box before it supplies an image address. The extension waits up to three seconds for that address. If ChatGPT replaces the box with text in a finished reply, the extension keeps the text, caption and links and moves on immediately. Each image or visualization gets up to 20 seconds in all. Pausing stops the clock.
@@ -128,11 +133,19 @@ A note about message order can mean two things. The browser may never have shown
 
 You can collect pages as you browse and save them later. Right-click a page and open the **Llaquet Single File** menu. **Add current tab to batch** adds the page you’re reading. **Add selected tabs to batch** adds the tabs you’ve selected in that window, in tab order. Wait for the confirmation on the page before changing the selection. Right-click a link to choose **Add link to batch** without opening the destination.
 
+![The Llaquet Single File menu in Chrome with Add current tab to batch highlighted.](screenshots/Llaquet-SingleFile-AddCurrentToBatch.webp)
+
+*Add the page you’re reading without opening the batch list.*
+
 To collect several links from a page, highlight the text containing the links, right-click the selection and choose **Save selected links**. The tab that opens shows just those links in their order on the page. Click **Show all URLs** to include the rest of your batch.
 
 Open **Batch save URLs** to review the list. The side panel has **Add current tab** and **Add selected tabs**. When the list fills a browser tab, the only new button is **Add selected tabs**. Leave the list open and hold **Ctrl** (**Command** on a Mac) while clicking the other tabs you want to include. The extension skips its own pages and browser settings. You can also paste one address or click **Add URLs…** to paste several, one per line.
 
 The list shows each tab’s title. Hold the pointer over a title to see the full address. If you paste a link or the extension has no title for a page, the list can show the address until a title is available. You can search the full list by title or address.
+
+![The Batch save URLs panel lists eight pages by title with a remove button beside each one.](screenshots/Llaquet-SingleFile-BatchSave.webp)
+
+*Review the titles, remove any pages you don’t need, then click **Save pages**.*
 
 The panel and the full tab share one list across ordinary windows in the same browser profile. Closing the list or restarting the browser preserves unsaved addresses and titles. Adding the same URL twice leaves one copy. Private windows use a separate list that expires when the browser session ends.
 
@@ -259,7 +272,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.5** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.48.0.6** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -271,7 +284,7 @@ The GitHub project ZIP includes the built Firefox extension inside a top-level f
 
 #### Building from source
 
-The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.5.zip).
+The corresponding source ZIP includes the capture engine, build scripts, dependency lockfile, tests, and license notices. [Download the corresponding source](https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Source-1.48.0.6.zip).
 
 Install Node.js 26 with npm, Bash and the `zip` command. Extract the source ZIP, open a terminal in the folder containing `build-extension.sh`, and run these commands.
 
@@ -307,6 +320,10 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.48.0.6
+
+ChatGPT centers the conversation by letting the browser divide the spare space equally between the left and right margins. In a narrow pane, both margins can measure zero. Earlier versions sometimes saved those zeros for one reply, leaving it against the left edge when the other messages moved to the center of a wider window. The extension now preserves ChatGPT’s centering rule each time it copies the conversation column. The text inside each message keeps its own alignment.
 
 #### Version 1.48.0.5
 

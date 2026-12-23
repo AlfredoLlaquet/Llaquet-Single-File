@@ -694,7 +694,15 @@ function wrapColumn(source, child, context) {
 		const properties = new Map();
 		if (style.maxWidth != "none" || parseFloat(style.paddingLeft) || parseFloat(style.paddingRight)) {
 			addProperties(properties, style, ["box-sizing", "max-width", "padding-left", "padding-right"]);
-			inlineMargins(properties, style, parent);
+			// ChatGPT centers the reading column with mx-auto. In a narrow or padded
+			// pane both margins can measure zero, even when the column is centered.
+			// Keep the rule on each copy so it still works in a wider offline window.
+			if (style.maxWidth != "none" && parent.classList.contains("mx-auto")) {
+				properties.set("margin-left", "auto");
+				properties.set("margin-right", "auto");
+			} else {
+				inlineMargins(properties, style, parent);
+			}
 			const wrapper = context.archive.createElement("div");
 			wrapper.className = ruleClass(context.state, cssText(properties));
 			wrapper.append(child);

@@ -18,7 +18,7 @@ npm ci --no-fund --no-audit
 node chrome/assemble.mjs
 node --test test/removed-destinations.test.js
 
-documentation=(LICENSE THIRD_PARTY_NOTICES.txt README.md README-BUILD.md privacy.md contributors.md AGENTS.md BETTER_AGENTS.md)
+documentation=(screenshots LICENSE THIRD_PARTY_NOTICES.txt README.md README-BUILD.md privacy.md contributors.md AGENTS.md BETTER_AGENTS.md)
 source_zip=singlefile-extension-source.zip
 firefox_zip=singlefile-extension-firefox.zip
 chrome_zip=singlefile-extension-chrome.zip
@@ -28,7 +28,7 @@ zip -qr "$source_zip" "${documentation[@]}" manifest.json package.json package-l
     -x '*/__pycache__/*' '*.py[co]'
 
 package_files=(manifest.json lib _locales src "${documentation[@]}")
-cp "${documentation[@]}" .staging/chrome/
+cp -R "${documentation[@]}" .staging/chrome/
 # Chrome always uses the public placeholder. The optional publishing key
 # belongs only to a separately requested Firefox store build.
 (cd .staging/chrome && zip -qr "../../$chrome_zip" "${package_files[@]}")

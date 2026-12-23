@@ -58,6 +58,10 @@ For a shorter check, replace `all` with `smoke`. The release divides the longer 
 
 To check the batch list alone after building, run `bash test/check-firefox.sh batch` and `xvfb-run -a bash test/check-chrome.sh batch`. Both commands use the same local test pages. The test adds two tabs with the same title and checks that their addresses stay distinct. It replaces the loading screen of a project chat, switches tabs, checks the waiting conversation and reopens the downloads offline. It also checks that the extension closes its own tabs after success, a redirect to another chat or a cancellation.
 
+## Check the conversation column
+
+After building both packages, run `python3 test/firefox-chatgpt-appearance.py ./singlefile-extension-firefox.zip column` for Firefox. For Chrome, run `SINGLEFILE_TEST_BROWSER=chrome xvfb-run -a -s '-screen 0 1600x1200x24' python3 test/firefox-chatgpt-appearance.py ./singlefile-extension-chrome.zip column`. Each browser saves a synthetic conversation in a narrow pane with padding on both sides. A fresh browser profile opens the saved HTML offline and checks each message at two window widths.
+
 ## Build the public packages on GitHub
 
 Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox and Chrome release**, choose **Run workflow** and select the branch containing the candidate. Confirm the commit on the run page. Leave the separate Mozilla workflow alone unless Alfredo specifically asks for it.

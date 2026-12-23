@@ -1,6 +1,6 @@
 """Compare a real toolbar download with the live chat, and exercise the capture controls.
 
-Run: python3 test/firefox-chatgpt-appearance.py <Firefox ZIP> [light|dark|controls ...]
+Run: python3 test/firefox-chatgpt-appearance.py <Firefox ZIP> [light|dark|column|controls ...]
 The Firefox, geckodriver, Selenium and OpenSSL requirements match firefox-chatgpt.py.
 Both local themes are measured at two widths with networking disabled for the archive.
 """
@@ -283,6 +283,60 @@ def verify_appearance(filename, live, directory, theme):
             compare(theme, width, live[width], measure(reader))
 
 
+def capture_column(driver, extension_id, url, directory):
+    driver.set_window_size(600, 780)
+    driver.get(url)
+    # A padded parent makes the centered column narrower than its parent
+    # even when the browser reports zero for both automatic margins.
+    margins = driver.execute_script("""
+        const column = document.querySelector(".thread-column");
+        column.parentElement.style.paddingInline = "12px";
+        column.classList.add("mx-auto");
+        column.style.maxWidth = "808px";
+        column.style.paddingInline = "20px";
+        const turns = [...column.querySelectorAll(".turn")].slice(4, 10);
+        column.replaceChildren(...turns);
+        turns.forEach((turn, index) => {
+            turn.dataset.testid = "conversation-turn-" + (index + 1);
+            turn.dataset.turnId = "turn-" + (index + 1);
+        });
+        const style = getComputedStyle(column);
+        return [style.marginLeft, style.marginRight,
+            column.parentElement.clientWidth - column.getBoundingClientRect().width];
+    """)
+    assert margins == ["0px", "0px", 24], margins
+    before = set(directory.glob("*.html"))
+    toolbar.click_toolbar(driver, extension_id)
+    return download(driver, directory, before)
+
+
+def verify_column(filename, directory):
+    with toolbar.start_browser(directory) as reader:
+        set_offline(reader, True)
+        reader.get(filename.as_uri())
+        for width in WIDTHS:
+            reader.set_window_size(width, 780)
+            available, columns = reader.execute_script("""
+                const messages = [...document.querySelectorAll("article[data-message-author-role]")];
+                return [document.documentElement.clientWidth, messages.map(article => {
+                    const column = [...article.querySelectorAll("div")].find(element =>
+                        getComputedStyle(element).maxWidth === "808px");
+                    if (!column) return null;
+                    const rect = column.getBoundingClientRect();
+                    const style = getComputedStyle(column);
+                    return [rect.left, rect.width, style.paddingLeft, style.paddingRight, article.innerText];
+                })];
+            """)
+            assert len(columns) == 6, columns
+            expected_width = min(808, available - 24)
+            for number, column in enumerate(columns, 5):
+                assert column and f"Additional message {number} in the conversation." in column[4], columns
+                left, actual_width, start, end, _ = column
+                assert abs(actual_width - expected_width) < 1 and start == end == "20px", column
+                assert abs(left - (available - expected_width) / 2) < 1, (available, column)
+            print(f"PASS all six messages centered offline in {available}px, including the final reply", flush=True)
+
+
 def watch_panel(driver):
     # A phase that appears and disappears between painted frames cannot be read.
     driver.execute_script("""
@@ -371,14 +425,15 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     package = Path(sys.argv[1]).resolve(strict=True)
-    cases = sys.argv[2:] or ["light", "dark", "controls"]
-    if set(cases) - {"light", "dark", "controls"}:
+    cases = sys.argv[2:] or ["light", "dark", "column", "controls"]
+    if set(cases) - {"light", "dark", "column", "controls"}:
         sys.exit(__doc__)
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         directory = root / "downloads"
         directory.mkdir()
         appearances = {}
+        column_file = None
         with toolbar.start_server(root, FIXTURE, RESOURCES) as server:
             url = f"https://chatgpt.com:{server.server_port}" + toolbar.CHAT
             with toolbar.start_browser(directory) as driver:
@@ -386,10 +441,14 @@ def main():
                 print(f"{driver.name.title()} {driver.capabilities['browserVersion']}, {package.name}", flush=True)
                 disable_normal_logs(driver, extension_id)
                 for case in cases:
-                    if case == "controls":
+                    if case == "column":
+                        column_file = capture_column(driver, extension_id, url, directory)
+                    elif case == "controls":
                         controls(driver, extension_id, url, directory)
                     else:
                         appearances[case] = capture_appearance(driver, extension_id, url, directory, case)
+        if column_file:
+            verify_column(column_file, directory)
         for theme, (filename, live) in appearances.items():
             verify_appearance(filename, live, directory, theme)
 

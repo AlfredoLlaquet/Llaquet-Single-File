@@ -54,7 +54,7 @@ case ${1:-all} in
         ;;
     controls)
         check_capture firefox-chatgpt-appearance controls
-        check_capture firefox-chatgpt-appearance light dark
+        check_capture firefox-chatgpt-appearance light dark column
         check_capture firefox-chatgpt-media
         check_capture firefox-chatgpt-placeholders
         check_capture chrome-debug

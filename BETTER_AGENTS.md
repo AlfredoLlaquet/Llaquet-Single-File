@@ -10,11 +10,21 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.48.0.6, December 23, 2026
+
+A Chromium archive gave the first five messages automatic side margins and the last reply zero margins. All six columns had the same 808 px maximum width and 20 px of padding on each side. In `src/core/content/chatgpt-appearance.js`, preserve both automatic margins when copying a width-limited ancestor with ChatGPT’s `mx-auto` class. Measurements alone cannot distinguish automatic margins from fixed zeros when the column fills the available space. Keep the existing rules for content inside a message, including right-aligned prompts, tables and pictures.
+
+Alfredo requested focused tests for this release. The `column` case in `test/firefox-chatgpt-appearance.py` reproduces the ambiguous measurement with a padded parent. It saves six invented messages and checks their order, centering, padding and width offline. Both packages and the source ZIP include the three screenshots used by the README. Keep the private example and DOM out of the repository.
+
+### Verification for 1.48.0.6
+
+The release run is pending. Check the build, the column case in Chrome and Firefox, and all nine downloads against the build checksums. The temporary release workflow uses only the column case and collects the rebuilt content script from the tested Firefox package. Restore the regular workflow after the run. Record the results here before promotion.
+
 ## Version 1.48.0.5, December 23, 2026
 
 The Chromium 156 check below caught a second timing problem in the project chat. When a message first appears, the browser may still be loading an icon. The original implementation could copy the displayed pixels only at that instant. If the separate request also failed, the archive lost the icon. Keep the existing request limit of 1.5 seconds and never delay a save for an icon. When the original image finishes loading during collection, use the displayed pixels as a backup. Prefer the downloaded bytes. Check the original address and pixel count, honor image restrictions and drop pending listeners when the save finishes or is canceled.
 
-Keep 1.48.0.4 as a record of the first batch correction. The public README points to 1.48.0.5. Both manifests and both npm records advance together. The icon test simulates a failed request and checks immediate and delayed loads, a changed address, an oversized picture, cancellation, completion and profile limits.
+Keep 1.48.0.4 as a record of the first batch correction. Version 1.48.0.5 superseded that test build. Both manifests and both npm records advance together. The icon test simulates a failed request and checks immediate and delayed loads, a changed address, an oversized picture, cancellation, completion and profile limits.
 
 ### Verification for 1.48.0.5
 
@@ -906,6 +916,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/fixtures/chatgpt-upload.png` | A 720-by-288-pixel landscape image that reveals whether the saved picture was cropped to its thumbnail. |
 | `test/fixtures/chatgpt-bar-chart.html` | Supplies bar charts with direct and variable-based sizes, different heights, zero values and fixed-width labels for comparison before and after export. |
 | `test/fixtures/chatgpt-references.html` | Inserts source badges into mounted paragraphs and reproduces four arrangements of hyperlinks and preview buttons. |
+| `screenshots/Llaquet-SingleFile-Capturing.webp`, `screenshots/Llaquet-SingleFile-AddCurrentToBatch.webp`, `screenshots/Llaquet-SingleFile-BatchSave.webp` | Alfredo’s illustrations of the progress panel, Chrome context menu and batch list in the README. |
 | `test/fixtures/chatgpt-appearance.html` | Supplies styled conversations with distinguishable message layout, padded dividers, colored bands and rich formatting for comparison with the saved archive. |
 | `test/fixtures/appearance-marker.woff` | Original one-glyph web font used to test that the downloaded conversation can display an embedded font while Firefox is offline. |
 | `test/fixtures/chatgpt-lazy-visuals.html` | Supplies a virtualized chat with 30 identifiable graphics that cancel pending mounts when scrolled away, plus a separate six-graphic case with retained frames, ordinary app blocks and a native chart. |
