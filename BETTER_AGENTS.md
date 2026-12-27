@@ -30,7 +30,7 @@ On the Debian 13 QEMU desktop, Node.js 26.15.1 passed all 32 focused checks for 
 
 The fork restores saved rows after the batch page loads and adds a summary above the archive button. The updated `test/upstream-batch-retention.patch` waits for both **Added to archive** results on the reopened page before clicking the button. The test still requires a new tab within 15 seconds. It also checks that only one tab opened and that both page titles appear in the right order. The extension code is unchanged.
 
-**Release in progress.** Run the full release checks again with the revised archive test. Check both Firefox builds, the browser packages and the two upstream histories before updating the download links and the default branch.
+**Release in progress.** [Run 30](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52123251015) is checking [the 1.50.0.1 candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/aedd91fa23fa8708d6ed3d89cce6a552c49eda3d) with **all** selected. Check the package build and every browser job. Verify that both upstream commits are ancestors of the download commit. Compare all nine download paths with the three verified checksums, update the README links, fast-forward the default branch and check the public downloads.
 
 ## Version 1.48.0.13, December 23, 2026
 
