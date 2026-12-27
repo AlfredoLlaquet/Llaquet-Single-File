@@ -10,6 +10,12 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.50.0.1, December 27, 2026
+
+The Firefox merge brings in 18 commits through [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/commit/9d7596289972e5e335d69ad86a5361d783b0840c). The root manifest and npm records retain the fork’s identity and the screenshot library. Rollup rebuilt the four conflicting JavaScript files from source with single-file-core 1.36.0. The shared startup script also tolerates an empty document while the browser is still loading a local archive.
+
+The Chrome merge, both package checks and the public download update are pending. Keep the existing downloads until the new packages pass the release checks.
+
 ## Version 1.48.0.13, December 23, 2026
 
 Both browsers keep **Add current project** in the side panel. Only Firefox offers **Add project to batch** on a ChatGPT sidebar row. Chrome could not reliably display the command when the menu opened, so its extension leaves right-clicks on project rows to the page and the browser.
