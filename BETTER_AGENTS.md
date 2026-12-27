@@ -26,7 +26,7 @@ The Chrome update incorporates 14 commits through [SingleFile-MV3 1.50.0](https:
 
 On the Debian 13 QEMU desktop, Node.js 26.15.1 passed all 32 focused checks for the two packages, browser compatibility, request handling and removed services. ESLint passed. The browser checks use simulated conversations and a local server.
 
-**Release in progress.** Run **Build and verify the Firefox and Chrome release** with **all** on the candidate branch. Check that the release job records both upstream commits as ancestors. Compare the nine files in `downloads/` with the three verified checksums, update the README links, then fast-forward the default branch and check all three public downloads.
+**Release in progress.** [Run 29](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52121662429) is checking [the 1.50.0.1 candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/0dd0d0dd60496ca0186500fb0415e2595ed89756) with **all** selected. Check the package build and every browser job. Verify that both upstream commits are ancestors of the download commit. Compare all nine download paths with the three verified checksums, update the README links, fast-forward the default branch and check the public downloads.
 
 ## Version 1.48.0.13, December 23, 2026
 
