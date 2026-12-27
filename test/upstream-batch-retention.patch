@@ -1,13 +1,29 @@
 diff --git a/extension/specs/archive-builder.spec.mjs b/extension/specs/archive-builder.spec.mjs
-index 8d734f1..484e191 100644
+index 8d734f1d2092e94416b34444012d3bfb172bfbdc..d36093e638a5ec80f28352a5395d014b80a2a52b 100644
 --- a/extension/specs/archive-builder.spec.mjs
 +++ b/extension/specs/archive-builder.spec.mjs
-@@ -327,0 +328,3 @@ export async function run({ session, fixtures, test }) {
-+			const readStatuses = "[...document.querySelectorAll('#urlsTable .result-status.saved')].map(row => row.textContent).join('|')";
-+			const expectedStatuses = urls.map(() => "Added to archive").join("|");
-+			const statuses = await waitFor(() => session.evaluate(batchTab, readStatuses), value => value == expectedStatuses);
-@@ -329,2 +332,2 @@ export async function run({ session, fixtures, test }) {
+@@ -102,0 +103,3 @@
++	const savedStatuses = "[...document.querySelectorAll('#urlsTable .result-status.saved')].map(row => row.textContent).join('|')";
++	const expectedStatuses = ["Added to archive", "Added to archive"].join("|");
++	const waitForSavedRows = tab => waitFor(() => session.evaluate(tab, savedStatuses), value => value == expectedStatuses);
+@@ -327,0 +331 @@
++			const statuses = await waitForSavedRows(batchTab);
+@@ -329,2 +333,2 @@
 -			if (listedCount != "0") {
 -				return "the batch page still lists " + listedCount + " URL(s)";
 +			if (listedCount != String(urls.length) || statuses != expectedStatuses) {
 +				return "the batch page lists " + listedCount + " URL(s) with these statuses " + JSON.stringify(statuses);
+@@ -346,0 +351,5 @@
++			// Restoring the list puts a summary above the button. Wait until both saved rows are back.
++			const restored = await waitForSavedRows(batchTab);
++			if (restored != expectedStatuses) {
++				return "the reopened batch page shows these statuses " + JSON.stringify(restored);
++			}
+@@ -354 +363,6 @@
+-			return undefined;
++			if (newPages.length != 1) {
++				return "the button opened " + newPages.length + " archive tabs";
++			}
++			const expected = [FIRST_URL_TITLE, SECOND_URL_TITLE].join("\n");
++			const titles = await waitFor(() => session.evaluate(newPages[0], ROW_TITLES), value => value == expected);
++			return titles == expected ? undefined : "the new archive tab lists " + JSON.stringify(titles);

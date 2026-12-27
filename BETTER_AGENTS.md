@@ -26,7 +26,11 @@ The Chrome update incorporates 14 commits through [SingleFile-MV3 1.50.0](https:
 
 On the Debian 13 QEMU desktop, Node.js 26.15.1 passed all 32 focused checks for the two packages, browser compatibility, request handling and removed services. ESLint passed. The browser checks use simulated conversations and a local server.
 
-**Release in progress.** [Run 29](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52121662429) is checking [the 1.50.0.1 candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/0dd0d0dd60496ca0186500fb0415e2595ed89756) with **all** selected. Check the package build and every browser job. Verify that both upstream commits are ancestors of the download commit. Compare all nine download paths with the three verified checksums, update the README links, fast-forward the default branch and check the public downloads.
+[Run 29](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52121662429) passed all 226 Node.js tests, rebuilt the browser packages from source and passed all 12 Chrome jobs. Both Firefox builds saved the two batch URLs in order. The next check timed out waiting for a new archive tab. The unpacked test had timed out once before in run 18. The precise cause is unknown.
+
+The fork restores saved rows after the batch page loads and adds a summary above the archive button. The updated `test/upstream-batch-retention.patch` waits for both **Added to archive** results on the reopened page before clicking the button. The test still requires a new tab within 15 seconds. It also checks that only one tab opened and that both page titles appear in the right order. The extension code is unchanged.
+
+**Release in progress.** Run the full release checks again with the revised archive test. Check both Firefox builds, the browser packages and the two upstream histories before updating the download links and the default branch.
 
 ## Version 1.48.0.13, December 23, 2026
 

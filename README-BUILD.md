@@ -32,7 +32,7 @@ The `--keyless` build keeps SingleFile’s public Woleet placeholder in all thre
 
 Choose checks that exercise the behavior a change could affect. Use a clean session for browser tests. The tests use synthetic conversations and can replace the clipboard. They need a full checkout, including the previous Firefox ZIP in `downloads/`. The source ZIP alone is enough for the build and the Node.js tests.
 
-Prepare three folders together on a machine with Internet access. Use `single-file` for this fork, `upstream` for SingleFile and `single-file-tests` for its companion suite. From the parent folder, run the following commands to get the two reference checkouts. Use fresh folders because the checks adapt the copy of the suite to read the fork’s name and version and to verify that completed batch entries remain in the list.
+Prepare three folders together on a machine with Internet access. Use `single-file` for this fork, `upstream` for SingleFile and `single-file-tests` for its companion suite. From the parent folder, run the following commands to get the two reference checkouts. Use fresh folders because the checks adapt the copy of the suite to read the fork’s name and version and to verify that completed batch entries remain in the list. When the test reopens the batch page, it waits for both saved rows before clicking the archive button. The new tab must show both page titles in order.
 
 ```sh
 git clone --branch v1.50.0 --depth 1 https://github.com/gildas-lormeau/SingleFile.git upstream
