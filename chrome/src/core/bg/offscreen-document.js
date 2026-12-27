@@ -53,7 +53,7 @@ async function onMessage({ method, expectedBytes, discard, truncated, finished, 
 		if (options.visitDate) {
 			options.visitDate = new Date(options.visitDate);
 		}
-		const result = await singlefile.getPageData(options, { fetch }, null, null);
+		const result = await singlefile.getPageData(options, { fetch: (url, fetchOptions) => fetch(url, { ...fetchOptions, anonymous: fetchOptions.anonymous || options.incognito }) }, null, null);
 		if (options.includeBOM && typeof result.content == "string") {
 			result.content = BOM + result.content;
 			if (result.hash) {
@@ -190,6 +190,9 @@ function saveToClipboard(pageData) {
 }
 
 function fetch(url, options = {}) {
+	if (options.anonymous) {
+		return globalThis.fetch(url, { credentials: "omit", headers: options.headers });
+	}
 	return new Promise((resolve, reject) => {
 		const xhrRequest = new XMLHttpRequest();
 		xhrRequest.withCredentials = true;

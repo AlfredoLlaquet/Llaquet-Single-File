@@ -6,7 +6,7 @@
 	},
 	"chrome": {
 		"repository": "gildas-lormeau/SingleFile-MV3",
-		"tag": "v1.48.0",
-		"commit": "4d1eb904352a561bd57461e8d98db36ea5a6b027"
+		"tag": "v1.50.0",
+		"commit": "c979948b43282b21e8f5faccf5fafad25d1318a6"
 	}
 }

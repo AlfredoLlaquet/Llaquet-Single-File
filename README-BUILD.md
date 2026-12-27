@@ -1,6 +1,6 @@
 # Building Llaquet Single File
 
-Version 1.48.0.13, December 23, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
+Version 1.50.0.1, December 27, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
@@ -35,9 +35,9 @@ Choose checks that exercise the behavior a change could affect. Use a clean sess
 Prepare three folders together on a machine with Internet access. Use `single-file` for this fork, `upstream` for SingleFile and `single-file-tests` for its companion suite. From the parent folder, run the following commands to get the two reference checkouts. Use fresh folders because the checks adapt the copy of the suite to read the fork’s name and version and to verify that completed batch entries remain in the list.
 
 ```sh
-git clone --branch v1.48.0 --depth 1 https://github.com/gildas-lormeau/SingleFile.git upstream
+git clone --branch v1.50.0 --depth 1 https://github.com/gildas-lormeau/SingleFile.git upstream
 git clone https://github.com/gildas-lormeau/single-file-tests.git single-file-tests
-git -C single-file-tests checkout --detach 04d33c5db3cc7fa5d6487ebbb8d7f2e107c75b74
+git -C single-file-tests checkout --detach 244f548c02f105c93b68b5769015d65ed5447f91
 ```
 
 In the guest, keep those three folders together. Install Git, Node.js 26 with npm, Bash, zip, unzip, OpenSSL, Python 3, Selenium 4.54.0, Firefox and geckodriver 0.37.1. Set `FIREFOX_BINARY` and `GECKODRIVER` to the full paths of the two executables. For an offline guest, prepare the npm cache with `npm ci` in a matching Linux checkout with the same lockfile, copy the cache to the guest and set `npm_config_offline=true`. The browser tests use local pages.
@@ -58,11 +58,15 @@ For a shorter check, replace `all` with `smoke`. The release divides the longer 
 
 To check the batch list alone after building, run `bash test/check-firefox.sh batch` and `xvfb-run -a bash test/check-chrome.sh batch`. Both commands use the same local test pages. The test adds two tabs with the same title and checks that their addresses stay distinct. It replaces the loading screen of a project chat, switches tabs, checks the waiting conversation and reopens the downloads offline. The test also saves twelve pictures in one HTML file, compares each picture with the original and opens the file offline. The offline gallery check measures the gradient and both controls against the picture. A redirect pauses the batch and leaves the failed tab open. Successful saves and cancellations close the temporary tabs.
 
+To check the Chrome viewer by itself, run `xvfb-run -a python3 test/chrome-viewer.py singlefile-extension-chrome.zip`. The test opens a plain HTML page and a compressed copy in separate tabs. It checks that both headings appear and that the scripts in the saved pages stay inactive. The `conversations` group includes this check.
+
 ## Check the conversation column
 
 After building both packages, run `python3 test/firefox-chatgpt-appearance.py ./singlefile-extension-firefox.zip column` for Firefox. For Chrome, run `SINGLEFILE_TEST_BROWSER=chrome xvfb-run -a -s '-screen 0 1600x1200x24' python3 test/firefox-chatgpt-appearance.py ./singlefile-extension-chrome.zip column`. Each browser saves a synthetic conversation in a narrow pane with padding on both sides. A fresh browser profile opens the saved HTML offline and checks each message at two window widths.
 
 ## Build the public packages on GitHub
+
+For an upstream update, select **all**. Use the same Firefox revision in `upstream-revisions.json` and the upgrade job. When updating the companion tests, change the commit in this guide, `test/check-firefox.sh` and the workflow together. Both patches in `test/` must still apply to that revision.
 
 Both GitHub workflows start manually. For a release, open **Actions** in Alfredo’s fork, select **Build and verify the Firefox and Chrome release**, choose **Run workflow** and select the branch containing the candidate. Choose **deletion** for a change limited to adding projects or deleting saved chats or **all** for the complete suite. Confirm the commit on the run page. Leave the separate Mozilla workflow alone unless Alfredo specifically asks for it.
 
@@ -80,6 +84,6 @@ The **all** option adds the rest of the Node.js and browser tests and rehearses 
 
 ## Refresh the public downloads
 
-After every browser job passes, the workflow on the candidate branch checks that only the maintenance record changed during testing. It adds the three versioned ZIPs and two unversioned copies of each package to `downloads/` in one commit on that branch. It refuses to overwrite an existing version or push over a concurrent change. The default branch is excluded from that step. This repository distributes the files directly from GitHub without a separate store submission.
+After every browser job passes, the workflow on the candidate branch checks that only the maintenance record changed during testing. If the fork already contains the reviewed Chrome files but lacks their upstream history, the workflow fetches the tag from SingleFile-MV3. It checks the commit against `upstream-revisions.json`, records the merge and verifies that the merge left every tested file unchanged. The workflow then adds the three versioned ZIPs and two unversioned copies of each package to `downloads/` in one commit on that branch. It refuses to overwrite an existing version or push over a concurrent change. The default branch is excluded from that step. This repository distributes the files directly from GitHub without a separate store submission.
 
 The current names start with `Llaquet-Single-File`. Keep the old unversioned names beginning with `Llaquetian-Get-Single-File` for existing bookmarks. Compare the nine files with the checksums in the artifact. Link directly to the versioned Firefox, Chrome and source ZIPs on `raw.githubusercontent.com` in the README. A link through GitHub’s file viewer can open an error page before the browser starts the download. Record the results and the run link in `BETTER_AGENTS.md`. After authorization, fast-forward the default branch and verify the three public links against the same checksums.

@@ -3,9 +3,10 @@ Third-party notices for Llaquet Single File
 
 SingleFile and its capture engine use AGPL-3.0-or-later. See LICENSE and
 the source headers. The following notices apply to material bundled with
-the Firefox and Chrome extensions. Both include changes made on December 21,
-2026 for Llaquet Single File. The Chrome sources are adapted from
-https://github.com/gildas-lormeau/SingleFile-MV3/tree/v1.48.0.
+the Firefox and Chrome extensions. Both include changes made on December 27,
+2026 for Llaquet Single File. The Firefox and Chrome sources are adapted from
+https://github.com/gildas-lormeau/SingleFile/tree/v1.50.0 and
+https://github.com/gildas-lormeau/SingleFile-MV3/tree/v1.50.0.
 
 Readability
 -----------
@@ -29,7 +30,7 @@ CSS Tree in mhtml-to-html
 Copyright (C) 2016-2024 by Roman Dvornov. See the complete MIT license
 in src/lib/mhtml-to-html/vendor/LICENSE.txt.
 
-single-file-core 1.33.1
+single-file-core 1.36.0
 -----------------------
 
 The following notices are from the vendor directory of the pinned capture

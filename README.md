@@ -58,6 +58,8 @@ Chrome remembers the folder when it restarts. Keep **Developer mode** on and lea
 
 Download the new [Chrome ZIP][chrome-download]. When no save is in progress, replace the contents of the folder you loaded with the contents of the new ZIP. Keep the same folder path, even if the folder still has the old name, Llaquetian Get Single File. Check that `manifest.json` is directly inside that folder. At `chrome://extensions`, click the reload button beside **Llaquet Single File** and check the version. Refresh any open ChatGPT tabs.
 
+Version 1.50.0.1 fixes a blank tab that could appear in some versions of Chrome when you chose to open a saved page in a new tab.
+
 [chrome-download]: https://raw.githubusercontent.com/AlfredoLlaquet/Llaquet-Single-File/main/downloads/Llaquet-Single-File-Chrome-1.48.0.13.zip
 
 ## Install in Firefox
@@ -71,6 +73,8 @@ You’ll find **Llaquet Single File** in Firefox’s **Extensions** menu. It can
 ## Update in Firefox
 
 [Download for Firefox][firefox-download] to get the latest ZIP. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select the new ZIP. Refresh any open ChatGPT conversation before saving it.
+
+**Version 1.50.0.1** fixes missing SVG pictures in automatic saves. It also recognizes some older compressed pages that Firefox could display but the extension could no longer open in the editor.
 
 **Version 1.48.0.6** keeps messages in the same centered column when you open a saved conversation in a wider window. The fix applies to new saves. To correct an older copy, save the conversation again.
 
@@ -318,7 +322,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.48.0.13** uses [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) and [SingleFile-MV3 1.48.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.48.0) with **single-file-core 1.33.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.50.0.1** uses [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.50.0) and [SingleFile-MV3 1.50.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.50.0) with **single-file-core 1.36.0**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 
@@ -366,6 +370,14 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.50.0.1
+
+When you save a page that someone has put back online, the extension records the address you visited and the date of your save. It recognizes the original SingleFile information when you open a local copy from disk or a server on your own computer.
+
+The capture engine checks the contents or type of images, fonts, audio, video and captions before including them. It also removes scripts inside HTML templates when script removal is on. The [privacy guide](privacy.md) describes when background requests omit cookies and how that can affect pictures that require a sign-in.
+
+The editor accepts messages only from its own frame, and the frame accepts messages only from its parent. If a compressed page replaces the document just as the editor opens, the extension reopens the editor with the original archive. Both browsers keep the same ChatGPT conversation collector, batch controls and separate settings.
 
 #### Version 1.48.0.13
 

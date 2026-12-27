@@ -2,6 +2,8 @@
 
 Llaquet Single File processes pages in Firefox or Chrome. By default your browser saves each archive on your computer. The extension can request resources referenced by the page, including images, fonts and frames that the page has not displayed yet.
 
+When the capture engine asks the extension to fetch a resource in the background, it requests a copy without cookies if the resource comes from another site. An image already displayed on the page is an exception. In private windows and Firefox containers, the extension omits cookies from these background requests even for displayed images. A site that requires a sign-in may withhold a picture or another part of the page.
+
 For a drawing the extension cannot read directly, Chrome can take a screenshot of the visible tab. The extension crops the screenshot in memory and returns only the drawing to the conversation. It checks which tab is active before and after the capture. The extension does not write the whole screenshot to disk or send it to a remote service.
 
 ## The batch list and chat deletion
@@ -31,4 +33,4 @@ In a private window, the extension skips the list. To keep a proof, save the pag
 
 Starting with version 1.47.0.1, the fork no longer connects to Google Drive or Dropbox. It clears the old sign-in records from its own local storage and from synchronized settings when synchronization is enabled. The extension makes no request to either service to revoke access. You can review previous authorizations in your account settings at each service. The original SingleFile extension keeps its own settings.
 
-Last updated December 21, 2026. [Revision history](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commits/main/privacy.md)
+Last updated December 27, 2026. [Revision history](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commits/main/privacy.md)

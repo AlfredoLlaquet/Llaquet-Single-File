@@ -30,7 +30,7 @@ globalThis.browser = {
 		// the background answers a fetch with a separate message carrying the response
 		sendMessage: async message => {
 			calls.push("background");
-			const answer = backgroundAnswer();
+			const answer = backgroundAnswer(message);
 			queueMicrotask(() => messageListeners.forEach(listener => listener({
 				method: "singlefile.fetchResponse", requestId: message.requestId, status: answer.status, error: answer.error, array: [1], headers: [], url: message.url
 			})));
@@ -87,9 +87,8 @@ test("a refusal is tried again without a referrer", async () => {
 });
 
 test("a refusal that stands goes to the background", async () => {
-	// The page never sends the cookies of another origin and the background does. A resource behind
-	// a cookie whose host sends CORS headers answered a readable 403 twice and was lost, because a
-	// response with a status used to end the attempts.
+	// The background may be able to retrieve a resource after a refusal.
+	// The capture engine still decides whether the request must omit cookies.
 	for (const status of [401, 403, 404]) {
 		const { fetch } = await load("firefox");
 		reset();
@@ -145,5 +144,23 @@ test("a frame answers the fetch addressed to it", async () => {
 		assert.equal(listener({ method: "singlefile.fetchFrame", frameId: "0.2", url: URL_TEST }), undefined);
 	} finally {
 		delete globalThis.frameId;
+	}
+});
+
+test("A request that reaches the background keeps the capture engine’s cookie choice", async () => {
+	for (const browserName of ["firefox", "chromium"]) {
+		const { fetch } = await load(browserName);
+		for (const anonymous of [true, false]) {
+			reset();
+			hostAnswer = () => ({ status: 403 });
+			let received;
+			backgroundAnswer = message => {
+				received = message.anonymous;
+				return { status: 200 };
+			};
+			const response = await fetch(URL_TEST, { anonymous });
+			assert.equal(response.status, 200);
+			assert.equal(received, anonymous, browserName);
+		}
 	}
 });

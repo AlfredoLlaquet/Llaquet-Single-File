@@ -14,7 +14,19 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 
 The Firefox merge brings in 18 commits through [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/commit/9d7596289972e5e335d69ad86a5361d783b0840c). The root manifest and npm records retain the fork’s identity and the screenshot library. Rollup rebuilt the four conflicting JavaScript files from source with single-file-core 1.36.0. The shared startup script also tolerates an empty document while the browser is still loading a local archive.
 
-The Chrome merge, both package checks and the public download update are pending. Keep the existing downloads until the new packages pass the release checks.
+The Chrome update incorporates 14 commits through [SingleFile-MV3 1.50.0](https://github.com/gildas-lormeau/SingleFile-MV3/commit/c979948b43282b21e8f5faccf5fafad25d1318a6). The Chrome manifest keeps the fork’s commands and permissions. Both browser versions are 1.50.0.1. The two releases use the same capture engine and integrity record. Neither changed any translation keys. All 19 shared catalogs match the previous fork, including 839 differences from each upstream catalog set.
+
+| Files | Responsibilities in 1.50.0.1 |
+| --- | --- |
+| `src/core/bg/bootstrap.js`, `src/core/bg/autosave.js`, `src/core/content/content-bootstrap.js` | Keep track of Firefox containers, read the type of automatically saved images, recognize local archives and reopen the editor after a document replacement. |
+| `src/lib/single-file/fetch/content/content-fetch.js`, the Firefox and Chrome copies of `src/lib/single-file/fetch/bg/fetch.js` and `chrome/src/core/bg/offscreen-document.js` | Carry the capture engine’s cookie choice through background requests and omit cookies for isolated tabs. |
+| Both copies of `src/core/bg/editor.js`, `src/ui/bg/ui-editor.js` and `src/ui/content/content-ui-editor-web.js` | Save the editor’s data before navigating and check which window sent each message. |
+| `src/ui/pages/viewer.html`, `help.html` and `help_zh_CN.html` | Load the browser compatibility script before the page modules. |
+| `test/check-firefox.sh`, `.github/workflows/ci.yml` and `README-BUILD.md` | Use the same companion tests for the packaged and unpacked extensions. Check the original Firefox version alongside the fork. Verify both histories before publishing the downloads. |
+
+On the Debian 13 QEMU desktop, Node.js 26.15.1 passed all 32 focused checks for the two packages, browser compatibility, request handling and removed services. ESLint passed. The browser checks use simulated conversations and a local server.
+
+**Release in progress.** Run **Build and verify the Firefox and Chrome release** with **all** on the candidate branch. Check that the release job records both upstream commits as ancestors. Compare the nine files in `downloads/` with the three verified checksums, update the README links, then fast-forward the default branch and check all three public downloads.
 
 ## Version 1.48.0.13, December 23, 2026
 
@@ -338,6 +350,9 @@ The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/comm
 
 ## Working directives
 
+- For long operations, show the current action and separate previous warnings from present progress. Keep a timestamped log with a copy control and optional scrolling, report counts, speed, elapsed time and useful time estimates, then summarize omissions and recovery choices. Keep private details out of shareable reports. Make retries safe after interruption and preserve completed work.
+- Reuse results, overlap independent work where safe and keep resource use proportional to the benefit. Guard changes to accounts and irreplaceable data with particular care. Check uncertain outcomes before repeating actions. Continue independent work after a failure. Gather required choices before an unattended operation starts.
+
 Design and implement for performance, reliability and robustness. Replace an existing approach when a better one meets the project’s needs. Follow each change through the application, the interface, the packaged runtime, the help and the tests. Evaluate improvements across all affected features, including configuration, help, background operations and tests. Prefer a coherent design that serves the same need consistently throughout the application. Apply the following application priorities in order. Architecture, documentation and testing practices must preserve them.
 
 1. **Let automatic work finish without asking questions along the way.** Collect required choices before a process begins or read them from configuration. Show noncritical errors and warnings as they arise and compile them at the end. Continue working while they are visible.
@@ -381,7 +396,7 @@ When Alfredo requests synchronization, check both projects. One may have a newer
 1. In a clean, full checkout of the working branch, run `python3 tools/sync-upstream.py`. The checker reads both latest stable releases, fetches tags into separate local names under `refs/singlefile/`, verifies ancestry and prints each changed file. A check alone leaves the working tree and branch untouched. Check release notes and unexpected tag changes before merging.
 2. For a Firefox update, run `python3 tools/sync-upstream.py --prepare firefox`. This starts an ordinary merge and leaves it open for review. Resolve conflicts in the shared source at the root. Reconcile Firefox changes with the Chrome files they affect. Record the new Firefox tag and commit, stage the resolutions and complete the merge before starting the Chrome update.
 3. For a Chrome update, run `python3 tools/sync-upstream.py --prepare chrome`. This starts a merge with the new Chrome commit as its second parent. The tool applies the three-way changes to the subset of the Chrome source tree kept in `chrome/`. It leaves the current root intact. Review every path printed under **Review separately**, including renamed paths, new scripts, translations, removed clients, tests and build inputs. Compare those changes with the Firefox merge. Apply any missing common fixes once in the shared tree. Put genuinely different Chrome behavior under `chrome/src/` at the matching path. Check for changes to the code extracted into the script adapters and the shared message collector. Regenerate bundled code from source. Never copy upstream binaries over the fork. Update the Chrome tag and commit, stage the results and finish the merge.
-4. Use `git status` and `git diff --cached` to check the review, including the revision record, before each merge commit. If uncertain about an unfinished merge, `git merge --abort` restores the clean checkout. Preserve both parent commits. Check each recorded revision with `git merge-base --is-ancestor` against the resulting branch. The first release attaches the pinned Chrome 1.48.0 history to the reviewed Chrome sources when it commits the verified packages.
+4. Use `git status` and `git diff --cached` to check the review, including the revision record, before each merge commit. If uncertain about an unfinished merge, `git merge --abort` restores the clean checkout. Preserve both parent commits. Check each recorded revision with `git merge-base --is-ancestor` against the resulting branch. If the GitHub connection cannot attach the Chrome parent because GitHub cannot yet read that commit in the fork, submit the reviewed Chrome tree. During publication, the release job fetches the tag from SingleFile-MV3, checks the exact commit, records its history and verifies that the merge changes no files. Confirm both parents before promoting the downloads.
 5. Keep the same fork version in both browser manifests. Update the npm package and lockfile, the Firefox upgrade reference in the manual release workflow, the licenses and the guides. Confirm that both upstream versions can use the locked capture engine. Review changes in dependencies even when the version numbers match. Keep the Firefox ID, distinct names and shortcuts, the diagnostic and proof settings, and the cleanup of retired services. Rebuild both browsers, run the [checks](README-BUILD.md) and review the offline files before publication. Leave the current download links intact until the replacement packages are verified for promotion.
 
 ## Browser-specific work
@@ -533,6 +548,7 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-20 | Merged [SingleFile 1.48.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.48.0) at `24f893720ab2499f3d734bb5ccd98cd1ba441437` into the fork at `a428911db2abb7d9c4ed0fe51b1b7ae7e5784c09` for version 1.48.0.1. | Use single-file-core 1.33.1 with modern-screenshot 4.7.0. Keep the Gecko ID, Ctrl+Alt+E, separate profiles, ChatGPT capture and debug controls. The new proof methods use the existing save destinations. Keep both retired services out of manual and automatic saves. |
 | 2026-12-20 | A browser check must exercise exactly the ZIP that readers receive. | Check that the source ZIP reproduces the Firefox package, pass both original ZIPs and their checksums to the Firefox jobs, then publish the same bytes. Move routine checks to `test/check-firefox.sh`. Reserve GitHub machines for manual release work. Remove automatic Mozilla publication. |
 | 2026-12-21 | Added Chrome without maintaining a second implementation of conversation collection. | Keep the browser-specific sources and manifests separate. Shared tests reopen both downloads offline. Use the revision record to update the two upstream projects independently. |
+| 2026-12-27 | Integrated both SingleFile 1.50.0 releases. | Keep one shared startup script and two browser-specific request handlers. Check the viewer, cookies, archive recognition and automatic saves with every capture engine update. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
@@ -882,6 +898,9 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `chrome/src/ui/bg/ui-button.js`, `ui-editor.js`, `ui-help.js`, `ui-menus-editor.js`, `ui-options.js`, `ui-panel.js` | Handle Chrome’s toolbar, editor, help, menu layout, settings and side panel. |
 | `chrome/src/ui/content/content-ui-editor-web.js`, `chrome/src/ui/pages/editor.html`, `offscreen-document.html` | Run the editor and provide the worker’s hidden document. |
 | `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, conversation addresses, shared code, command routing, temporary tab cleanup, diagnostics, screenshot limits, cropping and offscreen transfers. |
+| `test/pages-polyfill.test.js` | Follow the imports of the assembled Chrome pages and check that each page loads the compatibility script before using the browser API. |
+| `test/background-cookies.test.js`, `test/content-fetch-chain.test.js` | Simulate the browser’s request handlers and verify cookie choices, private windows, Firefox containers and retries. |
+| `test/chrome-viewer.py` | Open plain and compressed HTML in the installed Chrome viewer. Check the visible heading and confirm that the page’s own scripts stay inactive. |
 | `test/check-chrome.sh`, `test/chrome_session.py`, `test/chrome-debug.py`, `test/chrome-fallback.py` | Drive the installed Chrome extension using the shared Firefox fixtures, inspect reports and reopen a tall captured drawing offline. |
 | `downloads/Llaquet-Single-File-{Chrome,Firefox,Source}[-<version>].zip` | Versioned distributions and current copies since 1.48.0.3. The older unversioned paths serve the same bytes. |
 | `downloads/Llaquetian-Get-Single-File-Chrome-<version>.zip`, `downloads/Llaquetian-Get-Single-File-Chrome.zip` | The original 1.48.0.2 Chrome package and a current copy at the old unversioned address. |
@@ -1161,7 +1180,6 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `test/firefox-chatgpt-appearance.py` | Compares the live conversation with the reopened offline archive, measures divider pixels away from the scrollbar in both themes and checks that message controls remain visible and inactive while the sidebar and composer stay out. |
 | `test/chatgpt-debug.test.js` | Checks resizing, a picture loading in a frame, simultaneous failures, a recurring issue and cancellation with another report waiting. |
 | `test/download-proof-bom.test.js` | Checks that a page’s proof matches the bytes actually saved when the UTF-8 byte order mark is enabled. |
-| `test/content-fetch-chain.test.js` | Checks the order of resource requests in pages, frames and the background after errors or refusals. |
 | `test/proof-private.test.js` | Verifies that private windows leave no proof in the extension’s database. |
 | `test/proofs-menu.test.js` | Checks when the proofs command appears as profiles and stored proofs change. |
 | `test/profile-destinations.test.js` | Tests local upgrades, imports, profile changes and synchronized settings for the retired destinations. |

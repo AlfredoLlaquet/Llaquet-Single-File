@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gildas-lormeau/SingleFile
-          ref: 24f893720ab2499f3d734bb5ccd98cd1ba441437
+          ref: 9d7596289972e5e335d69ad86a5361d783b0840c
           path: upstream
           persist-credentials: false
       - name: Get the Firefox tests for ordinary pages and proofs
@@ -81,7 +81,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gildas-lormeau/single-file-tests
-          ref: 04d33c5db3cc7fa5d6487ebbb8d7f2e107c75b74
+          ref: 244f548c02f105c93b68b5769015d65ed5447f91
           path: single-file-tests
           persist-credentials: false
       - uses: actions/setup-node@v5
@@ -192,15 +192,19 @@ jobs:
           version=$(jq -er .version manifest.json)
           test "$version" = "$(jq -er .version chrome/manifest.json)"
           git merge-base --is-ancestor "$(jq -er .firefox.commit upstream-revisions.json)" HEAD
-          # The initial Chrome integration adds the history of the files that
-          # were reviewed and adapted under chrome/. Later merges already have it.
+          # GitHub may not have the new Chrome commit in this fork yet. Keep
+          # the source tree tested above and record the exact upstream parent.
           chrome=$(jq -er .chrome.commit upstream-revisions.json)
           if ! git merge-base --is-ancestor "$chrome" HEAD 2>/dev/null; then
-            test "$chrome" = 4d1eb904352a561bd57461e8d98db36ea5a6b027
-            git fetch --no-tags https://github.com/gildas-lormeau/SingleFile-MV3.git refs/tags/v1.48.0
+            tag=$(jq -er .chrome.tag upstream-revisions.json)
+            [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+            [[ "$chrome" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags https://github.com/gildas-lormeau/SingleFile-MV3.git "refs/tags/$tag"
             test "$(git rev-parse FETCH_HEAD^{commit})" = "$chrome"
-            git merge --no-ff --allow-unrelated-histories --no-commit -s ours "$chrome"
+            git merge --no-ff -s ours "$chrome" -m "Record the SingleFile-MV3 $tag history for the tested Chrome sources"
+            git diff --exit-code "$candidate" HEAD
           fi
+          git merge-base --is-ancestor "$chrome" HEAD
           for kind in Firefox Chrome Source; do
             base="downloads/Llaquet-Single-File-$kind"
             package="release/singlefile-extension-${kind,,}.zip"

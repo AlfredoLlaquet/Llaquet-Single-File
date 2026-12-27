@@ -26,6 +26,7 @@ case ${1:-all} in
         check_capture chat-deletion
         ;;
     conversations)
+        check_capture chrome-viewer
         check_capture firefox-chatgpt "${basic_cases[@]}"
         check_capture firefox-chatgpt shells hydrate reverse transcript gap empty busy incomplete completing
         ;;
