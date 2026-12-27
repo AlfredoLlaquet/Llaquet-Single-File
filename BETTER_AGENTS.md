@@ -30,7 +30,17 @@ On the Debian 13 QEMU desktop, Node.js 26.15.1 passed all 32 focused checks for 
 
 The fork restores saved rows after the batch page loads and adds a summary above the archive button. The updated `test/upstream-batch-retention.patch` waits for both **Added to archive** results on the reopened page before clicking the button. The test still requires a new tab within 15 seconds. It also checks that only one tab opened and that both page titles appear in the right order. The extension code is unchanged.
 
-**Release in progress.** [Run 30](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52123251015) is checking [the 1.50.0.1 candidate](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/aedd91fa23fa8708d6ed3d89cce6a552c49eda3d) with **all** selected. Check the package build and every browser job. Verify that both upstream commits are ancestors of the download commit. Compare all nine download paths with the three verified checksums, update the README links, fast-forward the default branch and check the public downloads.
+[Release run 30](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52123251015) passed all 32 jobs on [the tested revision](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/aedd91fa23fa8708d6ed3d89cce6a552c49eda3d). All 226 Node.js tests passed, and the source ZIP reproduced every file in both browser packages. Firefox 162.0.2 passed all 302 companion tests on the packaged extension and again on the unpacked extension. The archive button check took 0.6 seconds in each build. Upgrading from 1.48.0.13 kept the fork’s settings and shortcuts independent of SingleFile’s. Chrome 159.0.8154.58 displayed ordinary and compressed pages in its viewer with scripts inactive.
+
+Both browsers saved all 500 messages in order in each of two simulated conversations. They preserved all twelve original images in a batch and reopened both chats and the ordinary page offline. The project and deletion checks used invented data on a local server.
+
+The [Chrome merge](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/f5056df20cb280c06e1d06e3a1d1c617b72b9578) added the reviewed upstream history without changing any files. Both 1.50.0 releases are ancestors of the [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/b896c5a4da016f902b6af490e166c498946a55fd). The three versioned ZIPs and both sets of unversioned copies matched the build.
+
+| Package | SHA-256 |
+| --- | --- |
+| Firefox | `b5ce3e216c028b0e1523a68704633f2aaf6c012743c1fb53c0b03e460841f722` |
+| Chrome | `3386314a542809002d0ceebd896fd157e8b926e5a91765bc9fd504c19b76bf94` |
+| Source | `37fceb5ee79bc5ff18276a0969113705ab78492785781cde32fbab8f7240d143` |
 
 ## Version 1.48.0.13, December 23, 2026
 
