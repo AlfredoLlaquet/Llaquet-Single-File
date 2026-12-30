@@ -20,7 +20,7 @@ Automatic saves can start once the browser has parsed the document and the 30-se
 
 The Firefox upgrade test now uses the original SingleFile 1.51.1. The companion suite at [84a26eb](https://github.com/gildas-lormeau/single-file-tests/commit/84a26eb5472baf8bd3dd446286c0ab2080511850) covers slash replacement in file name templates. Both browsers include Italian help with the appropriate shortcut and the fork’s available destinations.
 
-**Release checkpoint.** The two upstream trees have been reconciled. Node.js 26.15.1 passed all 268 tests. ESLint and the rehearsal of both merges passed. The full browser checks and package verification are pending. Start the manual release workflow with **all** on the working branch. Record the run here. In case of interruption, inspect that run and the current downloads before restarting anything. After it succeeds, verify all nine download paths, both upstream parents and the source rebuild. Then update the three README links and promote the verified revision.
+**Release checkpoint.** Node.js 26.15.1 passed all 268 tests. ESLint and the rehearsal of both merges passed. [Release run 32](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52673162485) is checking [the merged sources](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/053257584681caadf2b450abd9d0502ca7f9514f) with the full suite. In case of interruption, inspect that run and the current downloads before restarting anything. After it succeeds, verify all nine download paths, both upstream parents and the source rebuild. Then update the three README links and promote the verified revision.
 
 ## Version 1.50.0.2, December 30, 2026
 
