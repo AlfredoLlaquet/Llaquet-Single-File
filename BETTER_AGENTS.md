@@ -22,7 +22,17 @@ On the Debian 13 desktop, Firefox 162.0.2 and Chrome for Testing 159.0.8154.112 
 
 The separate Chrome memory test used a fresh profile for each run. A gallery containing 100 distinct 1920 × 1080 PNGs produced a 28,567,346-byte HTML file alone and after 15 earlier conversation saves. All pictures matched the original bytes in order in all three runs. The highest samples were 864 MiB for the standalone save and 738 MiB for each of the two batch runs. In the last run, the combined proportional memory use of Chrome and its driver was 560 MiB when the fifteenth download appeared, 738 MiB six seconds after the final download, 568 MiB after 30 seconds and 569 MiB after a minute. Only the report and the original list remained in that window. The test guest had 1,920 MiB of RAM. These measurements include the browser’s own allocations and depend on its caching and cleanup decisions.
 
-**Release in progress.** [Run 31](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52667603576) is checking [version 1.50.0.2](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/a0bfed58aa53d2bf7473156f1f2ff7f7b865e70f) on `development` with **all** selected. Both upstream commits are in the branch history. Verify the build and every browser job, then compare all nine download paths with the three checksums from the successful run before updating the README. After advancing `main`, check the files at the three public links.
+[Release run 31](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52667603576) passed all 32 jobs on [the tested revision](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/a0bfed58aa53d2bf7473156f1f2ff7f7b865e70f). Node.js 26.15.0 passed all 231 tests. The source ZIP reproduced both extensions byte for byte. Firefox 162.0.2 passed all 302 companion tests with the packaged extension and again with the unpacked extension. Upgrading from 1.50.0.1 kept the fork’s settings and shortcuts independent of SingleFile’s.
+
+Firefox and Chrome 159.0.8154.58 each saved two simulated 500-message conversations in order. In both browsers, closing and reopening the progress tab preserved the paused batch and its controls. The gallery download preserved all twelve original pictures. The deletion tests used invented chats on a local server.
+
+Both upstream commits are ancestors of [the download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/08a2464728d7ce644220ad0289569b702a176546). All nine download paths matched the three packages from run 31. The 146 files in the Firefox ZIP and the 147 files in the Chrome ZIP matched their respective installation lists exactly. All three ZIPs exclude the project’s GitHub documentation.
+
+| Package | SHA-256 |
+| --- | --- |
+| Firefox | `d85442684aa6b1a9ae22358b3b21590760f349da983fe583862658b44557347f` |
+| Chrome | `243a0ba148a2829f379f61fb1a39e04c4b793fe9e4a1e21c55c26839e8604cca` |
+| Source | `2bac9f4b942fe78c81c579b66d0cc304e98233eb340fa3f649440f8012f3737e` |
 
 ## Version 1.50.0.1, December 27, 2026
 
