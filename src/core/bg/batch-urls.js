@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* global browser */
+import { recordActivity, showProgress } from "./batch-progress.js";
 import { projectPageId } from "../content/chatgpt-project.js";
 import { chatId, projectPages, sessionHeaders } from "./chatgpt-request.js";
 import { deletionError, recoverDeletion } from "./batch-deletion.js";
@@ -163,6 +164,7 @@ export function recoverBatch(tasks) {
 				delete row.retrying;
 				row.status = row.run ? "canceled" : "batchRetry";
 				row.reason = "The browser interrupted this save.";
+				recordActivity(row, "interrupted");
 			}
 			if (row.pause == "manual" && !rows.some(item => item.run?.group == row.run?.group && item.saving)) {
 				delete row.pause;
@@ -178,6 +180,7 @@ export function startBatchUrl({ batch, originalUrl }, retrying) {
 	return change(batch.privateWindow, rows => {
 		const row = rows.find(item => item.url == originalUrl && item.saving == batch.id);
 		if (row) {
+			recordActivity(row, retrying ? "retrying" : "saving");
 			row.active = true;
 			row.retrying = !!retrying;
 		}
@@ -211,7 +214,12 @@ export function finishBatchUrl({ batch, originalUrl }, success, tab, reason, res
 				row.reason = reason;
 			}
 		}
+		recordActivity(row, row.status, reason);
+		for (const warning of row.warnings || []) {
+			recordActivity(row, "warning", warning);
+		}
 		if (result.stop) {
+			recordActivity(row, "paused");
 			for (const item of rows) {
 				if (item.run?.group == batch.group) {
 					delete item.pause;
@@ -250,6 +258,7 @@ async function control(message, tab, business) {
 		if (action == "pause" && pending.length && !paused) {
 			held.add(group);
 			pending[0].pause = "manual";
+			recordActivity(pending[0], "paused");
 		} else if (action == "cancelOne") {
 			return { cancel: pending.filter(row => row.url == url) };
 		} else if (action == "cancel") {
@@ -257,6 +266,7 @@ async function control(message, tab, business) {
 			for (const row of members) {
 				delete row.pause;
 			}
+			recordActivity(members[0], "cancel");
 			return { cancel: pending, release: true };
 		} else if (["resume", "retry", "retryFailed"].includes(action)) {
 			const retry = action != "resume";
@@ -289,6 +299,10 @@ async function control(message, tab, business) {
 	}
 	if (plan.release) {
 		await change(privateWindow, rows => {
+			const first = rows.find(row => row.run?.group == group);
+			if (first && !plan.cancel) {
+				recordActivity(first, "resumed");
+			}
 			for (const row of rows) {
 				if (row.run?.group == group && (row.pause == "manual" || row.url == plan.errorUrl)) {
 					delete row.pause;
@@ -318,12 +332,17 @@ export async function onBatchMessage(message, sender, business) {
 			return {};
 		});
 	}
-	const allowed = ["batch-save-urls", "pendings"].map(name => browser.runtime.getURL("src/ui/pages/" + name + ".html"));
+	const progress = sender.url?.split("#")[0] == browser.runtime.getURL("src/ui/pages/batch-progress.html");
+	if (progress && (!sender.tab || !["ui.batch.get", "ui.batch.control"].includes(message.method) ||
+		message.group != sender.url.split("#")[1])) {
+		return;
+	}
+	const allowed = ["batch-save-urls", "pendings", "batch-progress"].map(name => browser.runtime.getURL("src/ui/pages/" + name + ".html"));
 	if (!(fromPanel && message.method == "ui.batch.save") && !allowed.includes(sender.url?.split("#")[0])) {
 		return;
 	}
 	try {
-		const tab = await browser.tabs.get(message.tabId);
+		const tab = progress ? sender.tab : await browser.tabs.get(message.tabId);
 		const privateWindow = Boolean(tab.incognito);
 		const selected = new Set(message.urls);
 		switch (message.method) {
@@ -334,10 +353,20 @@ export async function onBatchMessage(message, sender, business) {
 					return result;
 				}
 				return { error: "Open a ChatGPT project in the current tab." };
+			case "ui.batch.progress": {
+				const found = await change(privateWindow, rows => rows.some(row => row.run?.group == message.group));
+				if (found && message.group) {
+					await showProgress(tab.windowId, message.group);
+				}
+				return {};
+			}
 			case "ui.batch.control":
 				return await control(message, tab, business);
 			case "ui.batch.get":
 				return await change(privateWindow, async rows => {
+					if (progress) {
+						return { rows: rows.filter(row => row.run?.group == message.group), privateWindow };
+					}
 					await fillMissingTitles(rows, privateWindow);
 					return { rows, privateWindow };
 				});
@@ -373,20 +402,26 @@ export function clearBatchPauses() {
 	})));
 }
 
-async function submit(business, tab, privateWindow, selected, { profileName, archive, group }) {
+async function submit(business, tab, privateWindow, selected, { profileName, archive, group, started = Date.now(), total }) {
 	const id = globalThis.crypto.randomUUID();
-	const run = { group: group || id, archive: !!archive, profileName };
+	const run = { group: group || id, archive: !!archive, profileName, started, total };
 	const batch = { ...run, id, windowId: tab.windowId, privateWindow };
 	const ready = await change(privateWindow, rows => {
 		const available = new Map(rows.filter(row => !row.saving && !saved(row) &&
 			(group ? row.run?.group == group : !row.pause)).map(row => [row.url, row]));
 		const selection = Array.from(selected, url => available.get(url)).filter(Boolean);
+		run.total ||= selection.length;
 		for (const [index, row] of selection.entries()) {
 			row.saving = id;
 			row.run = run;
 			if (!group) {
 				row.order = index;
+				delete row.events;
 			}
+			if (group) {
+				recordActivity(row, "queued");
+			}
+			delete row.warnings;
 			delete row.status;
 			delete row.reason;
 		}
@@ -398,7 +433,9 @@ async function submit(business, tab, privateWindow, selected, { profileName, arc
 	}
 	let result;
 	try {
-		const options = { batch, batchTitles: new Map(ready.map(row => [row.url, row.title])) };
+		// Retries reuse the original page numbers and progress view.
+		batch.total = run.total;
+		const options = { batch, batchPositions: new Map(ready.map(row => [row.url, row.order + 1])), batchTitles: new Map(ready.map(row => [row.url, row.title])) };
 		result = await (archive ? business.addUrlsToArchive(urls, profileName, tab, options) :
 			business.saveUrls(urls, options, profileName));
 		return result && !archive && !group ? { ...result, group: run.group, privateWindow } : result;
@@ -409,6 +446,8 @@ async function submit(business, tab, privateWindow, selected, { profileName, arc
 				if (row.saving == id && (!result || result.error || skipped.has(row.url))) {
 					delete row.saving;
 					row.status = skipped.has(row.url) ? "batchSaveUrlsSkippedByRule" : "batchRetry";
+					row.reason = result?.error;
+					recordActivity(row, row.status, row.reason);
 				}
 			}
 		});

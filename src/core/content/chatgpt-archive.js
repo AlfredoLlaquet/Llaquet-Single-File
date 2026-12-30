@@ -30,10 +30,12 @@ export async function shareImage(pool, image) {
 	const matches = pool.get(bytes.size) || [];
 	pool.set(bytes.size, matches);
 	// Register first so simultaneous completions also find their predecessors.
-	const index = matches.push(image) - 1;
-	for (const candidate of matches.slice(0, index)) {
-		if (await identical(candidate.bytes, bytes)) {
-			matches.splice(matches.indexOf(image), 1);
+	const reference = new WeakRef(image);
+	const index = matches.push(reference) - 1;
+	for (const earlier of matches.slice(0, index)) {
+		const candidate = earlier.deref();
+		if (candidate && await identical(candidate.bytes, bytes)) {
+			matches.splice(matches.indexOf(reference), 1);
 			return candidate;
 		}
 	}

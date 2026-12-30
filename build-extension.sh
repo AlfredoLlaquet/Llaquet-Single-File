@@ -1,5 +1,5 @@
 #!/bin/bash
-# Modified December 21, 2026 for Llaquet Single File. Build the two
+# Modified December 30, 2026 for Llaquet Single File. Build the two
 # browser packages and the source archive from this same checkout.
 set -euo pipefail
 
@@ -18,20 +18,22 @@ npm ci --no-fund --no-audit
 node chrome/assemble.mjs
 node --test test/removed-destinations.test.js
 
-documentation=(screenshots bsd-first.svg LICENSE THIRD_PARTY_NOTICES.txt README.md README-BUILD.md privacy.md contributors.md AGENTS.md BETTER_AGENTS.md)
+notices=(LICENSE THIRD_PARTY_NOTICES.txt)
 source_zip=singlefile-extension-source.zip
 firefox_zip=singlefile-extension-firefox.zip
 chrome_zip=singlefile-extension-chrome.zip
 rm -f "$source_zip" "$firefox_zip" "$chrome_zip"
-zip -qr "$source_zip" "${documentation[@]}" manifest.json package.json package-lock.json \
-    _locales src chrome upstream-revisions.json tools/sync-upstream.py test rollup*.js eslint.config.mjs build-extension.sh build.sh node_modules/single-file-core node_modules/modern-screenshot \
+zip -qr "$source_zip" "${notices[@]}" manifest.json package.json package-lock.json \
+    _locales src chrome upstream-revisions.json tools/sync-upstream.py tools/installation-files.json test rollup*.js eslint.config.mjs build-extension.sh build.sh node_modules/single-file-core node_modules/modern-screenshot \
     -x '*/__pycache__/*' '*.py[co]'
 
-package_files=(manifest.json lib _locales src "${documentation[@]}")
-cp -R "${documentation[@]}" .staging/chrome/
-# Chrome always uses the public placeholder. The optional publishing key
-# belongs only to a separately requested Firefox store build.
-(cd .staging/chrome && zip -qr "../../$chrome_zip" "${package_files[@]}")
+# zip -MM stops the build if any reviewed file is missing.
+install_files() {
+    node -e 'const list = require("./tools/installation-files.json");
+        for (const path of list.shared.concat(list[process.argv[1]])) console.log(path)' "$1"
+}
+cp LICENSE THIRD_PARTY_NOTICES.txt .staging/chrome/
+install_files chrome | (cd .staging/chrome && zip -q -MM "../../$chrome_zip" -@)
 store_key=
 if [[ $# -eq 0 ]]; then
     store_key=${WOLEET_API_KEY:-}
@@ -40,17 +42,14 @@ if [[ $# -eq 0 ]]; then
     fi
 fi
 if [[ -z $store_key ]]; then
-    zip -qr "$firefox_zip" "${package_files[@]}"
-    exit 0
+    install_files firefox | zip -q -MM "$firefox_zip" -@
+else
+    staging=$(mktemp -d)
+    trap 'rm -rf "$staging"' EXIT
+    install_files firefox | tar -cf - -T - | tar -xf - -C "$staging"
+    background=lib/single-file-extension-background.js
+    sed "s|WOLEET_API_KEY_PLACEHOLDER|$store_key|" "$background" > "$staging/$background"
+    grep -Fq -- "$store_key" "$staging/$background"
+    output=$PWD/$firefox_zip
+    install_files firefox | (cd "$staging" && zip -q -MM "$output" -@)
 fi
-
-staging=$(mktemp -d)
-trap 'rm -rf "$staging"' EXIT
-cp -R "${package_files[@]}" "$staging"
-for path in src/lib/woleet/woleet.js lib/single-file-extension-background.js; do
-    sed -i.bak "s|WOLEET_API_KEY_PLACEHOLDER|$store_key|" "$staging/$path"
-    rm -f "$staging/$path.bak"
-    grep -Fq -- "$store_key" "$staging/$path"
-done
-output=$PWD/$firefox_zip
-(cd "$staging" && zip -qr "$output" "${package_files[@]}")

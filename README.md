@@ -161,6 +161,12 @@ Adding a project leaves the conversations unopened. Review the list and click **
 
 ### Control a batch
 
+Starting a batch opens **Batch progress** in a new tab. The side panel stays available. As the extension closes each temporary tab, you’ll see the progress tab again. If you switch to another page, the extension leaves you there.
+
+The progress tab shows which pages the extension is saving, how many it has finished and how many remain. Use the filter beside **Pages** to find failures or warnings. The activity log records each result with the time. **Copy log** copies the log to your clipboard. The final report stays open when the batch finishes.
+
+Closing the progress tab leaves the batch running. Choose **View batch progress** in **Batch save URLs** to reopen the report. Removing a page from the list also removes its history from the report.
+
 **View pending saves** shows all the work in progress, grouped by batch. **View batch** takes you back to the list of addresses. Both views have the same batch controls at the top, in the side panel and in a full tab.
 
 - **Pause** lets active saves finish and prevents the batch from starting another page. **Resume** continues with the waiting pages.
@@ -173,7 +179,7 @@ The extension closes its temporary tabs after successful saves and cancellations
 
 **For ChatGPT**, add a conversation you can reopen in the same browser profile. A temporary chat that exists only in an open tab needs a direct toolbar save. Sign in before starting a batch of private chats.
 
-The extension opens one chat at a time in the foreground of the window where you started the batch. It waits for the requested messages to appear. If ChatGPT replaces the page layout while loading, the extension looks for the messages again. If a chat fails to load or save, the extension pauses that batch, keeps the failed tab open for inspection and shows the reason in both views. **Retry** tries the failed chat again and continues if the save succeeds. **Resume** leaves that chat marked **Failed** and proceeds to the next address. **Cancel batch** stops the remaining saves. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Return to the chat to continue. You can also select its address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
+The extension opens one chat at a time in the foreground of the window where you started the batch. It waits for the requested messages to appear. If ChatGPT replaces the page layout while loading, the extension looks for the messages again. If a chat fails to load or save, the extension pauses that batch, keeps the failed tab open for inspection and shows the reason in both views. **Retry** tries the failed chat again and continues if the save succeeds. **Resume** leaves that chat marked **Failed** and proceeds to the next address. **Cancel batch** stops the remaining saves. Other pages follow your usual settings. If the browser hides the chat, collection pauses. Click **Return to conversation** in the progress tab to continue. You can also select the chat’s address under **Pending saves**. If you clicked **Pause** yourself, click **Resume** when you’re ready. Switching virtual desktops only pauses collection when the browser reports that the page is hidden.
 
 In Chrome and Chromium, the extension waits three seconds after closing a temporary chat tab before it opens the next chat. It also gives the first readable message two seconds to settle. If the tab stops responding during an ordinary background HTML save, the extension checks whether the download finished. It keeps a verified save and retries once in a fresh tab when no download started or the browser reported an interruption. If the outcome is uncertain, check your downloads before retrying.
 
@@ -322,7 +328,9 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.50.0.1** uses [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.50.0) and [SingleFile-MV3 1.50.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.50.0) with **single-file-core 1.36.0**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. Both packages contain the same conversation collector. The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
+Version **1.50.0.2** uses [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.50.0) and [SingleFile-MV3 1.50.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.50.0) with **single-file-core 1.36.0**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. [The installation lists](tools/installation-files.json) identify the files each browser loads and the licenses and notices included with them. Both packages contain the same conversation collector. When a message contains many pictures, the collector fetches, checks and converts up to three at a time. It releases each temporary image as soon as the browser finishes checking it. The saved page keeps the original image bytes. The browser controls when memory becomes available again.
+
+The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
 The Firefox manifest uses version 2 of the extension format and the add-on ID `llaquetian-get-single-file@extensions.thecrumbs.org`. The Firefox download is unsigned. A persistent installation in standard Firefox requires a Mozilla-signed build. [Mozilla’s installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
 

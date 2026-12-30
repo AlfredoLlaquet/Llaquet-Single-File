@@ -2,7 +2,7 @@
 // Llaquet Single File, 2026-12-01.
 /* global document, URL */
 
-import { copyTabIcon, finishCitationIcons, newArchive, snapshot } from "./chatgpt-appearance.js";
+import { copyTabIcon, finishCitationIcons, newArchive, releaseArchive, snapshot } from "./chatgpt-appearance.js";
 import { trackVisibility } from "./chatgpt-visibility.js";
 import { browserName } from "./chatgpt-browser.js";
 import { adjacentControls, TURN } from "./chatgpt-controls.js";
@@ -1039,6 +1039,7 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 		throw error;
 	} finally {
 		media.close();
+		releaseArchive(archive);
 		historyObserver.disconnect();
 		observer.disconnect();
 		root.removeEventListener("load", mediaChanged, true);
@@ -1053,5 +1054,6 @@ async function readConversation(doc, visibility, { signal, onProgress, onVisualP
 				scroller.scrollTo({ top: originalRaw, behavior: "instant" });
 			}
 		}
+		records.clear();
 	}
 }

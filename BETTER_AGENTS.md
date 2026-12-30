@@ -10,6 +10,14 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.50.0.2, December 30, 2026
+
+Each URL batch has a progress tab. The extension records the results and times with the matching rows in the regular or private list. A progress tab can send controls only for its own batch. The side panel retains control of any deletion session. When a temporary tab closes, the extension returns to the matching report if the temporary tab was active.
+
+The conversation collector starts at most three picture requests at once, releases temporary image URLs before conversion and clears the capture state after each save. An image waiting in the queue has its own time allowance when its request starts. The installation ZIPs contain only the reviewed runtime paths and required notices. The source ZIP carries the build inputs and tests.
+
+**Verification in progress.** The first production build passed 227 Node.js checks and the JavaScript style checks. Continue with the packaged browser tests on the Debian desktop, the 100-picture comparison and the independent source rebuild. Public downloads still refer to the preceding release.
+
 ## Version 1.50.0.1, December 27, 2026
 
 The Firefox merge brings in 18 commits through [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/commit/9d7596289972e5e335d69ad86a5361d783b0840c). The root manifest and npm records retain the fork’s identity and the screenshot library. Rollup rebuilt the four conflicting JavaScript files from source with single-file-core 1.36.0. The shared startup script also tolerates an empty document while the browser is still loading a local archive.
@@ -894,6 +902,14 @@ Both public packages passed their ZIP integrity checks. Only the three updated d
 - Both installation orders passed in Firefox 161.0 with the two add-ons enabled in one profile. On the same tab, SingleFile saved messages 9–13, Llaquet Single File saved all 24, and SingleFile saved messages 9–13 again. The reading position stayed at 1,500 pixels. Firefox displayed distinct toolbar tooltips and independent named settings profiles. The Firefox commands API reported SingleFile's Linux shortcuts as `Ctrl+Alt+S` and `Ctrl+Shift+U`. The two equivalent commands in the fork had empty bindings and remained available for assignment.
 
 ## Repository file map
+
+| Batch, memory and packaging files | Purpose |
+| --- | --- |
+| `src/core/bg/batch-progress.js` | Finds or opens the report in the window that started the batch, manages focus and records events. |
+| `src/ui/pages/batch-progress.html`, `src/ui/pages/batch-progress.css` | Provide the progress report, page list, controls and log in light and dark themes. |
+| `src/ui/bg/ui-batch-progress.js`, `src/ui/bg/batch-report.js` | Read the matching batch, calculate totals, display activity and send commands. |
+| `tools/installation-files.json`, `test/installation-packages.py` | List and check every installed file and local dependency for each browser. |
+| `test/batch-memory.py` | Check all 100 original images and sample the memory used by a browser on Linux, first alone and then after 15 earlier saves. |
 
 Paths are relative to the repository root. Each table lists tracked files by purpose. Grouped entries name every member and explain what distinguishes them. The map covers editable sources, compiled runtime files and the Firefox, Chrome and source downloads. The build writes its working ZIPs at the repository root.
 

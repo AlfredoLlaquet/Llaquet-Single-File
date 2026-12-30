@@ -115,7 +115,32 @@ def check_list(driver, batch, urls):
     print("PASS The two views share the list, reject duplicates and remove the filtered address.", flush=True)
 
 
-def check_visibility(driver):
+def report_tab(driver, before, finished=False):
+    """Check that the browser created one progress tab and left it open."""
+    original = driver.current_window_handle
+    wait = WebDriverWait(driver, 90)
+    if finished:
+        wait.until(lambda d: len(set(d.window_handles) - before) == 1)
+    observed = []
+    for handle in driver.window_handles:
+        if handle not in before:
+            driver.switch_to.window(handle)
+            observed.append(driver.execute_script("return location.href"))
+            if "/batch-progress.html#" in observed[-1]:
+                break
+    else:
+        raise AssertionError(("The batch progress tab is missing.", observed))
+    wait.until(lambda d: d.execute_script("return !document.querySelector('#report').hidden"))
+    if finished:
+        wait.until(lambda d: d.execute_script("return document.querySelector('#remaining').textContent === '0'"))
+        log = driver.execute_script("return document.querySelector('#log').value")
+        assert "Batch started" in log and ("Batch finished" in log or "Stopped with unfinished pages" in log), log
+        driver.close()
+        driver.switch_to.window(original)
+    return original
+
+
+def check_visibility(driver, before):
     # Use the extension's own tab APIs to switch away while the first chat
     # loads. Firefox and Chrome can each throttle timers in a hidden page.
     driver.set_script_timeout(180)
@@ -145,7 +170,8 @@ def check_visibility(driver):
                 if (last.some(task => task.id == first.id && task.status == "hidden")) {
                     const during = (await api.runtime.sendMessage({method:"config.get"})).processInForeground;
                     const second = last.find(task => task.url.includes("layout=reverse"));
-                    await api.tabs.update(first.tabId, {active: true});
+                    if (!(await api.tabs.query({currentWindow:true})).some(t => t.url.includes("/batch-progress.html#")))
+                        throw new Error("The progress tab did not open.");
                     return {before, during, second: second?.status};
                 }
                 await wait();
@@ -154,6 +180,27 @@ def check_visibility(driver):
         })().then(done, error => done({error: String(error)}));
     """)
     assert report == {"before": False, "during": False, "second": "pending"}, report
+    original = report_tab(driver, before)
+    wait = WebDriverWait(driver, 90)
+    wait.until(lambda d: d.execute_script("return !document.getElementById('return').hidden"))
+    driver.execute_script("document.getElementById('pause').click()")
+    wait.until(lambda d: d.execute_script("return !document.getElementById('resume').hidden"))
+    driver.close()
+    driver.switch_to.window(original)
+    wait.until(lambda d: d.execute_script("""
+        return [...document.querySelectorAll('#batchControls button')].some(b=>b.textContent === 'Resume')
+    """))
+    driver.execute_script("""
+        [...document.querySelectorAll('#batchControls button')].find(b=>b.textContent === 'View batch progress').click();
+    """)
+    wait.until(lambda d: len(set(d.window_handles) - before) >= 2)
+    report_tab(driver, before)
+    wait.until(lambda d: d.execute_script("return !document.getElementById('resume').hidden"))
+    driver.execute_script("document.getElementById('resume').click()")
+    wait.until(lambda d: d.execute_script("return !document.getElementById('pause').hidden"))
+    wait.until(lambda d: d.execute_script("return !document.getElementById('return').hidden"))
+    driver.execute_script("document.getElementById('return').click()")
+    print("PASS Closing the progress tab preserved the paused batch. Reopening it restored the controls.", flush=True)
     print("PASS The first chat paused when hidden. The second waited and the foreground preference stayed off.", flush=True)
 
 
@@ -197,6 +244,7 @@ def check_unsaved(driver, origin, before):
     """, origin)
     assert isinstance(result, list), result
     wait = WebDriverWait(driver, 90)
+    report_tab(driver, before, finished=True)
     wait.until(lambda d: set(d.window_handles) == before)
     wait.until(lambda d: d.execute_script("""
         return document.querySelectorAll(".result-status:not(.saving)").length == 2 &&
@@ -300,13 +348,14 @@ def main():
                 return (globalThis.browser || chrome).tabs.create({url: arguments[0], active: false}).then(tab => tab.id);
             """, urls[-2])
             before = set(driver.window_handles)
-            check_visibility(driver)
+            check_visibility(driver, before)
             wait = WebDriverWait(driver, 360)
             wait.until(lambda _: len(list(downloads.glob("*.html"))) == 3 and not list(downloads.glob("*.part")))
             print("All three downloads arrived. Checking the list and the offline files.", flush=True)
             driver.switch_to.window(original)
             wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-status.saved').length == 3"))
             assert driver.execute_script("return document.querySelector('#saveUrlsButton').disabled")
+            report_tab(driver, before, finished=True)
             driver.refresh()
             wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-status.saved').length == 3"))
             driver.execute_script("document.querySelector('#listActions button').click()")
@@ -314,6 +363,7 @@ def main():
             wait.until(lambda d: set(d.window_handles) == before)
             print("PASS All three temporary tabs closed and an existing tab at the same address stayed open.", flush=True)
             gallery_path = check_gallery(driver, origin, downloads, pictures)
+            report_tab(driver, before, finished=True)
             check_unsaved(driver, origin, before)
             assert len(list(downloads.glob("*.html"))) == 4
             assert driver.execute_script("""

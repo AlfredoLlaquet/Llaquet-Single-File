@@ -291,6 +291,9 @@ function onStartPage(options, cancelSave, showMaskCancelButton = true) {
 		}
 		if (options.logsEnabled) {
 			createLogsWindowElement();
+			if (options.batch?.position && options.batch.total) {
+				updateLog("batch", "Saving page " + options.batch.position + " of " + options.batch.total, "", options);
+			}
 			document.documentElement.appendChild(logsWindowElement);
 			showInTopLayer(logsWindowElement);
 		}

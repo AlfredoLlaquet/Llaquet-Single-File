@@ -57,6 +57,13 @@ function init(businessApi) {
 }
 
 function onMessage(message, sender) {
+	if (message.method == "ui.batchStage") {
+		const task = business.getTaskInfo(message.taskId);
+		if (task?.options.batch && task.tab.id == sender.tab?.id && !sender.frameId && typeof message.stage == "string") {
+			task.stage = message.stage;
+		}
+		return Promise.resolve({});
+	}
 	if (message.method.startsWith("ui.batch.")) {
 		return business.tasksRestored.then(() => onBatchMessage(message, sender, business));
 	}

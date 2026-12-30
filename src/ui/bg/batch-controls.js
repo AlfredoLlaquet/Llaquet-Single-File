@@ -139,9 +139,14 @@ export function renderControls(root, rows, send, session, pending = false) {
 				button(panel, "Retry failed", () => run("retryFailed"));
 			}
 		}
+		button(panel, "View batch progress", () => send("progress", { group }));
 	}
 	if (!pending && rows.length && !root.childElementCount) {
-		section(root, rows.filter(saved).length + " of " + rows.length + " saved");
+		const panel = section(root, rows.filter(saved).length + " of " + rows.length + " saved");
+		const last = rows.reduce((latest, row) => (row.run?.started || 0) > (latest?.started || 0) ? row.run : latest, undefined);
+		if (last) {
+			button(panel, "View batch progress", () => send("progress", { group: last.group }));
+		}
 	}
 	if (!session?.enabled) {
 		return;

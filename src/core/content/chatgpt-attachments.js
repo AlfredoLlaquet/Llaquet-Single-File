@@ -132,27 +132,8 @@ export async function readImageData(doc, url, label, { signal, cache, onStatus, 
 	}
 	// Some signed file URLs return a login page or non-image bytes. Check the browser can
 	// actually display the result before substituting it for an available preview.
-	if (!pool || blob.size < 64 * 1024) {
-		return decode();
-	}
-	// Fetch while the link still works. Limit only the simultaneous large
-	// decodes and conversions, so a gallery cannot allocate fifty canvases.
-	if (pool.active >= 3) {
-		await new Promise(resolve => pool.waiters.push(resolve));
-	} else {
-		pool.active++;
-	}
-	try {
-		signal?.throwIfAborted();
-		return await shareImage(pool.images, await decode());
-	} finally {
-		const next = pool.waiters.shift();
-		if (next) {
-			next();
-		} else {
-			pool.active--;
-		}
-	}
+	const data = await decode();
+	return pool ? shareImage(pool.images, data) : data;
 
 	async function decode() {
 		const probe = doc.createElement("img");
@@ -164,16 +145,17 @@ export async function readImageData(doc, url, label, { signal, cache, onStatus, 
 			if (!/^image\//i.test(blob.type)) {
 				return mountedPixels(probe);
 			}
-			if (pool && blob.size >= 64 * 1024 && /^image\/[a-z0-9.+-]+$/i.test(blob.type)) {
-				return await encodeImage(blob, win, signal);
-			}
-			return await blobDataURL(blob, win);
 		} catch {
-			// A failed decode is a completed failure.
+			return;
 		} finally {
 			probe.removeAttribute("src");
 			win.URL.revokeObjectURL(objectURL);
 		}
+		// Release the decoded surface before reading any Base64 blocks.
+		if (pool && blob.size >= 64 * 1024 && /^image\/[a-z0-9.+-]+$/i.test(blob.type)) {
+			return encodeImage(blob, win, signal);
+		}
+		return blobDataURL(blob, win);
 	}
 }
 
@@ -225,6 +207,39 @@ function omitPreview(source, turn, omitted) {
 	}
 }
 
+// A gallery can contain hundreds of signed addresses. Queue the addresses,
+// not downloaded files. Keep the same limit through decoding and conversion.
+export function imageQueue() {
+	const waiting = new Set();
+	let active = 0;
+	return function schedule(signal, work) {
+		return new Promise((resolve, reject) => {
+			function cancel() {
+				waiting.delete(start);
+				resolve();
+			}
+			function start() {
+				waiting.delete(start);
+				signal.removeEventListener("abort", cancel);
+				if (signal.aborted) {
+					return cancel();
+				}
+				active++;
+				work().then(resolve, reject).finally(() => {
+					active--;
+					waiting.values().next().value?.();
+				});
+			}
+			if (active < 3 || signal.aborted) {
+				start();
+			} else {
+				waiting.add(start);
+				signal.addEventListener("abort", cancel, { once: true });
+			}
+		});
+	};
+}
+
 // Each occurrence has its own deadline and Skip button. We can reuse downloaded
 // bytes across the conversation. Sharing an unfinished request would let one
 // skip cancel a different picture that happened to have the same address.
@@ -252,9 +267,21 @@ function startRead(url, label, source, item, state) {
 		return read;
 	}
 	read.pending = true;
-	// Start reads while the source is mounted. A slow picture must not block
-	// the collector from reading the other pictures on the same screen.
-	load().finally(() => {
+	read.queued = true;
+	state.scheduleImage ||= imageQueue();
+	state.scheduleImage(item.signal, async () => {
+		read.queued = false;
+		// An earlier occurrence may have completed while this one waited.
+		read.data = attachmentData.get(url);
+		if (!read.data && !item.stopped) {
+			const finish = item.startRead();
+			try {
+				await load();
+			} finally {
+				finish();
+			}
+		}
+	}).finally(() => {
 		read.pending = false;
 		read.timedOut = !read.data && item.expired;
 	});
@@ -268,7 +295,7 @@ function startRead(url, label, source, item, state) {
 			try {
 				const data = await readImageData(doc, url, label, {
 					signal: item.signal, cache, maximumBytes: imageByteLimit,
-					pool: state.separate && (state.pool ||= { active: 0, waiters: [], images: new Map() }),
+					pool: state.separate && (state.pool ||= { images: new Map() }),
 					onExcluded() { read.excluded = true; },
 					onStatus(status, type) {
 						read.httpStatus = status;
@@ -278,6 +305,11 @@ function startRead(url, label, source, item, state) {
 				if (data && !item.stopped) {
 					read.data = state.separate ? storeImage(data) : data;
 					attachmentData.set(url, read.data);
+					// The message owns its copy. Keep only a few recent addresses
+					// for reuse if ChatGPT replaces a thumbnail or an entire turn.
+					if (attachmentData.size > 24) {
+						attachmentData.delete(attachmentData.keys().next().value);
+					}
 				}
 				return;
 			} catch (error) {
@@ -510,6 +542,10 @@ export function checkImageProgress(entry, record, view) {
 			const box = element?.closest(REPLY_IMAGE_COMPONENT + "," + FILE_TILE) || element || entry.node;
 			const rect = box.getBoundingClientRect();
 			if (rect.bottom < view.top || rect.top > view.top + view.size) {
+				continue;
+			}
+			if (slot.reads.some(read => read.queued && read.pending) && !slot.reads.some(read => read.pending && !read.queued)) {
+				waiting = true;
 				continue;
 			}
 			const limit = placeholder ? IMAGE_ADDRESS_WAIT_LIMIT : WAIT_LIMIT;

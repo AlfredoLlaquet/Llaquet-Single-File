@@ -28,6 +28,7 @@ import { configureCapture, injectScript, isPDFDocument, prepareConversation, sho
 import { canCaptureConversation } from "../content/chatgpt-page.js";
 import { isChrome } from "../content/chatgpt-browser.js";
 import { needsConversationTab, nextSave, interruptedSave } from "./chatgpt-tasks.js";
+import { captureTabOptions, returnToProgress, showProgress } from "./batch-progress.js";
 import { openSelectedLinks, recoverBatch, finishBatchUrl, startBatchUrl, clearBatchPauses, batchHeld } from "./batch-urls.js";
 import * as config from "./config.js";
 import { autoSaveIsEnabled } from "./autosave-util.js";
@@ -96,7 +97,7 @@ const ARCHIVE_PAGE_OPTIONS = {
 const tasks = [];
 let maxParallelWorkers, processInForeground, onArchiveEnd, paused = false, endedTasksCount = 0, tasksStored = false, tasksStorePending = false;
 const tasksRestored = restoreTasks().then(() => recoverBatch(tasks)).catch(() => {});
-ui.init({ tasksRestored, cancelBatch, runTasks, showDebugStartupError, isSavingTab, saveTabs, saveTabGroup, saveTabsInArchive, saveTabGroupInArchive, addTabsToArchive, addTabGroupToArchive, addUrlsToArchive, saveUrls, cancelTab, openEditor, saveSelectedLinks, batchSaveUrls });
+ui.init({ getTaskInfo, tasksRestored, cancelBatch, runTasks, showDebugStartupError, isSavingTab, saveTabs, saveTabGroup, saveTabsInArchive, saveTabGroupInArchive, addTabsToArchive, addTabGroupToArchive, addUrlsToArchive, saveUrls, cancelTab, openEditor, saveSelectedLinks, batchSaveUrls });
 
 export {
 	saveTabs,
@@ -149,7 +150,7 @@ async function batchSaveUrls(windowId) {
 	return browser.tabs.create({ windowId, active: true, url: "/src/ui/pages/batch-save-urls.html" });
 }
 
-async function saveUrls(urls, { batchTitles, ...options } = {}, profileName, archive) {
+async function saveUrls(urls, { batchTitles, batchPositions, ...options } = {}, profileName, archive) {
 	await initMaxParallelWorkers();
 	const skippedUrls = [];
 	const pendingTasks = await Promise.all(urls.map(async url => {
@@ -164,6 +165,9 @@ async function saveUrls(urls, { batchTitles, ...options } = {}, profileName, arc
 					tabOptions.extractDataFromPage = true;
 				}
 				Object.assign(tabOptions, ARCHIVE_PAGE_OPTIONS);
+			}
+			if (options.batch) {
+				tabOptions.batch = { ...options.batch, position: batchPositions?.get(url) };
 			}
 			tabOptions.autoClose = true;
 			tabOptions.originalUrl = url;
@@ -185,6 +189,10 @@ async function saveUrls(urls, { batchTitles, ...options } = {}, profileName, arc
 				taskInfo.archiveIndex = index;
 			}
 		});
+	}
+	if (options.batch && options.batch.group == options.batch.id) {
+		// Failure to open a view must not lose the reserved pages.
+		await showProgress(options.batch.windowId, options.batch.group).catch(() => {});
 	}
 	const added = addedTasks.map(addTask);
 	// A retry takes the failed chat's place ahead of the waiting URLs.
@@ -571,16 +579,19 @@ async function initMaxParallelWorkers() {
 
 let closingChats = 0;
 async function closeTemporaryTab(task) {
-	const wait = task.conversation && isChrome;
+	const wait = task.conversation;
 	if (wait) {
 		closingChats++;
 	}
 	const id = task.tab.id;
 	task.ownsBatchTab = false;
 	delete task.tab.id;
+	await returnToProgress(id, task.options.batch).catch(() => {});
 	await browser.tabs.remove(id).catch(() => {});
 	if (wait) {
-		await new Promise(resolve => globalThis.setTimeout(resolve, 3000));
+		if (isChrome) {
+			await new Promise(resolve => globalThis.setTimeout(resolve, 3000));
+		}
 		closingChats--;
 		runTasks();
 	}
@@ -730,6 +741,7 @@ async function runTask(taskInfo) {
 	const taskId = taskInfo.id;
 	taskInfo.status = TASK_PROCESSING_STATE;
 	if (taskInfo.options.batch) {
+		taskInfo.stage = "opening";
 		startBatchUrl(taskInfo.options, taskInfo.retried).catch(() => {});
 	}
 	if (!taskInfo.tab.id) {
@@ -762,9 +774,10 @@ async function runTask(taskInfo) {
 		}
 	}
 	taskInfo.options.taskId = taskId;
+	taskInfo.stage = "reading";
 	try {
 		// Respect a switch away from a chat we already opened in the foreground.
-		if (taskInfo.conversation ? !taskInfo.ownsBatchTab : processInForeground && !taskInfo.options.silent) {
+		if (!taskInfo.ownsBatchTab && (taskInfo.conversation || processInForeground && !taskInfo.options.silent)) {
 			await browser.tabs.update(taskInfo.tab.id, { active: true });
 		}
 		if (taskInfo.cancelled) {
@@ -937,11 +950,24 @@ async function loadTabAndWaitUntilComplete(loadTab) {
 async function createTabAndWaitUntilComplete(task) {
 	const properties = { url: task.tab.url, active: false };
 	if (task.options.batch) {
-		properties.windowId = task.options.batch.windowId;
-		// ChatGPT may wait for a visible tab before it builds the conversation.
-		properties.active = task.conversation;
+		const foreground = task.conversation || (processInForeground && !task.options.silent);
+		Object.assign(properties, await captureTabOptions(task.options.batch, foreground));
+		if (task.cancelled) {
+			return false;
+		}
 	}
-	const tab = await browser.tabs.create(properties);
+	let tab;
+	try {
+		tab = await browser.tabs.create(properties);
+	} catch (error) {
+		// The reader can close the progress tab between the query and creation.
+		if (!properties.openerTabId) {
+			throw error;
+		}
+		delete properties.openerTabId;
+		properties.active = task.conversation || (processInForeground && !task.options.silent);
+		tab = await browser.tabs.create(properties);
+	}
 	if (task.cancelled) {
 		return browser.tabs.remove(tab.id).catch(() => {});
 	}
@@ -1055,5 +1081,5 @@ function cancel(taskInfo, runNextTasks) {
 }
 
 function mapTaskInfo(taskInfo) {
-	return { id: taskInfo.id, group: taskInfo.options.batch?.group, privateWindow: taskInfo.options.batch?.privateWindow, tabId: taskInfo.tab.id, index: taskInfo.tab.index, url: taskInfo.tab.url, title: taskInfo.tab.title, cancelled: taskInfo.cancelled, status: taskInfo.waitingForVisibility ? "hidden" : taskInfo.status };
+	return { id: taskInfo.id, group: taskInfo.options.batch?.group, privateWindow: taskInfo.options.batch?.privateWindow, tabId: taskInfo.tab.id, index: taskInfo.tab.index, url: taskInfo.tab.url, title: taskInfo.tab.title, conversation: taskInfo.conversation, stage: taskInfo.stage, cancelled: taskInfo.cancelled, status: taskInfo.waitingForVisibility ? "hidden" : taskInfo.status };
 }

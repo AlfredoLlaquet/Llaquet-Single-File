@@ -241,8 +241,8 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		assert.deepEqual(removed, [101]);
 		business.onSaveEnd(download.id);
 		business.onSaveEnd(download.id);
-		assert.deepEqual(removed, [101, 102]);
 		await setImmediate();
+		assert.deepEqual(removed, [101, 102]);
 		t.mock.timers.tick(3000);
 		await setImmediate();
 		tabs.get = async id => ({ id, status: "loading" });
@@ -256,6 +256,7 @@ test("Chrome starts saves from the toolbar, keyboard, and debug menu", {
 		let finishCreating;
 		tabs.create = () => new Promise(resolve => { finishCreating = resolve; });
 		await business.saveUrls([tab.url], options);
+		await setImmediate();
 		await business.cancelAllTasks();
 		finishCreating({ id: 104 });
 		await setImmediate();

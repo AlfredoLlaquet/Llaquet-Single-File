@@ -29,6 +29,7 @@ case ${1:-all} in
         unzip -tq "$package"
         unzip -tq singlefile-extension-chrome.zip
         unzip -tq singlefile-extension-source.zip
+        python3 test/installation-packages.py
         echo "Rebuilding the Firefox and Chrome extensions from the source ZIP"
         comparison=$(mktemp -d)
         trap 'rm -rf "$comparison"' EXIT

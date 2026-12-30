@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Batch progress · Llaquet Single File</title>
+	<link rel="icon" href="../resources/icon_48.png">
+	<link rel="stylesheet" href="batch-progress.css">
+</head>
+<body>
+	<header><img width="24" height="24" src="../resources/icon_48.png" alt="">Llaquet Single File
+		<span id="started"></span></header>
+	<main>
+		<div class="heading"><h1>Batch progress</h1><span id="state" role="status">Opening…</span></div>
+		<p id="notice" role="alert" hidden></p>
+		<section id="report" hidden>
+			<section class="card overview" aria-label="Overall progress">
+				<div class="line"><strong id="fraction"></strong><strong id="percent"></strong></div>
+				<progress id="progress" aria-label="Pages processed"></progress>
+				<dl class="stats">
+					<div><dt id="savedLabel">Saved</dt><dd id="saved"></dd></div>
+					<div><dt>With warnings</dt><dd id="warnings"></dd></div>
+					<div><dt>Failed</dt><dd id="failed"></dd></div>
+					<div><dt>Remaining</dt><dd id="remaining"></dd></div>
+				</dl>
+				<div id="timing"><span id="elapsed"></span><span id="estimate"></span><span id="other"></span></div>
+				<div class="activity">
+					<div><strong id="current"></strong><p id="detail"></p></div>
+					<div class="actions">
+						<button id="return" class="primary" hidden>Return to conversation</button>
+						<button id="retry" class="primary" hidden>Retry</button>
+						<button id="retryFailed" hidden>Retry failed</button>
+						<button id="resume" class="primary" hidden>Resume</button>
+						<button id="pause" hidden>Pause</button>
+						<button id="cancel" class="danger" hidden>Cancel batch</button>
+					</div>
+				</div>
+			</section>
+			<div class="columns">
+				<section class="card">
+					<div class="line"><h2>Pages</h2>
+						<select aria-label="Show pages" id="filter">
+							<option value="all">All pages</option>
+							<option value="saving">In progress and pending</option>
+							<option value="saved">Saved or archived</option>
+							<option value="warnings">With warnings</option>
+							<option value="failed">Failed</option>
+							<option value="canceled">Canceled</option>
+							<option value="skipped">Skipped</option>
+						</select>
+					</div>
+					<ol id="pages"></ol><p id="empty" hidden>No pages match this filter.</p>
+				</section>
+				<section class="card log">
+					<div class="line"><h2><label for="log">Activity log</label></h2><button id="copy">Copy log</button></div>
+					<textarea id="log" spellcheck="false" readonly></textarea>
+					<div class="line"><label><input id="scroll" type="checkbox" checked> Auto-scroll</label><span id="copied" role="status"></span></div>
+				</section>
+			</div>
+		</section>
+	</main>
+	<script src="/lib/chrome-browser-polyfill.js"></script>
+	<script type="module" src="../bg/ui-batch-progress.js"></script>
+</body>
+</html>

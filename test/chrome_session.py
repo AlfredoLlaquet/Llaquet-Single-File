@@ -26,6 +26,7 @@ def start_chrome(downloads, local_port=None):
     # ChromeDriver uses a private pipe to install the unpacked extension.
     options.enable_bidi = True
     options.enable_webextensions = True
+    options.add_experimental_option("enableExtensionTargets", True)
     options.accept_insecure_certs = True
     for argument in (
         "--lang=en-US", "--window-size=1280,960", "--force-device-scale-factor=1",

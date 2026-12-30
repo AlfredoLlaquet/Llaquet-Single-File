@@ -106,6 +106,24 @@ export function mediaWaits(win, now, signal, onWait) {
 				}
 				return controller.signal.aborted;
 			},
+			// Start the clock only when the request can actually run. Even a
+			// stalled offscreen request must eventually release its place.
+			startRead() {
+				started ??= now();
+				let timer;
+				function check() {
+					if (!task.stopped) {
+						timer = win.setTimeout(check, Math.ceil(task.remaining()));
+					}
+				}
+				check();
+				const finish = () => {
+					win.clearTimeout(timer);
+					controller.signal.removeEventListener("abort", finish);
+				};
+				controller.signal.addEventListener("abort", finish, { once: true });
+				return finish;
+			},
 			wait(label, limit = WAIT_LIMIT) {
 				if (task.stopped) {
 					return false;
@@ -182,6 +200,7 @@ export function mediaWaits(win, now, signal, onWait) {
 		for (const task of items.values()) {
 			task.cancel();
 		}
+		items.clear();
 		pending.clear();
 		showNext();
 	}

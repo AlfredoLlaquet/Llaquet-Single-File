@@ -70,8 +70,9 @@ test("A title can arrive after the URL. A failed save keeps the title and explai
 	assert.equal(options.batchTitles.get(chat), "Project notes");
 	const reason = "The conversation did not load.";
 	await finishBatchUrl({ ...options, originalUrl: chat }, false, { title: "ChatGPT" }, reason);
-	const { run, order, ...failed } = (await send("get")).rows[0];
+	const { run, order, events, ...failed } = (await send("get")).rows[0];
 	assert.equal(run.group, options.batch.id);
+	assert.ok(events.length);
 	assert.equal(order, 0);
 	assert.deepEqual(failed, { url: chat, title: "Project notes", status: "batchRetry", reason });
 	await send("save", { urls: [chat] }, business);

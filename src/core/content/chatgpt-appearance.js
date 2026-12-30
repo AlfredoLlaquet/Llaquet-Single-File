@@ -27,6 +27,13 @@ const CITATION_PILL = "[data-testid='webpage-citation-pill']";
 const SVG = "http://www.w3.org/2000/svg";
 const ARCHIVES = new WeakMap();
 
+export function releaseArchive(archive) {
+	const state = ARCHIVES.get(archive);
+	state.attachmentData.clear();
+	state.pool?.images.clear();
+	ARCHIVES.delete(archive);
+}
+
 // Firefox resolves app classes, inherited variables, media/container queries and the active theme
 // while the turn is still mounted. Store one rule for identical appearances across the transcript.
 const TEXT = [

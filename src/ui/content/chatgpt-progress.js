@@ -107,7 +107,7 @@ function makeButton(labelKey, action) {
 	return button;
 }
 
-export function startConversationProgress(signal, onCancel, { debugging = false, preparing = false } = {}) {
+export function startConversationProgress(signal, onCancel, { debugging = false, preparing = false, batch } = {}) {
 	const { host, panel } = createPanel("singlefile-conversation-progress");
 	const controls = document.createElement("header");
 	const updates = document.createElement("section");
@@ -206,6 +206,12 @@ export function startConversationProgress(signal, onCancel, { debugging = false,
 	controls.append(skipButton, pauseButton, cancelButton);
 	if (debugging) {
 		updates.append(getMessage("chatDebugActive"));
+	}
+	if (batch?.position && batch.total) {
+		const position = document.createElement("strong");
+		position.dataset.batch = "";
+		position.textContent = "Saving page " + batch.position + " of " + batch.total;
+		updates.append(position);
 	}
 	updates.append(status, count, visualCount, details);
 	panel.className = "progress";

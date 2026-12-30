@@ -268,6 +268,7 @@ async function savePage(message) {
 					if (conversationDebug) {
 						conversationDebug.phase = "Saving the completed HTML file";
 					}
+					reportBatchStage(options, "downloading");
 					await download.downloadPage(pageData, options, conversationDebug && (() => conversationDebug.stop("download-transfer",
 						browserName + " could not transfer the archive in one piece. The extension will retry in smaller pieces.", { details: { filename: pageData.filename } })));
 					taskEnded = false;
@@ -297,7 +298,9 @@ async function savePage(message) {
 			} finally {
 				ui.onEndPage();
 				closeConversationProgress(!taskEnded && !processor?.cancelled);
-				conversationController = conversationDebug = undefined;
+				conversationController = conversationDebug = processor = undefined;
+				delete checkpoint.output;
+				delete options.content;
 			}
 		} else {
 			browser.runtime.sendMessage({ method: "ui.processCancelled" });
@@ -570,12 +573,18 @@ async function getPage(options, checkpoint) {
 	return page;
 }
 
+function reportBatchStage(options, stage) {
+	if (options.batch) {
+		browser.runtime.sendMessage({ method: "ui.batchStage", taskId: options.taskId, stage }).catch(() => {});
+	}
+}
+
 async function prepareChatGPTConversation(options, output, separate) {
 	conversationController ||= new globalThis.AbortController();
 	const { signal } = conversationController;
 	try {
 		if (!conversationProgress && !options.silent) {
-			conversationProgress = startConversationProgress(signal, cancelSave, { debugging: !!conversationDebug });
+			conversationProgress = startConversationProgress(signal, cancelSave, { debugging: !!conversationDebug, batch: options.batch });
 		}
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;
@@ -605,7 +614,10 @@ async function prepareChatGPTConversation(options, output, separate) {
 				ui.onCollectConversation(count, options);
 				conversationProgress?.onProgress(count);
 			},
-			onPhase: conversationProgress?.onPhase,
+			onPhase(stage, ...details) {
+				reportBatchStage(options, stage);
+				conversationProgress?.onPhase(stage, ...details);
+			},
 			onWait: conversationProgress?.onWait,
 			pausedDuration: conversationProgress?.pausedDuration,
 			onWarning: conversationProgress?.onWarning,

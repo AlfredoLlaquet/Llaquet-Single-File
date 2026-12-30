@@ -1,6 +1,6 @@
 # Building Llaquet Single File
 
-Version 1.50.0.1, December 27, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the project credits. The [installation guide](README.md) describes the two local installation methods.
+Version 1.50.0.2, December 30, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the licenses for the included libraries. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
@@ -23,6 +23,8 @@ The script installs the dependencies pinned in `package-lock.json`, rebuilds `li
 | `singlefile-extension-firefox.zip` | Unsigned Firefox test package. Select this ZIP directly in **Load Temporary Add-on**. |
 | `singlefile-extension-chrome.zip` | Local Manifest V3 extension. Extract it and choose the extracted directory in Chrome. |
 | `singlefile-extension-source.zip` | Corresponding extension sources, the pinned `single-file-core` and `modern-screenshot` packages, build scripts, dependency lock, tests, and license notices. |
+
+[The package lists](tools/installation-files.json) specify every file installed for each browser. Add a new runtime file to `shared`, `firefox` or `chrome` as appropriate. The build stops if any listed file is missing. Run `python3 test/installation-packages.py` to check the ZIPs. The source archive includes the lists and tests. The project’s Markdown pages and screenshots stay in the repository.
 
 After editing `src/`, run the build again. If Firefox loaded the checkout's `manifest.json`, click **Reload** on the fork in `about:debugging`. If it loaded a ZIP, use **Load Temporary Add-on** and select the newly built Firefox ZIP. Refresh any open test conversation to pick up the new content scripts. [Update in Firefox](README.md#update-in-firefox).
 
@@ -57,6 +59,8 @@ xvfb-run -a -s '-screen 0 1600x1200x24' bash test/check-chrome.sh all
 For a shorter check, replace `all` with `smoke`. The release divides the longer checks into `batch`, `conversations`, `streaming`, `window-500`, `reverse-500`, `long`, `graphics`, `frames`, `delayed`, `controls`, `history` and `layout`. The tests install the contents of the actual ZIP in a disposable profile. They serve synthetic pages on the local computer and reopen the saved conversations offline. The debug test exercises the report and the clipboard. It selects the debug setting through the extension’s profile controls, so it does not check Chrome’s native permission prompt.
 
 To check the batch list alone after building, run `bash test/check-firefox.sh batch` and `xvfb-run -a bash test/check-chrome.sh batch`. Both commands use the same local test pages. The test adds two tabs with the same title and checks that their addresses stay distinct. It replaces the loading screen of a project chat, switches tabs, checks the waiting conversation and reopens the downloads offline. The test also saves twelve pictures in one HTML file, compares each picture with the original and opens the file offline. The offline gallery check measures the gradient and both controls against the picture. A redirect pauses the batch and leaves the failed tab open. Successful saves and cancellations close the temporary tabs.
+
+On an isolated Linux desktop, run `SINGLEFILE_TEST_BROWSER=chrome python3 test/batch-memory.py singlefile-extension-chrome.zip` to measure a save with 100 distinct 1920 × 1080 pictures. The test saves the gallery alone, then starts a fresh browser and saves 15 short conversations followed by the same gallery. It checks every picture against the original PNG and samples proportional memory use across the driver and browser processes once a second. Only the test server supplies pages. The samples can miss brief peaks.
 
 To check the Chrome viewer by itself, run `xvfb-run -a python3 test/chrome-viewer.py singlefile-extension-chrome.zip`. The test opens a plain HTML page and a compressed copy in separate tabs. It checks that both headings appear and that the scripts in the saved pages stay inactive. The `conversations` group includes this check.
 
