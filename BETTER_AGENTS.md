@@ -34,6 +34,8 @@ Both upstream commits are ancestors of [the download commit](https://github.com/
 | Chrome | `8296018f3fee358d449dd56c47d273340ce375a0c1d4e307d64afdbd735a5bb8` |
 | Source | `5a909a95f451683ea47824b4892d5555eb95d31d2eea028fe55094801c4234b6` |
 
+**Debian desktop verification in progress.** The packages match release run 32. The remaining checks use the published Firefox and Chrome ZIPs on the Debian 13 QEMU desktop. Run `test/batch-save.py` from the source ZIP for each browser with simulated conversations, compare the saved images with the originals and open the saved pages offline. Record the results here and check that both branches contain the same packages.
+
 ## Version 1.50.0.2, December 30, 2026
 
 Each URL batch has a progress tab. The extension records the results and times with the matching rows in the regular or private list. A progress tab can send controls only for its own batch. The side panel retains control of any deletion session. When a temporary tab closes, the extension returns to the matching report if the temporary tab was active.
@@ -412,6 +414,7 @@ The [download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/comm
 
 ## Working directives
 
+- Keep test downloads, extracted disks, temporary tools and caches in a separate directory for each task. When testing ends, close the browsers, shut down the guest and remove everything you copied to the cloud computer. Check the directory and free disk space afterward.
 - For long operations, show the current action and separate previous warnings from present progress. Keep a timestamped log with a copy control and optional scrolling, report counts, speed, elapsed time and useful time estimates, then summarize omissions and recovery choices. Keep private details out of shareable reports. Make retries safe after interruption and preserve completed work.
 - Reuse results, overlap independent work where safe and keep resource use proportional to the benefit. Guard changes to accounts and irreplaceable data with particular care. Check uncertain outcomes before repeating actions. Continue independent work after a failure. Gather required choices before an unattended operation starts.
 
