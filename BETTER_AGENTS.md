@@ -20,7 +20,7 @@ Automatic saves can start once the browser has parsed the document and the 30-se
 
 The Firefox upgrade test now uses the original SingleFile 1.51.1. The companion suite at [84a26eb](https://github.com/gildas-lormeau/single-file-tests/commit/84a26eb5472baf8bd3dd446286c0ab2080511850) covers slash replacement in file name templates. Both browsers include Italian help with the appropriate shortcut and the fork’s available destinations.
 
-**Verification.** Node.js 26.15.1 passed all 268 tests locally. ESLint and the rehearsal of both merges passed. In a separate Debian 13.8 QEMU guest without a desktop, 67 focused tests passed for automatic saves, proof requests, image transfers, package contents and the removal of retired destinations. The installed browser tests ran on GitHub’s machines.
+**Verification.** Node.js 26.15.1 passed all 268 tests locally. ESLint and the rehearsal of both merges passed. In a separate Debian 13.8 QEMU guest without a desktop, 67 focused tests passed for automatic saves, proof requests, image transfers, package contents and the removal of retired destinations. The release workflow ran its browser tests on GitHub’s machines.
 
 [Release run 32](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52673162485) passed all 32 jobs on [the merged sources](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/053257584681caadf2b450abd9d0502ca7f9514f). Node.js 26.15.0 passed all 268 tests. The source ZIP reproduced every file in both browser packages. The 147 Firefox files, 148 Chrome files and 411 source files matched the local build and source byte for byte. All three packages exclude the project’s GitHub documentation.
 
@@ -34,7 +34,18 @@ Both upstream commits are ancestors of [the download commit](https://github.com/
 | Chrome | `8296018f3fee358d449dd56c47d273340ce375a0c1d4e307d64afdbd735a5bb8` |
 | Source | `5a909a95f451683ea47824b4892d5555eb95d31d2eea028fe55094801c4234b6` |
 
-**Debian desktop verification in progress.** The packages match release run 32. The remaining checks use the published Firefox and Chrome ZIPs on the Debian 13 QEMU desktop. Run `test/batch-save.py` from the source ZIP for each browser with simulated conversations, compare the saved images with the originals and open the saved pages offline. Record the results here and check that both branches contain the same packages.
+**Debian desktop verification.** The published ZIPs matched the checksums above in the standard Debian 13.8 QEMU guest. Firefox 162.0.2 and Chrome for Testing 159.0.8154.112 ran in visible X11 windows. The tests used simulated conversations on a local server. To open Firefox on the desktop, remove the `-headless` argument from a temporary copy of `test/firefox-chatgpt.py`. Use the published extensions unchanged.
+
+Both browsers passed `test/batch-save.py`. The two 24-message conversations and a regular page reopened offline. All twelve gallery pictures matched the original bytes. Both browsers handled pauses, redirects and cancellation correctly. Ctrl+Alt+E in Firefox and Ctrl+Shift+E in Chrome saved all 24 messages in order even though the page loaded at most six at once. Both browsers restored the reading position, saved only the selected text when a selection was active and preserved the image and nested frame text on an ordinary page.
+
+**Open issue with embedded charts.** Run `test/firefox-chatgpt.py` with the browser ZIP followed by `shortcut-window shortcut-selection ordinary renderer-content`. Set `SINGLEFILE_TEST_BROWSER=chrome` for Chrome. Repeat `renderer-content` alone in a fresh profile. The test compares four colors in each embedded PNG with the expected colors and with the offline display. It also checks that a frame that never draws a chart gets an unavailable notice.
+
+| Browser | First chart test | Second test | Third test |
+| --- | --- | --- | --- |
+| Firefox | Faded first chart | Passed | Faded first chart |
+| Chrome | Gray background in place of the first chart | Missing warning at the end of the document. The test stopped before checking the colors. | First chart marked unavailable, a second chart saved at reduced opacity and a gray image in place of the unavailable notice for the empty frame |
+
+The test page displays the first chart in a frame with 12.5% opacity. The archive should contain the original colors. Its first color should be `#1c162f`. On the first run, Firefox stored `#b8bcc4` and Chrome stored `#d0d5db`. The offline display matched the pixels already stored in the PNG. The second and third Firefox tests ran in the same fresh profile. The two Chrome repeats each used a fresh profile. On the same desktop, both [version 1.50.0.2 packages](https://github.com/AlfredoLlaquet/Llaquet-Single-File/tree/08a2464728d7ce644220ad0289569b702a176546/downloads) saved a faded first chart.
 
 ## Version 1.50.0.2, December 30, 2026
 
