@@ -22,6 +22,8 @@ On the Debian 13 desktop, Firefox 162.0.2 and Chrome for Testing 159.0.8154.112 
 
 The separate Chrome memory test used a fresh profile for each run. A gallery containing 100 distinct 1920 × 1080 PNGs produced a 28,567,346-byte HTML file alone and after 15 earlier conversation saves. All pictures matched the original bytes in order in all three runs. The highest samples were 864 MiB for the standalone save and 738 MiB for each of the two batch runs. In the last run, the combined proportional memory use of Chrome and its driver was 560 MiB when the fifteenth download appeared, 738 MiB six seconds after the final download, 568 MiB after 30 seconds and 569 MiB after a minute. Only the report and the original list remained in that window. The test guest had 1,920 MiB of RAM. These measurements include the browser’s own allocations and depend on its caching and cleanup decisions.
 
+**Release preparation.** The local ZIPs passed their checksum and file checks. Both upstream commits are ancestors of [the verified source](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/bc0c16754a1ddbe797207e40c598209f4c547e61). The full GitHub release checks are pending. For version 1.50.0.2, run **Build and verify the Firefox and Chrome release** on `development` with **all** selected. Compare all nine download paths with the three checksums from the successful run before updating the README. After advancing `main`, check the files at the three public links.
+
 ## Version 1.50.0.1, December 27, 2026
 
 The Firefox merge brings in 18 commits through [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/commit/9d7596289972e5e335d69ad86a5361d783b0840c). The root manifest and npm records retain the fork’s identity and the screenshot library. Rollup rebuilt the four conflicting JavaScript files from source with single-file-core 1.36.0. The shared startup script also tolerates an empty document while the browser is still loading a local archive.
@@ -964,7 +966,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `package.json` | Node module type, runtime and build dependencies, and npm scripts. |
 | `package-lock.json` | Exact versions and integrity records for the root npm dependency tree. |
 | `build.sh` | Runs the production Rollup configuration to write the checked-in browser bundles. |
-| `build-extension.sh` | Installs locked dependencies, builds the runtime, checks for removed integrations and packages both browser ZIPs and their source ZIP. The next version must omit the project’s GitHub documentation from these ZIPs while allowing Markdown that serves other purposes. |
+| `build-extension.sh` | Installs locked dependencies, builds the runtime, checks for removed integrations and packages both browser ZIPs and their source ZIP. All three archives exclude the project’s GitHub documentation. The source ZIP keeps the libraries’ own documentation. |
 | `rollup.config.js` | Lists production entries and outputs and applies bundling, minification and special handling for embedded ZIP code. |
 | `rollup.config.dev.js` | Defines the development build using a neighboring single-file-core checkout. |
 | `eslint.config.mjs` | JavaScript lint rules, code style and generated or vendored exclusions. |
