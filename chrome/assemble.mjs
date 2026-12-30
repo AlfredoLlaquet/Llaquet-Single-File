@@ -39,7 +39,7 @@ for (const locale of readdirSync(join(target, "_locales"))) {
 	}
 	writeFileSync(path, JSON.stringify(labels, null, "\t") + "\n");
 }
-for (const name of ["help.html", "help_zh_CN.html"]) {
+for (const name of ["help.html", "help_it.html", "help_zh_CN.html"]) {
 	const path = join(target, "src/ui/pages", name);
 	writeFileSync(path, readFileSync(path, "utf8").replaceAll(firefoxShortcut, shortcut));
 }

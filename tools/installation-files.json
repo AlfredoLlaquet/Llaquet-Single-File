@@ -83,6 +83,7 @@
 		"src/ui/pages/editor.html",
 		"src/ui/pages/help.css",
 		"src/ui/pages/help.html",
+		"src/ui/pages/help_it.html",
 		"src/ui/pages/help_zh_CN.html",
 		"src/ui/pages/menus.css",
 		"src/ui/pages/menus.html",

@@ -22,7 +22,7 @@
  *   Source.
  */
 
-/* global browser, document, location, setTimeout, addEventListener, XMLHttpRequest, Node, DOMParser, Blob, URL, Image, OffscreenCanvas, CustomEvent, TextDecoder, MutationObserver */
+/* global browser, document, location, setTimeout, clearTimeout, addEventListener, XMLHttpRequest, Node, DOMParser, Blob, URL, Image, OffscreenCanvas, CustomEvent, TextDecoder, MutationObserver */
 
 import { isChrome, updatedResourcesForSave } from "./chatgpt-browser.js";
 import { projectMenuEnabled } from "../common/project-menu.js";
@@ -31,6 +31,7 @@ import { isChatGPTConversation } from "./chatgpt-page.js";
 import { clearConversationSummary, startConversationProgress } from "./../../ui/content/chatgpt-progress.js";
 
 const MAX_CONTENT_SIZE = 32 * (1024 * 1024);
+const AUTO_SAVE_LOAD_TIMEOUT = 30 * 1000;
 const ARCHIVE_SCAN_LENGTH = 1024 * 1024;
 const UNLOAD_EVENT = isChrome ? "pagehide" : "unload";
 
@@ -269,14 +270,18 @@ async function onFetchResponse(message) {
 			pendingResponses.delete(message.requestId);
 		} else {
 			if (message.truncated) {
-				if (pendingResponse.array) {
-					pendingResponse.array = pendingResponse.array.concat(message.array);
-				} else {
-					pendingResponse.array = message.array;
-					pendingResponses.set(message.requestId, pendingResponse);
+				if (!pendingResponse.blocks) {
+					pendingResponse.blocks = [];
 				}
+				pendingResponse.blocks.push(message.array instanceof Uint8Array ? message.array : Uint8Array.from(message.array));
 				if (message.finished) {
-					message.array = pendingResponse.array;
+					const length = pendingResponse.blocks.reduce((total, block) => total + block.length, 0);
+					message.array = new Uint8Array(length);
+					let offset = 0;
+					pendingResponse.blocks.forEach(block => {
+						message.array.set(block, offset);
+						offset += block.length;
+					});
 				}
 			}
 			if (!message.truncated || message.finished) {
@@ -307,7 +312,7 @@ function init() {
 async function initAutoSavePage(message) {
 	optionsAutoSave = message.options;
 	if (document.readyState != "complete") {
-		await new Promise(resolve => globalThis.addEventListener("load", resolve));
+		await waitForDocumentComplete();
 	}
 	await autoSavePage();
 	if (optionsAutoSave.autoSaveRepeat) {
@@ -319,6 +324,25 @@ async function initAutoSavePage(message) {
 			}
 		}, optionsAutoSave.autoSaveRepeatDelay * 1000);
 	}
+}
+
+function waitForDocumentComplete() {
+	return new Promise(resolve => {
+		let timeoutReached;
+		const timeout = setTimeout(() => {
+			timeoutReached = true;
+			onReadyStateChange();
+		}, AUTO_SAVE_LOAD_TIMEOUT);
+		document.addEventListener("readystatechange", onReadyStateChange);
+
+		function onReadyStateChange() {
+			if (document.readyState == "complete" || (timeoutReached && document.readyState == "interactive")) {
+				clearTimeout(timeout);
+				document.removeEventListener("readystatechange", onReadyStateChange);
+				setTimeout(resolve);
+			}
+		}
+	});
 }
 
 async function autoSavePage() {

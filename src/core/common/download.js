@@ -32,7 +32,6 @@ import { isChrome } from "../content/chatgpt-browser.js";
 const singlefile = globalThis.singlefile;
 // Chrome encodes a message as JSON. Leave room for escaped text and metadata.
 const MAX_CONTENT_SIZE = (isChrome ? 8 : 16) * 1024 * 1024;
-const PROOF_METHOD_OPENTIMESTAMPS = "opentimestamps";
 
 let EMBEDDED_IMAGE_BUTTON_MESSAGE, SHARE_PAGE_BUTTON_MESSAGE, SHARE_SELECTION_BUTTON_MESSAGE, ERROR_TITLE_MESSAGE, FILENAME_PROMPT_MESSAGE = "Save as";
 
@@ -221,6 +220,7 @@ async function savePage(pageData, options, onTransferFailure) {
 		}
 	} else {
 		const savedInBackground = (options.backgroundSave && !options.sharePage) || options.openEditor || options.saveToGitHub || options.saveWithCompanion || options.saveWithWebDAV || options.saveWithMCP || options.saveToRestFormApi || options.saveToS3;
+		let saved = false;
 		if (savedInBackground) {
 			let filename = pageData.filename;
 			if ((options.saveToGitHub || options.saveWithCompanion || options.saveWithWebDAV || options.saveWithMCP || options.saveToRestFormApi || options.saveToS3) && options.confirmFilename && !options.openEditor) {
@@ -250,20 +250,20 @@ async function savePage(pageData, options, onTransferFailure) {
 		} else {
 			if (options.saveToClipboard) {
 				saveToClipboard(pageData);
+				saved = true;
 			} else {
-				await downloadPageForeground(pageData, options);
+				saved = await downloadPageForeground(pageData, options);
 			}
-			if (options.openSavedPage) {
+			if (saved && options.openSavedPage) {
 				open(URL.createObjectURL(new Blob([pageData.content], { type: pageData.mimeType })));
 			}
 			browser.runtime.sendMessage({ method: "ui.processEnd" });
 		}
-		const hash = options.openEditor || (savedInBackground && options.proofMethod == PROOF_METHOD_OPENTIMESTAMPS) ? null : pageData.hash;
 		await browser.runtime.sendMessage({
 			method: "downloads.end",
 			conversationDebug: options.conversationDebug,
 			taskId: options.taskId,
-			hash,
+			hash: saved ? pageData.hash : null,
 			woleetKey: options.woleetKey,
 			proofMethod: options.proofMethod,
 			proofCalendarUrls: options.proofCalendarUrls,
@@ -279,7 +279,7 @@ async function downloadPageForeground(pageData, options) {
 		pageData.content = new Uint8Array(pageData.content);
 	}
 	if (options.sharePage && navigator.share) {
-		await sharePage(pageData, options);
+		return sharePage(pageData, options);
 	} else {
 		let filename = pageData.filename;
 		if (options.confirmFilename) {
@@ -296,8 +296,9 @@ async function downloadPageForeground(pageData, options) {
 			link.download = pageData.filename;
 			link.href = URL.createObjectURL(new Blob([pageData.content], { type: pageData.mimeType }));
 			link.dispatchEvent(new MouseEvent("click"));
-			return new Promise(resolve => setTimeout(() => { URL.revokeObjectURL(link.href); resolve(); }, 1000));
+			return new Promise(resolve => setTimeout(() => { URL.revokeObjectURL(link.href); resolve(true); }, 1000));
 		}
+		return false;
 	}
 }
 
@@ -309,6 +310,7 @@ async function sharePage(pageData, options) {
 		try {
 			await navigator.share(data);
 			sharePageBar.hide();
+			return true;
 		} catch (error) {
 			sharePageBar.hide();
 			if (error.name !== "AbortError") {
@@ -316,6 +318,7 @@ async function sharePage(pageData, options) {
 			}
 		}
 	}
+	return false;
 }
 
 function saveToClipboard(pageData) {

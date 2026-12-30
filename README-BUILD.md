@@ -1,6 +1,6 @@
 # Building Llaquet Single File
 
-Version 1.50.0.2, December 30, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the licenses for the included libraries. The [installation guide](README.md) describes the two local installation methods.
+Version 1.51.1.1, December 30, 2026, builds on Gildas Lormeau’s [SingleFile](https://github.com/gildas-lormeau/SingleFile) and [SingleFile-MV3](https://github.com/gildas-lormeau/SingleFile-MV3). The [revision record](upstream-revisions.json) lists both commits. The fork uses the GNU Affero General Public License, version 3 or later. Each package includes [the license](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.txt) and the licenses for the included libraries. The [installation guide](README.md) describes the two local installation methods.
 
 ## Load a checkout
 
@@ -37,9 +37,9 @@ Choose checks that exercise the behavior a change could affect. Use a clean sess
 Prepare three folders together on a machine with Internet access. Use `single-file` for this fork, `upstream` for SingleFile and `single-file-tests` for its companion suite. From the parent folder, run the following commands to get the two reference checkouts. Use fresh folders because the checks adapt the copy of the suite to read the fork’s name and version and to verify that completed batch entries remain in the list. When the test reopens the batch page, it waits for both saved rows before clicking the archive button. The new tab must show both page titles in order.
 
 ```sh
-git clone --branch v1.50.0 --depth 1 https://github.com/gildas-lormeau/SingleFile.git upstream
+git clone --branch v1.51.1 --depth 1 https://github.com/gildas-lormeau/SingleFile.git upstream
 git clone https://github.com/gildas-lormeau/single-file-tests.git single-file-tests
-git -C single-file-tests checkout --detach 244f548c02f105c93b68b5769015d65ed5447f91
+git -C single-file-tests checkout --detach 84a26eb5472baf8bd3dd446286c0ab2080511850
 ```
 
 In the guest, keep those three folders together. Install Git, Node.js 26 with npm, Bash, zip, unzip, OpenSSL, Python 3, Selenium 4.54.0, Firefox and geckodriver 0.37.1. Set `FIREFOX_BINARY` and `GECKODRIVER` to the full paths of the two executables. For an offline guest, prepare the npm cache with `npm ci` in a matching Linux checkout with the same lockfile, copy the cache to the guest and set `npm_config_offline=true`. The browser tests use local pages.

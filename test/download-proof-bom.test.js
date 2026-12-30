@@ -63,7 +63,7 @@ async function checkBuild(t, name, root) {
 		sentMessages.length = 0;
 		blobs.length = 0;
 		await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html", hash: sha256(CONTENT) }, { backgroundSave: true, addProof: true, ...options }, onTransferFailure);
-		return { hash: sentMessages.find(message => message.method == "downloads.end").hash, content: new globalThis.TextDecoder("utf-8", { ignoreBOM: true }).decode(await blobs[0].arrayBuffer()) };
+		return { hash: sentMessages.find(message => message.method == "downloads.download").hash, content: new globalThis.TextDecoder("utf-8", { ignoreBOM: true }).decode(await blobs[0].arrayBuffer()) };
 	}
 
 	await t.test("the proof of a page saved with a BOM is the hash of the file with its BOM", async () => {
@@ -82,7 +82,7 @@ async function checkBuild(t, name, root) {
 	await t.test("control: a page without a hash gets none", async () => {
 		sentMessages.length = 0;
 		await download.downloadPage({ content: CONTENT, filename: "page.html", mimeType: "text/html" }, { backgroundSave: true, includeBOM: true });
-		assert.equal(sentMessages.find(message => message.method == "downloads.end").hash, undefined);
+		assert.equal(sentMessages.find(message => message.method == "downloads.download").hash, undefined);
 	});
 
 	await t.test("the download keeps the proof settings and debug flag when the first transfer fails", async () => {
@@ -103,6 +103,9 @@ async function checkBuild(t, name, root) {
 			assert.equal(retry.expectedBytes, new globalThis.TextEncoder().encode(CONTENT).length);
 			assert.ok(!retry.blobURL && !retry.blob);
 			assert.equal(end.method, "downloads.end");
+			assert.equal(first.hash, sha256(CONTENT));
+			assert.equal(retry.hash, first.hash);
+			assert.equal(end.hash, null, "The background handles the proof once when it saves the file.");
 			for (const message of [first, retry, end]) {
 				assert.equal(message.conversationDebug, true);
 				assert.equal(message.proofMethod, settings.proofMethod);

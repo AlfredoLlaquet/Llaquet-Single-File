@@ -23,6 +23,8 @@
 
 /* global browser, window, document, CustomEvent, Headers, URL */
 
+import { isChrome } from "../../../../core/content/chatgpt-browser.js";
+
 const FETCH_SUPPORTED_REQUEST_EVENT = "single-file-request-fetch-supported";
 const FETCH_SUPPORTED_RESPONSE_EVENT = "single-file-response-fetch-supported";
 const FETCH_REQUEST_EVENT = "single-file-request-fetch";
@@ -33,9 +35,13 @@ const HTTP_PROTOCOLS = ["http:", "https:"];
 const DOWNGRADE_EMPTY_POLICIES = ["no-referrer-when-downgrade", "strict-origin", "strict-origin-when-cross-origin"];
 const NO_REFERRER_POLICY = "no-referrer";
 const REFUSED_STATUSES = [401, 403, 404];
+const MIN_ERROR_STATUS = 400;
 const REFERRER_POLICIES = ["no-referrer", "no-referrer-when-downgrade", "origin", "origin-when-cross-origin", "same-origin", "strict-origin", "strict-origin-when-cross-origin", "unsafe-url"];
 
 const fetch = window.fetch.bind(window);
+
+const backgroundOrigins = new Set();
+const urlsRefusedToFrame = new Set();
 
 let requestId = 0, pendingResponses = new Map(), hostFetchSupported;
 
@@ -51,11 +57,13 @@ browser.runtime.onMessage.addListener(message => {
 async function onFetchFrame(message) {
 	try {
 		const response = await fetch(message.url, { cache: message.cache || "force-cache", headers: message.headers, referrerPolicy: "strict-origin-when-cross-origin" });
+		const bytes = new Uint8Array(await response.arrayBuffer());
 		return {
 			status: response.status,
 			url: response.url,
 			headers: [...response.headers],
-			array: Array.from(new Uint8Array(await response.arrayBuffer()))
+			// Chrome serializes frame replies as JSON. Firefox can send the bytes directly.
+			array: isChrome ? Array.from(bytes) : bytes
 		};
 	} catch (error) {
 		return {
@@ -72,22 +80,21 @@ async function onFetchResponse(message) {
 			pendingResponses.delete(message.requestId);
 		} else {
 			if (message.truncated) {
-				if (pendingResponse.array) {
-					pendingResponse.array = pendingResponse.array.concat(message.array);
-				} else {
-					pendingResponse.array = message.array;
-					pendingResponses.set(message.requestId, pendingResponse);
+				if (!pendingResponse.blocks) {
+					pendingResponse.blocks = [];
 				}
+				pendingResponse.blocks.push(message.array instanceof Uint8Array ? message.array : Uint8Array.from(message.array));
 				if (message.finished) {
-					message.array = pendingResponse.array;
+					message.array = joinBlocks(pendingResponse.blocks);
 				}
 			}
 			if (!message.truncated || message.finished) {
+				const array = message.array;
 				pendingResponse.resolve({
 					status: message.status,
 					url: message.url,
 					headers: getHeaders(message.headers),
-					arrayBuffer: async () => new Uint8Array(message.array).buffer
+					arrayBuffer: async () => toArrayBuffer(array)
 				});
 				pendingResponses.delete(message.requestId);
 			}
@@ -146,7 +153,19 @@ async function fetchResource(url, options = {}) {
 		referrerPolicy: isStylesheetReferrerEmpty(url, options) ? NO_REFERRER_POLICY : options.referrerPolicy || undefined
 	};
 	const useHostFetch = !options.referrer || USE_HOST_FETCH;
-	let refusedResponse;
+	const backgroundOrigin = getBackgroundOrigin(url, options);
+	let refusedResponse, documentFetchFailed, backgroundResponse, backgroundError;
+	const refusedToFrame = urlsRefusedToFrame.delete(url);
+	if (refusedToFrame || backgroundOrigins.has(backgroundOrigin)) {
+		try {
+			backgroundResponse = await backgroundFetch(url, options);
+			if (backgroundResponse.status < MIN_ERROR_STATUS) {
+				return backgroundResponse;
+			}
+		} catch (error) {
+			backgroundError = error;
+		}
+	}
 	try {
 		let response = await documentFetch(url, fetchOptions, useHostFetch);
 		if (REFUSED_STATUSES.includes(response.status) && fetchOptions.referrerPolicy != NO_REFERRER_POLICY) {
@@ -160,16 +179,45 @@ async function fetchResource(url, options = {}) {
 		}
 		// eslint-disable-next-line no-unused-vars
 	} catch (error) {
-		// ignored
+		documentFetchFailed = true;
 	}
 	try {
-		return await backgroundFetch(url, options);
+		if (backgroundError) {
+			throw backgroundError;
+		}
+		if (!backgroundResponse) {
+			backgroundResponse = await backgroundFetch(url, options);
+			if (documentFetchFailed && backgroundOrigin && backgroundResponse.status < MIN_ERROR_STATUS) {
+				backgroundOrigins.add(backgroundOrigin);
+			}
+		}
+		return backgroundResponse;
 	} catch (error) {
 		if (refusedResponse) {
 			return refusedResponse;
 		} else {
 			throw error;
 		}
+	}
+}
+
+function getBackgroundOrigin(url, options) {
+	try {
+		const { protocol, origin } = new URL(url);
+		if (USE_HOST_FETCH && HTTP_PROTOCOLS.includes(protocol) && origin != globalThis.location.origin) {
+			return JSON.stringify([origin, options.headers && options.headers.accept]);
+		}
+	} catch {
+		// ignored
+	}
+}
+
+function testBackgroundFirst(url) {
+	try {
+		const { protocol, origin } = new URL(url);
+		return !USE_HOST_FETCH && HTTP_PROTOCOLS.includes(protocol) && origin != globalThis.location.origin;
+	} catch {
+		return false;
 	}
 }
 
@@ -194,13 +242,35 @@ async function backgroundFetch(url, options) {
 }
 
 async function frameFetch(url, options) {
-	const response = await sendMessage({ method: "singlefile.fetchFrame", url, frameId: options.frameId, referrer: options.referrer, headers: options.headers, cache: options.cache });
+	const response = await browser.runtime.sendMessage({ method: "singlefile.fetchFrame", url, frameId: options.frameId, referrer: options.referrer, headers: options.headers, cache: options.cache });
+	if (response && response.error && testBackgroundFirst(url)) {
+		urlsRefusedToFrame.add(url);
+	}
+	checkResponse(response);
 	return {
 		status: response.status,
 		url: response.url,
 		headers: getHeaders(response.headers),
-		arrayBuffer: async () => new Uint8Array(response.array).buffer
+		arrayBuffer: async () => toArrayBuffer(response.array)
 	};
+}
+
+function toArrayBuffer(array) {
+	if (array instanceof Uint8Array && array.byteOffset == 0 && array.byteLength == array.buffer.byteLength) {
+		return array.buffer;
+	}
+	return new Uint8Array(array).buffer;
+}
+
+function joinBlocks(blocks) {
+	const length = blocks.reduce((total, block) => total + block.length, 0);
+	const result = new Uint8Array(length);
+	let offset = 0;
+	blocks.forEach(block => {
+		result.set(block, offset);
+		offset += block.length;
+	});
+	return result;
 }
 
 function isStylesheetReferrerEmpty(url, { stylesheetURL, stylesheetReferrerPolicy } = {}) {
@@ -236,9 +306,12 @@ function getHeaders(headers) {
 
 async function sendMessage(message) {
 	const response = await browser.runtime.sendMessage(message);
+	checkResponse(response);
+	return response;
+}
+
+function checkResponse(response) {
 	if (!response || response.error) {
 		throw new Error(response && response.error && response.error.toString());
-	} else {
-		return response;
 	}
 }

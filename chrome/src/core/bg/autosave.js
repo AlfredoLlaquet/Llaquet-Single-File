@@ -211,7 +211,7 @@ async function saveContent(message, tab) {
 		options.incognito = tab.incognito;
 		options.tabId = tabId;
 		options.tabIndex = tab.index;
-		let pageData;
+		let pageData, saveError;
 		try {
 			if (options.autoSaveExternalSave) {
 				await companion.externalSave(options);
@@ -293,6 +293,9 @@ async function saveContent(message, tab) {
 					}
 				}
 			}
+		} catch (error) {
+			saveError = error;
+			console.error("SingleFile: auto-save failed", options.url, error); // eslint-disable-line no-console
 		} finally {
 			if (message.taskId) {
 				business.onSaveEnd(message.taskId);
@@ -303,7 +306,11 @@ async function saveContent(message, tab) {
 			if (pageData && pageData.url && !options.openSavedPage) {
 				offscreen.revokeObjectURL(pageData.url);
 			}
-			ui.onEnd(tabId, true);
+			if (saveError) {
+				ui.onError(tabId, saveError.message, saveError.link, saveError.stack);
+			} else {
+				ui.onEnd(tabId, true);
+			}
 		}
 	} else if (message.taskId) {
 		business.onSaveEnd(message.taskId);

@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gildas-lormeau/SingleFile
-          ref: 9d7596289972e5e335d69ad86a5361d783b0840c
+          ref: 4a923aacd9088895017948a164ab19c42f825674
           path: upstream
           persist-credentials: false
       - name: Get the Firefox tests for ordinary pages and proofs
@@ -81,7 +81,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gildas-lormeau/single-file-tests
-          ref: 244f548c02f105c93b68b5769015d65ed5447f91
+          ref: 84a26eb5472baf8bd3dd446286c0ab2080511850
           path: single-file-tests
           persist-credentials: false
       - uses: actions/setup-node@v5

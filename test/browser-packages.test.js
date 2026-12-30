@@ -47,7 +47,7 @@ test("Chrome uses the shared collector and declares every script it needs", { sk
 	for (const path of ["lib/single-file-chatgpt-renderer.js", "lib/single-file-extension.js", "src/core/content/content-bootstrap.js", "lib/single-file-extension-frames.js"]) {
 		assert.equal(read(chrome, path), read(firefox, path), "Different conversation scripts in " + path);
 	}
-	for (const path of ["src/ui/pages/help.html", "src/ui/pages/help_zh_CN.html"]) {
+	for (const path of ["src/ui/pages/help.html", "src/ui/pages/help_it.html", "src/ui/pages/help_zh_CN.html"]) {
 		assert.ok(read(chrome, path).includes("Ctrl+Shift+E") && !read(chrome, path).includes("Ctrl+Alt+E"));
 	}
 	assert.ok(!read(chrome, "lib/single-file-extension-background.js").includes("moz-extension://singlefile"));
@@ -68,5 +68,30 @@ test("Both browsers include the panel button. Only Firefox installs the project 
 		assert.equal(bootstrap.includes("content.projectTarget"), firefoxMenu);
 		assert.ok(background.includes("ui.batch.project"));
 		assert.ok(background.includes("save-conversation-in-debug-mode"));
+	}
+});
+
+test("Frame replies preserve every image byte through each browser’s messaging format", { skip: !built }, async () => {
+	const original = new Uint8Array([0, 1, 128, 255]);
+	globalThis.frameId = "0.1";
+	try {
+		for (const root of [firefox, chrome]) {
+			let receive;
+			const protocol = root == chrome ? "chrome-extension:" : "moz-extension:";
+			globalThis.browser = { runtime: {
+				getURL: () => protocol + "//example/",
+				onMessage: { addListener: listener => receive = listener }
+			} };
+			globalThis.window = { fetch: async () => new globalThis.Response(original) };
+			await import(new URL("src/lib/single-file/fetch/content/content-fetch.js", root));
+			const reply = await receive({ method: "singlefile.fetchFrame", frameId: "0.1", url: "https://example.test/image" });
+			const received = root == chrome ? JSON.parse(JSON.stringify(reply)) : globalThis.structuredClone(reply);
+			assert.ok(root == chrome ? Array.isArray(received.array) : received.array instanceof Uint8Array);
+			assert.deepEqual(new Uint8Array(received.array), original);
+		}
+	} finally {
+		delete globalThis.frameId;
+		delete globalThis.window;
+		delete globalThis.browser;
 	}
 });

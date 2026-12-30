@@ -10,6 +10,18 @@ Alfredo Llaquet-Alsina's Firefox and Chrome fork of Gildas Lormeau's SingleFile 
 - [Verification](#verification)
 - [Repository file map](#repository-file-map)
 
+## Version 1.51.1.1, December 30, 2026
+
+[SingleFile 1.51.1](https://github.com/gildas-lormeau/SingleFile/commit/4a923aacd9088895017948a164ab19c42f825674) brings 22 commits and [SingleFile-MV3 1.51.1](https://github.com/gildas-lormeau/SingleFile-MV3/commit/59df45dcb8c6d9984c73f8765e02a596345aaadd) brings 14. Both use single-file-core 1.37.1. The fork keeps modern-screenshot 4.7.0. Neither upstream changed the 19 translation catalogs since 1.50.0. The fork keeps its own translations, extension identities, shortcuts, conversation collector, batch reports and destination choices.
+
+Firefox can pass a typed array of bytes between frames. Chrome’s JSON messages need an ordinary array for the same bytes. The shared request handler chooses the format before sending the response. The receiver joins the blocks once. When a change affects image transfers, send the same bytes through both browsers’ message formats and compare the results with the original.
+
+Automatic saves can start once the browser has parsed the document and the 30-second wait for remaining resources has expired. If a save fails, the extension reports the error. A canceled or skipped download or a rejected upload must leave both proof services untouched. The fork still reports upload errors to the caller and carries the proof settings and diagnostics through the final message.
+
+The Firefox upgrade test now uses the original SingleFile 1.51.1. The companion suite at [84a26eb](https://github.com/gildas-lormeau/single-file-tests/commit/84a26eb5472baf8bd3dd446286c0ab2080511850) covers slash replacement in file name templates. Both browsers include Italian help with the appropriate shortcut and the fork’s available destinations.
+
+**Release checkpoint.** The two upstream trees have been reconciled. Node.js 26.15.1 passed all 268 tests. ESLint and the rehearsal of both merges passed. The full browser checks and package verification are pending. Start the manual release workflow with **all** on the working branch. Record the run here. In case of interruption, inspect that run and the current downloads before restarting anything. After it succeeds, verify all nine download paths, both upstream parents and the source rebuild. Then update the three README links and promote the verified revision.
+
 ## Version 1.50.0.2, December 30, 2026
 
 Each URL batch has a progress tab. The extension records the results and times with the matching rows in the regular or private list. A progress tab can send controls only for its own batch. The side panel retains control of any deletion session. When a temporary tab closes, the extension returns to the matching report if the temporary tab was active.
@@ -401,7 +413,7 @@ Design and implement for performance, reliability and robustness. Replace an exi
 - Write in plain American English throughout the code, interface and documentation. Name the person or program performing each action. Identify the file, picture or control a reader needs before referring to it.
 - When synchronizing, follow [the two-repository procedure](#synchronize-with-both-singlefile-repositories) below. Check GitHub’s latest stable release for each browser separately. Retain both parents, reconcile the manifest and package versions, and regenerate the runtime from the merged source and lockfile. Compare each translation key against the common ancestor, including directories renamed upstream. Preserve both the proof settings and the fork’s diagnostic flag on the final download message.
 - Use the Debian 13 QEMU desktop for checks after software changes and before integrating a proposed change. Follow [the build guide](README-BUILD.md) to reproduce them. For a release, use GitHub’s machines to build and check the packages. Start the release workflow manually. Do not trigger workflows on pushes, pull requests or publication. Keep the Mozilla submission workflow separate. Never run it without an explicit request from Alfredo.
-- **Starting with the next version after 1.50.0.1, always exclude the repository’s root `README.md`, `AGENTS.md` and `BETTER_AGENTS.md` from the Firefox, Chrome and source ZIPs.** Also exclude any other Markdown file written to document the project for display in its GitHub repository. Markdown that serves another purpose, such as a bundled library’s own documentation, may remain. Before publishing, check all three ZIPs for the excluded documents and verify that the source ZIP still rebuilds both browser packages.
+- **Always exclude the repository’s root `README.md`, `AGENTS.md` and `BETTER_AGENTS.md` from the Firefox, Chrome and source ZIPs.** Also exclude any other Markdown file written to document the project for display in its GitHub repository. Markdown that serves another purpose, such as a bundled library’s own documentation, may remain. Before publishing, check all three ZIPs for the excluded documents and verify that the source ZIP still rebuilds both browser packages.
 - When Alfredo authorizes publication, verify the release checks and all three packages before fast-forwarding `main`. Check that the two branches match, then download all three files through the public README and verify their checksums.
 - Before a workflow or another long unattended operation, commit and push the changes with a brief note here recording completed work, unresolved issues, pending checks and how to resume. Add the run number and link here as soon as GitHub assigns them. Keep the tested sources unchanged. The coordinating AI fellow checks that everyone involved has saved their work.
 - Read this guide before editing. In the same change, update the affected file-map entries, explain any new behavior or convention, and record the date, behavior and verification. Keep the one-sentence instruction in `AGENTS.md`, the opening paragraph of this guide and the attribution directly beneath the README title verbatim.
@@ -946,9 +958,11 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `chrome/src/lib/single-file/background.js`, `browser-polyfill/chrome-browser-polyfill.js`, `fetch/bg/fetch.js` | Connect SingleFile to Chrome’s extension APIs and retrieve page resources. |
 | `chrome/src/ui/bg/ui-button.js`, `ui-editor.js`, `ui-help.js`, `ui-menus-editor.js`, `ui-options.js`, `ui-panel.js` | Handle Chrome’s toolbar, editor, help, menu layout, settings and side panel. |
 | `chrome/src/ui/content/content-ui-editor-web.js`, `chrome/src/ui/pages/editor.html`, `offscreen-document.html` | Run the editor and provide the worker’s hidden document. |
-| `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, conversation addresses, shared code, command routing, temporary tab cleanup, diagnostics, screenshot limits, cropping and offscreen transfers. |
+| `test/browser-packages.test.js`, `test/chatgpt-browser.test.js`, `test/chrome-capture-scripts.test.js`, `test/chrome-graphics.test.js`, `test/chrome-offscreen.test.js` | Check manifests, image bytes after Firefox and Chrome message transfers, conversation addresses, shared code, command routing, temporary tab cleanup, diagnostics, screenshot limits, cropping and offscreen transfers. |
 | `test/pages-polyfill.test.js` | Follow the imports of the assembled Chrome pages and check that each page loads the compatibility script before using the browser API. |
-| `test/background-cookies.test.js`, `test/content-fetch-chain.test.js` | Simulate the browser’s request handlers and verify cookie choices, private windows, Firefox containers and retries. |
+| `test/background-cookies.test.js`, `test/content-fetch-chain.test.js`, `test/fetch-uint8array.test.js` | Check cookies, private windows, Firefox containers, request retries and the bytes returned by single and multipart responses. |
+| `test/auto-save-loading.test.js` | Check when an automatic save can start on a page that keeps loading. |
+| `test/proof-unsaved-page.test.js` | Simulate both proof services and verify which completed saves, cancellations, skipped downloads and failed uploads reach them. |
 | `test/chrome-viewer.py` | Open plain and compressed HTML in the installed Chrome viewer. Check the visible heading and confirm that the page’s own scripts stay inactive. |
 | `test/check-chrome.sh`, `test/chrome_session.py`, `test/chrome-debug.py`, `test/chrome-fallback.py` | Drive the installed Chrome extension using the shared Firefox fixtures, inspect reports and reopen a tall captured drawing offline. |
 | `downloads/Llaquet-Single-File-{Chrome,Firefox,Source}[-<version>].zip` | Versioned distributions and current copies since 1.48.0.3. The older unversioned paths serve the same bytes. |
@@ -1097,7 +1111,7 @@ Paths are relative to the repository root. Each table lists tracked files by pur
 | `src/ui/pages/archive.html`, `src/ui/pages/archive.css` | Archive manager markup and its presentation. |
 | `src/ui/pages/batch-save-urls.html`, `src/ui/pages/batch-save-urls.css` | Batch entry, wrapping tab titles and space for save status in the narrow panel. |
 | `src/ui/pages/editor.html`, `src/ui/pages/editor.css` | Annotation editor shell, toolbar and layout. |
-| `src/ui/pages/help.html`, `src/ui/pages/help_zh_CN.html`, `src/ui/pages/help.css` | English help, Simplified Chinese help and their shared styling. |
+| `src/ui/pages/help.html`, `src/ui/pages/help_it.html`, `src/ui/pages/help_zh_CN.html`, `src/ui/pages/help.css` | English, Italian and Simplified Chinese help and their shared styling. |
 | `src/ui/pages/menus.html`, `src/ui/pages/menus.css` | Context-menu layout editor and its presentation. |
 | `src/ui/pages/proofs.html` | Provides the proof list and file picker. |
 | `src/ui/pages/proofs.css` | Styles the proof list and its controls. |

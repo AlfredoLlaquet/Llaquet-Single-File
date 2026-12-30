@@ -328,7 +328,7 @@ The extension downloads pages to your computer by default. You can choose a diff
 
 ### Build, verification, and maintenance
 
-Version **1.50.0.2** uses [SingleFile 1.50.0](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.50.0) and [SingleFile-MV3 1.50.0](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.50.0) with **single-file-core 1.36.0**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. [The installation lists](tools/installation-files.json) identify the files each browser loads and the licenses and notices included with them. Both packages contain the same conversation collector. When a message contains many pictures, the collector fetches, checks and converts up to three at a time. It releases each temporary image as soon as the browser finishes checking it. The saved page keeps the original image bytes. The browser controls when memory becomes available again.
+Version **1.51.1.1** uses [SingleFile 1.51.1](https://github.com/gildas-lormeau/SingleFile/releases/tag/v1.51.1) and [SingleFile-MV3 1.51.1](https://github.com/gildas-lormeau/SingleFile-MV3/releases/tag/v1.51.1) with **single-file-core 1.37.1**. The [revision record](upstream-revisions.json) identifies the exact commit from each project. [The installation lists](tools/installation-files.json) identify the files each browser loads and the licenses and notices included with them. Both packages contain the same conversation collector. When a message contains many pictures, the collector fetches, checks and converts up to three at a time. It releases each temporary image as soon as the browser finishes checking it. The saved page keeps the original image bytes. The browser controls when memory becomes available again.
 
 The build uses the browser-specific sources in [chrome/](chrome/) for features such as script injection and background downloads.
 
@@ -378,6 +378,14 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.51.1.1
+
+If a picture or another resource keeps a page loading, automatic saving can proceed after 30 seconds, as soon as the browser has finished reading the page’s HTML. The extension reports failed automatic saves. If you use proof of existence, canceling a download, skipping an existing file or having an upload refused no longer sends the page’s fingerprint to the proof service.
+
+If you put `/` in the first column of the character replacement table, the extension also replaces the slashes between folders in your file name template. For example, replacing `/` with `-` turns `Articles/Today.html` into `Articles-Today.html`. Leave `/` out of the table to keep the folders.
+
+The extension’s help is also available in Italian.
 
 #### Version 1.50.0.2
 

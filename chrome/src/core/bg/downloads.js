@@ -307,7 +307,7 @@ async function downloadContent(blob, message, tab) {
 				await openViewerTab(tab, viewerBlobURL);
 			}
 		}
-		if (message.hash && proof.isSavedWithPage(message) && !message.openEditor && !skipped) {
+		if (message.hash && !message.openEditor && !skipped) {
 			await proof.add(message.hash, Object.assign({ incognito: tab.incognito }, message), response);
 		}
 	} catch (error) {
@@ -477,6 +477,7 @@ async function saveCompressedContent(message, tab, mimeType, compress) {
 			if (response && response.error) {
 				throw new Error(response.error);
 			}
+			downloadCancelled = Boolean(response && response.cancelled);
 		} else if (message.saveWithWebDAV) {
 			const blob = await (await fetch(blobURI)).blob();
 			response = await saveWithWebDAV(message.taskId, encodeSharpCharacter(message.filename), blob, message.webDAVURL, message.webDAVUser, message.webDAVPassword, { filenameConflictAction: message.filenameConflictAction, prompt });

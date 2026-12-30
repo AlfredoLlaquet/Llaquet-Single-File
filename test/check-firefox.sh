@@ -74,7 +74,7 @@ case ${1:-all} in
         ;;
     functional|unpacked)
         suite=../single-file-tests
-        expected=244f548c02f105c93b68b5769015d65ed5447f91
+        expected=84a26eb5472baf8bd3dd446286c0ab2080511850
         if [[ $(git -C "$suite" rev-parse HEAD) != "$expected" ]]; then
             echo "Use the single-file-tests revision listed in README-BUILD.md." >&2
             exit 1
