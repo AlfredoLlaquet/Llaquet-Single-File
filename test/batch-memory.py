@@ -4,12 +4,12 @@ Use the same isolated browser and temporary profile requirements as batch-save.p
 Only the local test server supplies pages. The default gallery decodes to about
 791 MiB of RGBA pixels even though the PNG files themselves are much smaller.
 """
+import argparse
 import base64
 import mmap
 import random
 import runpy
 import struct
-import sys
 import tempfile
 import threading
 import time
@@ -106,14 +106,15 @@ def run(root, origin, package, pictures, preceding):
             if preceding:
                 driver.get(batch)
                 urls = [origin + f"/c/earlier-{i}" for i in range(preceding)] + [origin + "/c/gallery"]
+                wait = WebDriverWait(driver, 90)
+                wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
                 driver.execute_script("""
-                    const api = globalThis.browser || chrome, urls = arguments[0];
-                    return (async () => {
-                        const {id:tabId} = await api.tabs.getCurrent();
-                        await api.runtime.sendMessage({method: "ui.batch.add", tabId, urls});
-                        return api.runtime.sendMessage({method: "ui.batch.save", tabId, urls});
-                    })();
+                    document.getElementById("addUrlsButton").click();
+                    document.getElementById("addUrlsInput").value = arguments[0].join("\\n");
+                    document.getElementById("addUrlsOKButton").click();
                 """, urls)
+                wait.until(lambda d: d.execute_script("return document.querySelectorAll('.result-url-title').length") == len(urls))
+                driver.execute_script("document.getElementById('saveUrlsButton').click()")
             else:
                 driver.get(origin + "/c/gallery")
                 common["click_toolbar"](driver, extension)
@@ -130,8 +131,8 @@ def run(root, origin, package, pictures, preceding):
         if preceding:
             assert driver.execute_script("""
                 return (globalThis.browser || chrome).storage.local.get("batchUrls")
-                    .then(({batchUrls})=>batchUrls.every(row=>row.status==="saved" && !row.warnings?.length));
-            """)
+                    .then(({batchUrls})=>batchUrls.length === arguments[0] && batchUrls.every(row=>row.status==="saved" && !row.warnings?.length));
+            """, preceding + 1)
         path = max(downloads.glob("*.html"), key=lambda p: p.stat().st_size)
         with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as saved:
             start = 0
@@ -145,7 +146,11 @@ def run(root, origin, package, pictures, preceding):
 
 
 def main():
-    package = Path(sys.argv[1]).resolve(strict=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--only", choices=["single", "batch"], help="Run just one part of the comparison.")
+    args = parser.parse_args()
+    package = args.package.resolve(strict=True)
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         resources = {}
@@ -157,7 +162,7 @@ def main():
             resources[f"/c/earlier-{i}"] = ("text/html", page.encode())
         pictures = gallery(resources)
         with common["start_server"](root, resources=resources) as server:
-            for count in (0, 15):
+            for count in {None: (0, 15), 'single': (0,), 'batch': (15,)}[args.only]:
                 run(root, f"https://chatgpt.com:{server.server_port}", package, pictures, count)
 
 

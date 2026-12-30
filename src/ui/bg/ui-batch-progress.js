@@ -184,7 +184,13 @@ async function refresh(readRows = false) {
 			get("report").hidden = !rows.length;
 			updateList();
 			if (!rows.length) {
+				document.title = "Batch progress";
 				get("state").textContent = "Removed";
+				get("state").removeAttribute("data-warning");
+				get("started").textContent = "";
+				get("current").textContent = "";
+				get("detail").textContent = "";
+				hiddenChat = previous = undefined;
 				get("log").value = "";
 				notice("The pages in this batch are no longer in the batch list.");
 				report = undefined;

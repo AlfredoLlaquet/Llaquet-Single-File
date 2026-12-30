@@ -302,7 +302,7 @@ def gallery(resources):
     return pictures
 
 
-def check_gallery(driver, origin, downloads, pictures):
+def check_gallery(driver, origin, downloads, pictures, before):
     existing = set(downloads.glob("*.html"))
     original = driver.current_window_handle
     driver.execute_script("""
@@ -324,6 +324,7 @@ def check_gallery(driver, origin, downloads, pictures):
     for index, picture in enumerate(pictures):
         assert content.count(picture) == 1, index
     assert "copy" not in row, row
+    report_tab(driver, before, finished=True)
     driver.execute_script("document.querySelector('#listActions button').click()")
     wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
     print("PASS All twelve pictures match the original bytes in one verified HTML download.", flush=True)
@@ -371,8 +372,7 @@ def main():
             wait.until(lambda d: d.execute_script("return !!document.querySelector('.no-result')"))
             wait.until(lambda d: set(d.window_handles) == before)
             print("PASS All three temporary tabs closed and an existing tab at the same address stayed open.", flush=True)
-            gallery_path = check_gallery(driver, origin, downloads, pictures)
-            report_tab(driver, before, finished=True)
+            gallery_path = check_gallery(driver, origin, downloads, pictures, before)
             check_unsaved(driver, origin, before)
             assert len(list(downloads.glob("*.html"))) == 4
             assert driver.execute_script("""

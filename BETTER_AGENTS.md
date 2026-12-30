@@ -16,7 +16,7 @@ Each URL batch has a progress tab. The extension records the results and times w
 
 The conversation collector starts at most three picture requests at once, releases temporary image URLs before conversion and clears the capture state after each save. An image waiting in the queue has its own time allowance when its request starts. The installation ZIPs contain only the reviewed runtime paths and required notices. The source ZIP carries the build inputs and tests.
 
-**Verification in progress.** The Node.js 26 production build passed 231 Node.js checks, the JavaScript style checks and the upstream merge rehearsal. Continue with the packaged browser tests on the Debian desktop, the 100-picture comparison and the independent source rebuild. Public downloads still refer to the preceding release.
+**Verification in progress.** The Node.js 26 production build passed 231 Node.js tests, ESLint, the upstream merge rehearsal and the independent source rebuild. Both installation lists matched the extracted files. On the Debian 13 desktop, Chrome 159 saved the standalone gallery with all 100 original pictures in order. The batch comparison and both packaged browser checks are running separately. After a test changes, rebuild the source package and check that its installation files still match. Public downloads still refer to the preceding release.
 
 ## Version 1.50.0.1, December 27, 2026
 
