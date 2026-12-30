@@ -119,10 +119,19 @@ def report_tab(driver, before, finished=False):
     """Check that the browser created one progress tab and left it open."""
     original = driver.current_window_handle
     wait = WebDriverWait(driver, 90)
-    if finished:
-        wait.until(lambda d: len(set(d.window_handles) - before) == 1)
+    wait.until(lambda d: d.execute_script("""
+        return (globalThis.browser || chrome).tabs.query({currentWindow:true}).then(
+            tabs=>tabs.some(t=>t.url.includes("/batch-progress.html#") && t.status === "complete"));
+    """))
+    # Find the report without reactivating a hidden conversation on the way.
+    handles = driver.window_handles
+    if driver.name == "chrome":
+        from chrome_session import browser_command
+        pages = driver.execute(browser_command("Target.getTargets", filter=[{"type": "page"}]))["targetInfos"]
+        reports = {page["targetId"] for page in pages if "/batch-progress.html#" in page["url"]}
+        handles.sort(key=lambda handle: handle not in reports)
     observed = []
-    for handle in driver.window_handles:
+    for handle in handles:
         if handle not in before:
             driver.switch_to.window(handle)
             observed.append(driver.execute_script("return location.href"))
@@ -137,6 +146,7 @@ def report_tab(driver, before, finished=False):
         assert "Batch started" in log and ("Batch finished" in log or "Stopped with unfinished pages" in log), log
         driver.close()
         driver.switch_to.window(original)
+        wait.until(lambda d: set(d.window_handles) == before)
     return original
 
 
@@ -193,7 +203,6 @@ def check_visibility(driver, before):
     driver.execute_script("""
         [...document.querySelectorAll('#batchControls button')].find(b=>b.textContent === 'View batch progress').click();
     """)
-    wait.until(lambda d: len(set(d.window_handles) - before) >= 2)
     report_tab(driver, before)
     wait.until(lambda d: d.execute_script("return !document.getElementById('resume').hidden"))
     driver.execute_script("document.getElementById('resume').click()")

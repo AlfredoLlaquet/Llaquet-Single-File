@@ -176,6 +176,21 @@ export function recoverBatch(tasks) {
 	})));
 }
 
+export function capturePaused(task, property, value) {
+	const wasPaused = !!(task.waitingForVisibility || task.pausedCapture);
+	task[property] = value;
+	const paused = !!(task.waitingForVisibility || task.pausedCapture);
+	const { batch, originalUrl } = task.options;
+	if (batch && paused != wasPaused) {
+		return change(batch.privateWindow, rows => {
+			const row = rows.find(item => item.url == originalUrl && item.saving == batch.id);
+			if (row) {
+				recordActivity(row, paused ? "capturePaused" : "captureResumed");
+			}
+		});
+	}
+}
+
 export function startBatchUrl({ batch, originalUrl }, retrying) {
 	return change(batch.privateWindow, rows => {
 		const row = rows.find(item => item.url == originalUrl && item.saving == batch.id);

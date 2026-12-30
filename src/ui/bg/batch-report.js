@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Derive both the live display and the final report from the same saved rows.
 const actions = {
+	capturePaused: "Capture paused", captureResumed: "Capture resumed",
 	saving: "Started", retrying: "Retrying in a fresh tab", queued: "Queued again",
 	saved: "Saved", archived: "Added to the archive", canceled: "Canceled", interrupted: "Interrupted",
 	batchRetry: "Failed", batchSaveUrlsSkippedByRule: "Skipped by a profile rule", warning: "Warning"
@@ -8,8 +9,8 @@ const actions = {
 const changes = { paused: "Batch paused", resumed: "Batch resumed", cancel: "Batch canceled" };
 
 export function batchReport(rows) {
-	const entries = [], active = [], failures = [], started = rows[0].run.started;
-	const totals = { saved: 0, warnings: 0, remaining: 0, failed: 0, skipped: 0, canceled: 0 };
+	const entries = [], active = [], intervals = [], started = rows[0].run.started;
+	const totals = { saved: 0, warnings: 0, remaining: 0, failed: 0, skipped: 0, canceled: 0, recovered: 0 };
 	let paused, finished = started;
 	for (const row of rows) {
 		if (row.saving) {
@@ -18,7 +19,6 @@ export function batchReport(rows) {
 				active.push(row);
 			}
 		} else if (row.status == "batchRetry") {
-			failures.push(row);
 			totals.failed++;
 		} else if (row.status == "canceled") {
 			totals.canceled++;
@@ -26,6 +26,9 @@ export function batchReport(rows) {
 			totals.skipped++;
 		} else if (row.status == "saved" || row.status == "archived") {
 			totals.saved++;
+			if (row.events?.some(([, action]) => ["retrying", "batchRetry", "interrupted"].includes(action))) {
+				totals.recovered++;
+			}
 			if (row.warnings?.length) {
 				totals.warnings++;
 			}
@@ -33,12 +36,33 @@ export function batchReport(rows) {
 		if (row.pause) {
 			paused = row;
 		}
+		let began;
 		for (const [at, action, detail] of row.events || []) {
+			if (["saving", "retrying", "captureResumed"].includes(action)) {
+				began ??= at;
+			} else if (began != null && !changes[action] && action != "warning") {
+				intervals.push([began, at]);
+				began = undefined;
+			}
 			const title = row.title || row.url;
 			const line = changes[action] || (actions[action] + " · " + (row.order + 1) + " · " + title);
 			entries.push({ at, line: detail ? line + " — " + detail : line });
 			finished = Math.max(finished || at, at);
 		}
+		if (began != null && row.saving) {
+			intervals.push([began, Infinity]);
+		}
+	}
+	// Count overlapping saves once. Idle time between pages and time spent
+	// waiting for a hidden or manually paused conversation do not count.
+	let work = 0, through = 0, running;
+	for (const [from, to] of intervals.sort((a, b) => a[0] - b[0])) {
+		if (to == Infinity) {
+			running = Math.max(from, through);
+			break;
+		}
+		work += Math.max(0, to - Math.max(from, through));
+		through = Math.max(through, to);
 	}
 	entries.sort((a, b) => a.at - b.at);
 	const complete = !totals.remaining && !paused;
@@ -48,7 +72,7 @@ export function batchReport(rows) {
 	if (complete && finished) {
 		entries.push({ at: finished, line: totals.canceled ? "Stopped with unfinished pages" : "Batch finished" });
 	}
-	return { totals, active, failures, paused, complete, entries, started, finished, processed: totals.saved + totals.failed + totals.skipped };
+	return { totals, active, work, running, paused, complete, entries, started, finished, processed: totals.saved + totals.failed + totals.skipped };
 }
 
 export function duration(ms) {

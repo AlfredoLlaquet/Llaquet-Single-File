@@ -26,6 +26,7 @@
 import * as bookmarks from "./bookmarks.js";
 import * as companion from "./companion.js";
 import * as business from "./business.js";
+import { capturePaused } from "./batch-urls.js";
 import * as archiveStore from "./archive-store.js";
 import * as editor from "./editor.js";
 import { sendMessage } from "./tabs-util.js";
@@ -108,8 +109,8 @@ async function onMessage(message, sender) {
 	}
 	if (message.method.endsWith(".chatVisibility")) {
 		const task = business.getTaskInfo(message.taskId);
-		if (task && task.tab.id == sender.tab?.id) {
-			task.waitingForVisibility = message.hidden;
+		if (task && task.tab.id == sender.tab?.id && !sender.frameId) {
+			await capturePaused(task, "waitingForVisibility", !!message.hidden);
 		}
 		return {};
 	}

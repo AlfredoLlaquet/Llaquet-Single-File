@@ -306,7 +306,7 @@ The collector classifies a picture by its role and format. The artwork inside a 
 
 ChatGPT can display a reply before inserting a drawing. An explicit loading marker can start a wait. Blank space alone cannot. Some drawings use a frame mounted elsewhere on the page. The collector matches the frame to its position in the reply. The extension follows nested frames and copies rendered HTML, SVG, images and canvas pixels into a PNG. If the drawing cannot be read directly, the collector can capture visible bands from the tab and join them for a tall figure.
 
-Each image or drawing gets up to 20 seconds of active waiting across all visits to its message. The first three seconds can cover a missing image address. When an address arrives, the download can use the time left on the same clock. A replacement page element inherits the original deadline. Pausing the save suspends the timer.
+Each image or drawing gets up to 20 seconds of active waiting across all visits to its message. A picture queued behind other pictures keeps its full allowance until a request can start. The first three seconds can cover a missing image address. When an address arrives, the download can use the time left on the same clock. A replacement page element inherits the original deadline. Pausing the save suspends the timer.
 
 ChatGPT can replace an empty image box with the title of the illustration. The collector once counted the box as a picture and preferred the earlier copy of the reply because it seemed to contain more pictures. The collector now excludes empty boxes from that comparison and drops obsolete waits. A title alone tells us nothing about whether someone deleted the file.
 
@@ -378,6 +378,12 @@ python3 test/firefox-chatgpt-tab-icon.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt.py singlefile-extension-firefox.zip
 python3 test/firefox-chatgpt-appearance.py singlefile-extension-firefox.zip
 ```
+
+#### Version 1.50.0.2
+
+**Batch progress** shows the current operation, results and a log with the time of each event. Elapsed time includes pauses. Active time counts periods when the extension was working on at least one page, counting simultaneous saves only once. The estimate uses the average active time per processed page and leaves out pages skipped by a profile rule. A long conversation can take considerably more time than a short one.
+
+When a conversation contains many pictures, the extension limits downloads as well as conversions. Waiting for a place in the queue does not use up a picture’s loading time. The Firefox and Chrome ZIPs now include only the installed files and license notices.
 
 #### Version 1.50.0.1
 
@@ -615,6 +621,7 @@ Both 500-message downloads preserved seven 60-paragraph replies and four identic
 | [Message controls](src/core/content/chatgpt-controls.js) | Preserves reference labels and literal URLs in prompts and removes the actions from saved controls |
 | [Media waits](src/core/content/chatgpt-media.js) | Checks SVG size, tracks each deadline and groups warning counts |
 | [Icons](src/core/content/chatgpt-icons.js) | Reads icons in the background and removes unavailable ones from the copy |
+| [Batch progress](src/ui/bg/ui-batch-progress.js) | Shows results and controls for one batch. The [background script](src/core/bg/batch-progress.js) manages its tab. |
 | [Image attachments and illustrations](src/core/content/chatgpt-attachments.js) | Reads pictures and previews, keeps uploads with their prompts and supplies labels for missing pictures |
 | [Inline visualizations](src/core/content/chatgpt-visualizations.js) | Waits for visible graphics to paint and assembles their offline images |
 | [Generated images](src/core/content/chatgpt-generated-images.js) | Distinguishes deleted image labels, broken thumbnails and images still loading |

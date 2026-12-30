@@ -584,7 +584,14 @@ async function prepareChatGPTConversation(options, output, separate) {
 	const { signal } = conversationController;
 	try {
 		if (!conversationProgress && !options.silent) {
-			conversationProgress = startConversationProgress(signal, cancelSave, { debugging: !!conversationDebug, batch: options.batch });
+			conversationProgress = startConversationProgress(signal, cancelSave, {
+				debugging: !!conversationDebug, batch: options.batch,
+				onPause(paused) {
+					if (options.batch) {
+						browser.runtime.sendMessage({ method: "ui.capturePause", taskId: options.taskId, paused }).catch(() => {});
+					}
+				}
+			});
 		}
 		ui.onCollectConversation(0, options);
 		const imageByteLimit = options.blockImages ? 0 : options.maxResourceSizeEnabled ? options.maxResourceSize * 1024 * 1024 : Infinity;

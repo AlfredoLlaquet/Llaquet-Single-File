@@ -620,7 +620,7 @@ async function lostTab(task) {
 		task.id = globalThis.crypto.randomUUID();
 		task.retried = true;
 		task.status = TASK_PENDING_STATE;
-		for (const field of ["capture", "transfer", "downloadStarted", "downloadFailed", "interrupted", "waitingForVisibility", "saving", "cancel"]) {
+		for (const field of ["capture", "transfer", "downloadStarted", "downloadFailed", "interrupted", "waitingForVisibility", "pausedCapture", "saving", "cancel"]) {
 			delete task[field];
 		}
 		startBatchUrl(task.options, true).catch(() => {});
@@ -1081,5 +1081,5 @@ function cancel(taskInfo, runNextTasks) {
 }
 
 function mapTaskInfo(taskInfo) {
-	return { id: taskInfo.id, group: taskInfo.options.batch?.group, privateWindow: taskInfo.options.batch?.privateWindow, tabId: taskInfo.tab.id, index: taskInfo.tab.index, url: taskInfo.tab.url, title: taskInfo.tab.title, conversation: taskInfo.conversation, stage: taskInfo.stage, cancelled: taskInfo.cancelled, status: taskInfo.waitingForVisibility ? "hidden" : taskInfo.status };
+	return { id: taskInfo.id, group: taskInfo.options.batch?.group, privateWindow: taskInfo.options.batch?.privateWindow, tabId: taskInfo.tab.id, index: taskInfo.tab.index, url: taskInfo.tab.url, title: taskInfo.tab.title, conversation: taskInfo.conversation, stage: taskInfo.pausedCapture ? "paused" : taskInfo.stage, cancelled: taskInfo.cancelled, status: taskInfo.waitingForVisibility ? "hidden" : taskInfo.status };
 }

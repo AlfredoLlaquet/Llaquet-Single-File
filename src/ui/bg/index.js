@@ -27,7 +27,7 @@ import * as command from "./ui-commands.js";
 import { sendMessage } from "./../../core/bg/tabs-util.js";
 
 import { projectMenuEnabled } from "../../core/common/project-menu.js";
-import { onBatchMessage } from "../../core/bg/batch-urls.js";
+import { capturePaused, onBatchMessage } from "../../core/bg/batch-urls.js";
 
 let business;
 const downloadReports = new Map();
@@ -57,10 +57,15 @@ function init(businessApi) {
 }
 
 function onMessage(message, sender) {
-	if (message.method == "ui.batchStage") {
+	if (message.method == "ui.batchStage" || message.method == "ui.capturePause") {
 		const task = business.getTaskInfo(message.taskId);
-		if (task?.options.batch && task.tab.id == sender.tab?.id && !sender.frameId && typeof message.stage == "string") {
-			task.stage = message.stage;
+		if (task?.options.batch && task.tab.id == sender.tab?.id && !sender.frameId) {
+			if (message.method == "ui.capturePause") {
+				return Promise.resolve(capturePaused(task, "pausedCapture", !!message.paused)).then(() => ({}));
+			}
+			if (typeof message.stage == "string") {
+				task.stage = message.stage;
+			}
 		}
 		return Promise.resolve({});
 	}

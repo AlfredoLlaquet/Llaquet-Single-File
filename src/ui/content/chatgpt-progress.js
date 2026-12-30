@@ -107,7 +107,7 @@ function makeButton(labelKey, action) {
 	return button;
 }
 
-export function startConversationProgress(signal, onCancel, { debugging = false, preparing = false, batch } = {}) {
+export function startConversationProgress(signal, onCancel, { debugging = false, preparing = false, batch, onPause } = {}) {
 	const { host, panel } = createPanel("singlefile-conversation-progress");
 	const controls = document.createElement("header");
 	const updates = document.createElement("section");
@@ -145,6 +145,7 @@ export function startConversationProgress(signal, onCancel, { debugging = false,
 			pausedAt = clock();
 			pause = new Promise(resolve => { resume = resolve; });
 		}
+		onPause?.(!!pause);
 		displayPhase();
 	});
 	const pauseLabel = pauseButton.textContent, resumeLabel = getMessage("pendingsResumeButton");

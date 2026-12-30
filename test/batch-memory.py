@@ -89,12 +89,15 @@ def run(root, origin, package, pictures, preceding):
         stop = threading.Event()
 
         def sample():
+            last_report = 0
             while not stop.is_set():
                 count = len(list(downloads.glob("*.html")))
                 value = memory(pid)
-                if count not in peaks:
-                    print(f"{count} downloads, {value} MiB in use", flush=True)
+                changed = count not in peaks
                 peaks[count] = max(peaks.get(count, 0), value)
+                if changed or time.monotonic() - last_report >= 30:
+                    print(f"{count} downloads, {value} MiB in use, peak {peaks[count]} MiB", flush=True)
+                    last_report = time.monotonic()
                 stop.wait(1)
 
         monitor = threading.Thread(target=sample, daemon=True)
@@ -118,6 +121,7 @@ def run(root, origin, package, pictures, preceding):
                 lambda _: len(list(downloads.glob("*.html"))) == preceding + 1 and
                 not any(p.suffix in (".part", ".crdownload") for p in downloads.iterdir()))
             time.sleep(6)
+            settled = memory(pid)
         finally:
             stop.set()
             monitor.join()
@@ -137,7 +141,7 @@ def run(root, origin, package, pictures, preceding):
                 assert found >= 0, f"Missing, altered or out-of-order picture {index}"
                 start = found + len(data)
         print(f"PASS {len(pictures)} pictures matched in order, {path.stat().st_size} bytes, "
-              f"gallery peak {peaks[preceding]} MiB, six seconds later {memory(pid)} MiB.", flush=True)
+              f"gallery peak {peaks[preceding]} MiB, six seconds later {settled} MiB.", flush=True)
 
 
 def main():

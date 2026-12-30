@@ -16,7 +16,7 @@ Each URL batch has a progress tab. The extension records the results and times w
 
 The conversation collector starts at most three picture requests at once, releases temporary image URLs before conversion and clears the capture state after each save. An image waiting in the queue has its own time allowance when its request starts. The installation ZIPs contain only the reviewed runtime paths and required notices. The source ZIP carries the build inputs and tests.
 
-**Verification in progress.** The first production build passed 227 Node.js checks and the JavaScript style checks. Continue with the packaged browser tests on the Debian desktop, the 100-picture comparison and the independent source rebuild. Public downloads still refer to the preceding release.
+**Verification in progress.** The Node.js 26 production build passed 231 Node.js checks, the JavaScript style checks and the upstream merge rehearsal. Continue with the packaged browser tests on the Debian desktop, the 100-picture comparison and the independent source rebuild. Public downloads still refer to the preceding release.
 
 ## Version 1.50.0.1, December 27, 2026
 
@@ -909,6 +909,7 @@ Both public packages passed their ZIP integrity checks. Only the three updated d
 | `src/ui/pages/batch-progress.html`, `src/ui/pages/batch-progress.css` | Provide the progress report, page list, controls and log in light and dark themes. |
 | `src/ui/bg/ui-batch-progress.js`, `src/ui/bg/batch-report.js` | Read the matching batch, calculate totals, display activity and send commands. |
 | `tools/installation-files.json`, `test/installation-packages.py` | List and check every installed file and local dependency for each browser. |
+| `test/batch-progress.test.js` | Check report ownership, focus, elapsed and active time, outcomes and the limit on simultaneous picture requests. |
 | `test/batch-memory.py` | Check all 100 original images and sample the memory used by a browser on Linux, first alone and then after 15 earlier saves. |
 
 Paths are relative to the repository root. Each table lists tracked files by purpose. Grouped entries name every member and explain what distinguishes them. The map covers editable sources, compiled runtime files and the Firefox, Chrome and source downloads. The build writes its working ZIPs at the repository root.

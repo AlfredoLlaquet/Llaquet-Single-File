@@ -127,8 +127,13 @@ function render(tasks, stopped) {
 	}
 	const elapsed = started ? (complete ? finished : Date.now()) - started : 0;
 	get("elapsed").textContent = started ? "Elapsed " + duration(elapsed) : "";
-	get("estimate").textContent = started ? estimate(report, elapsed, waiting) : "";
-	get("other").textContent = [totals.skipped && totals.skipped + " skipped", totals.canceled && totals.canceled + " canceled"].filter(Boolean).join(" · ");
+	const working = report.work + (report.running != null ? Math.max(0, Date.now() - report.running) : 0);
+	get("work").textContent = started ? "Active " + duration(working) : "";
+	const samples = processed - totals.skipped;
+	get("rate").textContent = working && samples ? (samples * 60000 / working).toFixed(2) + " pages/min · " +
+		duration(working / samples) + " per page" : "";
+	get("estimate").textContent = started ? estimate(report, working, waiting || tasks.some(task => task.stage == "paused")) : "";
+	get("other").textContent = [totals.recovered && totals.recovered + " saved after retry", totals.skipped && totals.skipped + " skipped", totals.canceled && totals.canceled + " canceled"].filter(Boolean).join(" · ");
 	const current = active.map(row => {
 		const task = tasks.find(item => item.url == row.url);
 		return (stages[task?.stage] || (task?.tabId ? "Saving" : "Opening")) + " · " + (row.title || task?.title || row.url);
