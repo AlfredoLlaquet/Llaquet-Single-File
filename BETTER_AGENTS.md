@@ -20,7 +20,19 @@ Automatic saves can start once the browser has parsed the document and the 30-se
 
 The Firefox upgrade test now uses the original SingleFile 1.51.1. The companion suite at [84a26eb](https://github.com/gildas-lormeau/single-file-tests/commit/84a26eb5472baf8bd3dd446286c0ab2080511850) covers slash replacement in file name templates. Both browsers include Italian help with the appropriate shortcut and the fork’s available destinations.
 
-**Release checkpoint.** Node.js 26.15.1 passed all 268 tests. ESLint and the rehearsal of both merges passed. [Release run 32](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52673162485) is checking [the merged sources](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/053257584681caadf2b450abd9d0502ca7f9514f) with the full suite. In case of interruption, inspect that run and the current downloads before restarting anything. After it succeeds, verify all nine download paths, both upstream parents and the source rebuild. Then update the three README links and promote the verified revision.
+**Verification.** Node.js 26.15.1 passed all 268 tests locally. ESLint and the rehearsal of both merges passed. In a separate Debian 13.8 QEMU guest without a desktop, 67 focused tests passed for automatic saves, proof requests, image transfers, package contents and the removal of retired destinations. The installed browser tests ran on GitHub’s machines.
+
+[Release run 32](https://github.com/AlfredoLlaquet/Llaquet-Single-File/actions/runs/52673162485) passed all 32 jobs on [the merged sources](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/053257584681caadf2b450abd9d0502ca7f9514f). Node.js 26.15.0 passed all 268 tests. The source ZIP reproduced every file in both browser packages. The 147 Firefox files, 148 Chrome files and 411 source files matched the local build and source byte for byte. All three packages exclude the project’s GitHub documentation.
+
+Firefox 162.0.2 passed all 303 companion tests from the ZIP and all 303 again from the unpacked extension. The upgrade from 1.50.0.2 kept the fork’s settings and keyboard shortcut separate from those of SingleFile 1.51.1. Firefox and Chrome 159.0.8154.58 both restored controls after the progress tab closed during a pause, preserved all twelve pictures in the gallery and reopened both 24-message conversations and a regular page offline. The browser checks used simulated conversations. Both browsers saved each of two 500-message conversations in order. At most six messages were present at once in the first test and eight in the second.
+
+Both upstream commits are ancestors of [the download commit](https://github.com/AlfredoLlaquet/Llaquet-Single-File/commit/e9cfbe38b4883f7115865a8fdf70196aec603472). The three versioned ZIPs and both sets of unversioned copies matched the packages from run 32.
+
+| Package | SHA-256 |
+| --- | --- |
+| Firefox | `659d281f02bff5feaaacbf338f0de51700f39497cd378689ee313cde7fa727f2` |
+| Chrome | `8296018f3fee358d449dd56c47d273340ce375a0c1d4e307d64afdbd735a5bb8` |
+| Source | `5a909a95f451683ea47824b4892d5555eb95d31d2eea028fe55094801c4234b6` |
 
 ## Version 1.50.0.2, December 30, 2026
 
@@ -213,7 +225,7 @@ The README includes the full BSD first banner above the title, two levels of nav
 | `src/core/content/chatgpt-archive.js` | Keeps picture data and long text blocks separate, verifies the processed messages, assembles one HTML file and retains a temporary recovery copy. |
 | `src/core/common/html-transfer.js` | Decodes bounded UTF-8 fragments across character boundaries and checks the byte count at each handoff. |
 | `test/chatgpt-archive.test.js` | Checks rejected documents, recovery, Unicode and an assembly larger than a single V8 string. |
-| `bsd-first.svg` | Original public domain badge from [BSD first](https://github.com/AlfredoLlaquet/bsd-first). Include it in all three packages. |
+| `bsd-first.svg` | Public domain badge from [BSD first](https://github.com/AlfredoLlaquet/bsd-first). It appears in the repository README and is excluded from the three ZIPs. |
 | `screenshots/Llaquet-SingleFile-Capturing.svg`, `screenshots/Llaquet-SingleFile-AddCurrentToBatch.svg`, `screenshots/Llaquet-SingleFile-BatchSave.svg` | Frame the progress panel, context menu and batch list for GitHub. |
 
 On the Debian 13 QEMU desktop, Node.js 24.24.0 passed 25 focused checks covering the collector, archive, Chrome transfer and batch controls. The large assembly used 513 references to a one-megabyte synthetic payload. The separate browser test in `test/batch-save.py` compares twelve distinct embedded images byte for byte and opens the file offline. Run the release workflow in both browsers and verify all nine download paths before publication.
@@ -600,7 +612,8 @@ The report includes the live document, separate readable frame documents and ope
 | 2026-12-20 | A browser check must exercise exactly the ZIP that readers receive. | Check that the source ZIP reproduces the Firefox package, pass both original ZIPs and their checksums to the Firefox jobs, then publish the same bytes. Move routine checks to `test/check-firefox.sh`. Reserve GitHub machines for manual release work. Remove automatic Mozilla publication. |
 | 2026-12-21 | Added Chrome without maintaining a second implementation of conversation collection. | Keep the browser-specific sources and manifests separate. Shared tests reopen both downloads offline. Use the revision record to update the two upstream projects independently. |
 | 2026-12-27 | Integrated both SingleFile 1.50.0 releases. | Keep one shared startup script and two browser-specific request handlers. Check the viewer, cookies, archive recognition and automatic saves with every capture engine update. |
-| 2026-12-27 | Superseded the December 1 decision to distribute the repository README. | Before building the next version, update `build-extension.sh` to omit the Markdown intended for display as project documentation on GitHub. Have the release checks identify those documents by path. A blanket filter for `*.md` would also remove unrelated files. Leave published versions unchanged. |
+| 2026-12-27 | Superseded the December 1 decision to distribute the repository README. | Since 1.50.0.2, `build-extension.sh` omits the project’s GitHub documentation. The release checks identify those documents by path. A blanket filter for `*.md` would also remove unrelated files. Leave published versions unchanged. |
+| 2026-12-30 | Integrated both SingleFile 1.51.1 releases. | Check image bytes after each browser transfers them. Simulate both proof services when testing completed, canceled, skipped and refused saves. |
 
 For changes predating the fork, the upstream commit above and its ancestors contain the original file-level history.
 
