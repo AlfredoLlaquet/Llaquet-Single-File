@@ -12,6 +12,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
+from selenium.common.exceptions import NoSuchWindowException
 from selenium.webdriver.support.ui import WebDriverWait
 
 common = runpy.run_path(str(Path(__file__).with_name("firefox-chatgpt.py")))
@@ -133,8 +134,12 @@ def report_tab(driver, before, finished=False):
     observed = []
     for handle in handles:
         if handle not in before:
-            driver.switch_to.window(handle)
-            observed.append(driver.execute_script("return location.href"))
+            try:
+                driver.switch_to.window(handle)
+                observed.append(driver.execute_script("return location.href"))
+            except NoSuchWindowException:
+                # An ordinary capture can finish between enumerating the tabs and selecting one.
+                continue
             if "/batch-progress.html#" in observed[-1]:
                 break
     else:
@@ -200,10 +205,11 @@ def check_visibility(driver, before):
     wait.until(lambda d: d.execute_script("""
         return [...document.querySelectorAll('#batchControls button')].some(b=>b.textContent === 'Resume')
     """))
+    before_reopening = set(driver.window_handles)
     driver.execute_script("""
         [...document.querySelectorAll('#batchControls button')].find(b=>b.textContent === 'View batch progress').click();
     """)
-    report_tab(driver, before)
+    report_tab(driver, before_reopening)
     wait.until(lambda d: d.execute_script("return !document.getElementById('resume').hidden"))
     driver.execute_script("document.getElementById('resume').click()")
     wait.until(lambda d: d.execute_script("return !document.getElementById('pause').hidden"))

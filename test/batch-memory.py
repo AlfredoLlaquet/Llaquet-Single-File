@@ -123,12 +123,26 @@ def run(root, origin, package, pictures, preceding):
                 not any(p.suffix in (".part", ".crdownload") for p in downloads.iterdir()))
             time.sleep(6)
             settled = memory(pid)
+            if preceding:
+                # Leave Chrome open. A completed download, a closed capture tab
+                # and the release of browser caches need not happen together.
+                print(f"Six seconds after download, {settled} MiB in use.", flush=True)
+                time.sleep(24)
+                print(f"Thirty seconds after download, {memory(pid)} MiB in use.", flush=True)
+                time.sleep(30)
+                print(f"One minute after download, {memory(pid)} MiB in use.", flush=True)
         finally:
             stop.set()
             monitor.join()
             print("Peak memory by page in MiB", peaks, flush=True)
         assert peaks.get(preceding, 0) > 0, "The browser's memory could not be measured."
         if preceding:
+            tabs = driver.execute_script("""
+                return (globalThis.browser || chrome).tabs.query({currentWindow:true})
+                    .then(tabs=>tabs.map(tab=>[tab.url, tab.active]));
+            """)
+            assert not any(url in urls for url, _ in tabs), tabs
+            assert any(active and "/batch-progress.html#" in url for url, active in tabs), tabs
             assert driver.execute_script("""
                 return (globalThis.browser || chrome).storage.local.get("batchUrls")
                     .then(({batchUrls})=>batchUrls.length === arguments[0] && batchUrls.every(row=>row.status==="saved" && !row.warnings?.length));
@@ -142,7 +156,7 @@ def run(root, origin, package, pictures, preceding):
                 assert found >= 0, f"Missing, altered or out-of-order picture {index}"
                 start = found + len(data)
         print(f"PASS {len(pictures)} pictures matched in order, {path.stat().st_size} bytes, "
-              f"gallery peak {peaks[preceding]} MiB, six seconds later {settled} MiB.", flush=True)
+              f"highest gallery sample {max(peaks[preceding], peaks.get(preceding + 1, 0))} MiB, six seconds after download {settled} MiB.", flush=True)
 
 
 def main():
